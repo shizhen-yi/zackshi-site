@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050607">
+<link rel="icon" href="data:,">
+<title>ASH — Zack Shi / Unknown Land</title>
+<style>
+  *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050607;color:#bfc1c3}
+  body{font-family:"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;user-select:none}
+  #world{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+  .frame{position:fixed;inset:0;pointer-events:none;padding:36px 42px;display:flex;flex-direction:column;justify-content:space-between}
+  header,footer{display:flex;align-items:center;justify-content:space-between;gap:20px}
+  .identity{display:flex;align-items:center;gap:14px;font-size:9px;font-weight:400;letter-spacing:.28em;color:#969b9f}
+  .sigil{width:17px;height:17px;opacity:.75}.sigil path{stroke:currentColor;stroke-width:.75;fill:none}
+  button{font:inherit;background:none;border:0;color:inherit;padding:10px 0;cursor:pointer;pointer-events:auto}
+  button:focus-visible,#world:focus-visible{outline:1px solid #baaa8d;outline-offset:8px}
+  #sound{display:flex;gap:10px;align-items:center;font-size:8px;letter-spacing:.2em;color:#7f858a;transition:color .3s}
+  #sound:hover,#replay:hover{color:#d5c3a4}
+  .bars{height:12px;display:flex;gap:3px;align-items:center}.bars i{display:block;width:1px;height:3px;background:currentColor;transition:height .8s}
+  #sound[data-on="true"] .bars i:nth-child(1){height:5px}#sound[data-on="true"] .bars i:nth-child(2){height:11px}#sound[data-on="true"] .bars i:nth-child(3){height:7px}#sound[data-on="true"] .bars i:nth-child(4){height:4px}
+  footer{font-size:8px;letter-spacing:.22em;color:#646a70}
+  #chapter{display:flex;gap:13px;align-items:center;min-width:110px}#chapter span:first-child{color:#baaa8d}#chapter .rule{width:27px;height:1px;background:#363a3e}
+  #replay{font-size:8px;letter-spacing:.17em;opacity:.65;transition:color .3s,opacity .3s}#replay:hover{opacity:1}#replay b{font-weight:400;border:1px solid #3a3d40;border-radius:2px;padding:3px 5px;margin-right:9px;font-size:8px}
+  #invitation{position:fixed;left:50%;bottom:12.5%;transform:translateX(-50%);text-align:center;pointer-events:none;white-space:nowrap;transition:opacity 1.2s}
+  #hint{font-size:9px;letter-spacing:.32em;font-weight:400;color:#959b9f;transition:color .5s}
+  #subhint{font-size:8px;letter-spacing:.18em;margin-top:12px;color:#50575e;transition:opacity .5s}
+  #measure{height:1px;width:36px;margin:0 auto 19px;background:#30353a;overflow:hidden}
+  #measure i{display:block;height:100%;width:100%;background:#d9c4a2;transform:scaleX(0);transform-origin:left}
+  body[data-state="ready"] #hint{color:#dfcba9}body[data-state="fall"] #invitation{opacity:0}
+  #cursor{position:fixed;left:0;top:0;width:50px;height:50px;margin:-25px;pointer-events:none;opacity:0;transition:opacity .4s;will-change:transform}
+  #cursor svg{width:50px;height:50px;transform:rotate(-90deg)}#cursor circle{fill:none;stroke-width:.65}
+  #cursor .base{stroke:#8a9299;opacity:.28}#cursor .progress{stroke:#dccaab;stroke-width:1;stroke-dasharray:132;stroke-dashoffset:132}
+  #cursor:after{content:"";position:absolute;width:2px;height:2px;background:#d8d4ca;left:24px;top:24px;border-radius:50%}
+  body[data-state="ready"] #cursor{filter:drop-shadow(0 0 7px #d5bc8e88)}
+  #debug{position:fixed;top:78px;left:42px;font:10px/1.6 monospace;color:#b3b8bc;pointer-events:none;white-space:pre;display:none}
+  #fallback{display:none;position:fixed;inset:0;align-items:center;justify-content:center;text-align:center;padding:30px;background:#050607}
+  #fallback h1{font-size:clamp(32px,7vw,100px);letter-spacing:.12em;font-weight:500}#fallback p{color:#777f85;font-size:12px;line-height:1.8}
+  .sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  @media(pointer:fine){#world{cursor:none}}
+  @media(max-width:600px){.frame{padding:25px 23px}.identity{font-size:8px;gap:10px;letter-spacing:.2em}#sound{font-size:7px;gap:8px}#invitation{bottom:16%}#hint{font-size:8px;letter-spacing:.27em}#subhint{font-size:7px}footer{font-size:7px}#debug{left:23px;top:65px}}
+</style>
+</head>
+<body data-state="name">
+<canvas id="world" tabindex="0" aria-label="Zack Shi. Hold the pointer or the Space key to gather the ash. Release when charged to descend. Press R to replay."></canvas>
+<h1 class="sr">Zack Shi — Unknown Land</h1>
+<div class="frame">
+  <header>
+    <div class="identity"><svg class="sigil" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 0v7m0 6v7M0 10h7m6 0h7M7 7l6 6m0-6-6 6"/></svg><span>UNKNOWN LAND</span></div>
+    <button id="sound" aria-label="Enable sound" data-on="false"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="sound-label">SOUND OFF</span></button>
+  </header>
+  <footer><div id="chapter"><span id="chapter-number">I</span><span class="rule"></span><span id="chapter-name">ASH</span></div><button id="replay" aria-label="Replay from the beginning"><b>R</b>REPLAY</button></footer>
+</div>
+<div id="invitation"><div id="measure"><i></i></div><div id="hint">HOLD TO LET GO</div><div id="subhint">A landscape, held in a name.</div></div>
+<div id="cursor" aria-hidden="true"><svg viewBox="0 0 50 50"><circle class="base" cx="25" cy="25" r="21"/><circle class="progress" cx="25" cy="25" r="21"/></svg></div>
+<div class="sr" id="status" role="status" aria-live="polite"></div>
+<output id="debug"></output>
+<div id="fallback"><div><h1>ZACK SHI</h1><p>This study needs WebGL 2 and floating-point render targets.<br>Open it in a browser with hardware acceleration enabled.</p></div></div>
+<script>
+/* ASH. One population, one continuous journey.
+   1024 × 512 particles. GPU MRT ping-pong: position/cooling + velocity.
+   Hand-drawn glyph paths are sampled once; no font, image, library or fetch.
+   The terrain mesh writes ONLY depth. Every visible speck and contour is ash.
+   Render: 4× MSAA HDR → resolve → four bloom scales → tone map + grain.
+   Review: __stage.charge(), release(), state. ?debug adds deterministic advance(). */
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const canvas = $('world'), DEBUG = new URLSearchParams(location.search).has('debug');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const gl = canvas.getContext('webgl2', {alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
+let fatal = false;
+function fail(message) { fatal=true; $('fallback').style.display='flex'; $('fallback').querySelector('p').textContent=message; }
+if (!gl || !gl.getExtension('EXT_color_buffer_float')) { fail('This study needs WebGL 2 and floating-point render targets. Please enable hardware acceleration.'); return; }
+gl.getExtension('OES_texture_float_linear');
+const SW=1024, SH=512, COUNT=SW*SH, FOV=38*Math.PI/180;
+const vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
+const mix=(a,b,t)=>a+(b-a)*t;
+let rng=64137;
+function random(){rng^=rng<<13;rng^=rng>>>17;rng^=rng<<5;return (rng>>>0)/4294967296;}
+function program(vs,fs) {
+  const p=gl.createProgram();
+  for(const [type,source] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]) {
+    const s=gl.createShader(type);gl.shaderSource(s,'#version 300 es\nprecision highp float;\nprecision highp int;\n'+source);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p,s);gl.deleteShader(s);
+  }
+  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+  const uniforms=new Map();return {p,u(n){if(!uniforms.has(n))uniforms.set(n,gl.getUniformLocation(p,n));return uniforms.get(n);}};
+}
+function tex(w,h,internal=gl.RGBA16F,data=null,filter=gl.NEAREST){
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,internal,w,h,0,gl.RGBA,gl.FLOAT,data);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t;
+}
+function framebuffer(textures){
+  const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);
+  textures.forEach((t,i)=>gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+i,gl.TEXTURE_2D,t,0));
+  gl.drawBuffers(textures.map((_,i)=>gl.COLOR_ATTACHMENT0+i));
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Incomplete floating-point framebuffer');return f;
+}
+function bind(p,n,t,i){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(p.u(n),i);}
+const quad=`out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0,1);}`;
+function full(p,f,w,h,uniforms){gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.viewport(0,0,w,h);gl.useProgram(p.p);gl.bindVertexArray(vao);if(uniforms)uniforms(p);gl.drawArrays(gl.TRIANGLES,0,3);}
+
+/* A compact grotesk cut specifically for this study. Paths, not text pixels. */
+const glyphs=[
+ ['Z',.72,'M0 0H.72V.12L.165 .88H.72V1H0V.88L.555 .12H0Z'],
+ ['A',.8,'M0 1L.322 0H.478L.8 1H.65L.568 .735H.228L.145 1ZM.266 .613H.53L.4 .187Z'],
+ ['C',.76,'M.75 .145L.659 .237C.585 .153 .52 .115 .402 .115C.226 .115 .14 .249 .14 .5C.14 .751 .226 .885 .402 .885C.52 .885 .585 .847 .659 .763L.75 .855C.653 .961 .547 1.015 .395 1.015C.129 1.015 0 .823 0 .5C0 .177 .129 -.015 .395 -.015C.547 -.015 .653 .039 .75 .145Z'],
+ ['K',.73,'M0 0H.14V.473L.558 0H.733L.349 .438L.75 1H.576L.251 .545L.14 .67V1H0Z'],
+ ['S',.7,'M.662 .114L.59 .219C.506 .15 .42 .117 .318 .117C.2 .117 .145 .17 .145 .247C.145 .341 .2 .376 .361 .422C.587 .486 .7 .555 .7 .721C.7 .911 .544 1.015 .337 1.015C.191 1.015 .073 .967 0 .884L.081 .778C.158 .85 .244 .886 .347 .886C.48 .886 .556 .831 .556 .737C.556 .646 .493 .601 .321 .552C.104 .49 .006 .421 .006 .258C.006 .099 .133 -.015 .329 -.015C.468 -.015 .578 .03 .662 .114Z'],
+ ['H',.72,'M0 0H.14V.425H.58V0H.72V1H.58V.553H.14V1H0Z'],
+ ['I',.14,'M0 0H.14V1H0Z']
+];
+let advance=0;const layout=glyphs.map((g,i)=>{const a={x:advance,w:g[1],p:g[2],i};advance+=g[1]+(i===3?.43:.18);return a;});
+const textWidth=advance-.18, textScale=42/textWidth;
+const mask=document.createElement('canvas');mask.width=2560;mask.height=480;
+const ctx=mask.getContext('2d',{willReadFrequently:true});const unit=420;
+ctx.fillStyle='#fff';for(const g of layout){ctx.save();ctx.translate(g.x*unit+12,25);ctx.scale(unit,unit);ctx.fill(new Path2D(g.p),'evenodd');ctx.restore();}
+const pixels=ctx.getImageData(0,0,mask.width,mask.height).data, columns=[], cdf=[];
+let total=0;
+for(let x=0;x<mask.width;x++){const ys=[];for(let y=0;y<mask.height;y++)if(pixels[(y*mask.width+x)*4+3]>230)ys.push(y);if(ys.length){columns.push({x,ys});total+=ys.length;cdf.push(total);}}
+function glyphAt(x){for(let j=layout.length-1;j>=0;j--)if(x>=layout[j].x-.04)return j;return 0;}
+function hash(x,y){let n=Math.imul(x,374761393)+Math.imul(y,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;}
+function noise(x,y){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*fx*(fx*(fx*6-15)+10),v=fy*fy*fy*(fy*(fy*6-15)+10);return mix(mix(hash(ix,iy),hash(ix+1,iy),u),mix(hash(ix,iy+1),hash(ix+1,iy+1),u),v)*2-1;}
+function height(x,z){
+  const wx=x+noise(x*.025+8,z*.025)*5,wz=z+noise(x*.026,z*.026+30)*5;
+  let f=.033,a=.57,s=0,weight=1;
+  for(let i=0;i<6;i++){let r=1-Math.abs(noise(wx*f+19.7,wz*f-11.8));r*=r;s+=r*a*weight;weight=Math.min(1,r*1.8);a*=.48;f*=2.07;}
+  const mass=.68+.32*Math.exp(-(((z+34)/51)**2));
+  return -21+s*27*mass;
+}
+function fracture(x,y){
+  x=x*.82+y*.21;y=y*.87;const ix=Math.floor(x),iy=Math.floor(y);let d1=1e5,d2=1e5,cell=0;
+  for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const xx=ix+i+.15+.7*hash(ix+i,iy+j),yy=iy+j+.15+.7*hash(ix+i+57,iy+j+91),d=(xx-x)**2+(yy-y)**2;if(d<d1){d2=d1;d1=d;cell=hash(ix+i+102,iy+j-69);}else if(d<d2)d2=d;}
+  return [Math.sqrt(d2)-Math.sqrt(d1),cell];
+}
+const homeData=new Float32Array(COUNT*4), targetData=new Float32Array(COUNT*4);
+for(let i=0;i<COUNT;i++){
+  const gx=i%SW,gy=Math.floor(i/SW),q=(gx+random())/SW;
+  let lo=0,hi=cdf.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(cdf[mid]<q*total)lo=mid+1;else hi=mid;}
+  const col=columns[lo],tx=(col.x+random()-12)/unit,ty=(col.ys[Math.floor(random()*col.ys.length)]+random()-25)/unit;
+  const x=(tx-textWidth/2)*textScale,y=(.5-ty)*textScale,j=i*4;
+  const crack=fracture(x,y);homeData.set([x,y,glyphAt(tx)+crack[1]*.49,crack[0]],j);
+  // Put more of the fixed population in the foreground, where projected
+  // spacing matters. The distant range remains broad and disappears into fog.
+  const depthFraction=(gy+random())/SH;
+  const px=((gx+random())/SW*144-72)*(.42+.58*(1-depthFraction));
+  const pz=Math.sqrt(depthFraction)*132-112;
+  targetData.set([px,height(px,pz)+.055,pz,random()],j);
+}
+const homes=tex(SW,SH,gl.RGBA32F,homeData), targets=tex(SW,SH,gl.RGBA32F,targetData);
+const HM=384, heights=new Float32Array(HM*HM*4);
+for(let z=0;z<HM;z++)for(let x=0;x<HM;x++){const X=x/(HM-1)*144-72,Z=z/(HM-1)*138-112;heights[(z*HM+x)*4]=height(X,Z);}
+const heightTex=tex(HM,HM,gl.RGBA16F,heights,gl.LINEAR);
+const sim=[0,1].map(()=>{const p=tex(SW,SH,gl.RGBA32F),v=tex(SW,SH,gl.RGBA16F);return {p,v,f:framebuffer([p,v])};});
+let ping=0;
+const common=`
+uniform sampler2D homes,targets,heightTex;
+uniform float compact;
+vec3 origin(vec4 h){
+  float x=h.x,y=h.y;
+  if(compact>.5){if(h.z<3.5){x+=8.17;y+=5.1;}else{x-=14.38;y-=5.1;}}
+  return vec3(x,14.+y,0.);
+}
+float floorAt(vec2 p){vec2 uv=(p-vec2(-72,-112))/vec2(144,138);uv=uv*(383./384.)+.5/384.;return texture(heightTex,uv).r;}
+`;
+const simulation=program(quad,`
+in vec2 uv;layout(location=0)out vec4 pos;layout(location=1)out vec4 vel;
+uniform sampler2D positions,velocities;
+uniform float dt,time,charge,fall,burst,reset;
+uniform vec3 pointer;uniform vec2 motion;uniform float hover;
+${common}
+void main(){
+  ivec2 id=ivec2(gl_FragCoord.xy);vec4 h=texelFetch(homes,id,0),goal=texelFetch(targets,id,0);
+  vec3 home=origin(h);vec4 P=texelFetch(positions,id,0);vec3 p=P.xyz,v=texelFetch(velocities,id,0).xyz;float cool=P.w;
+  float r=goal.w;
+  if(reset>.5){vec3 dust=vec3(sin(r*711.)*2.8,4.+cos(r*391.)*4.,sin(r*523.)*4.);pos=vec4(home+dust,0);vel=vec4(0);return;}
+  if(fall<0.){
+    vec2 d=p.xy-pointer.xy;float d2=dot(d,d);float local=exp(-d2/23.);float q=charge*charge;
+    float dust=smoothstep(.2,.85,charge)*step(.9,r);
+    vec3 split=vec3(cos(fract(h.z)*83.),sin(fract(h.z)*83.),0.)*q*.045;
+    vec3 force=(home+split-p)*mix(58.-q*32.,1.2,dust);
+    force.xy+=(vec2(-d.y,d.x)*(13.+dust*32.)-d*(4.5+dust*12.))*q*local;
+    force.z+=q*local*(1.+sin(r*51.+time*1.1))*.7;
+    force.xy+=motion*hover*exp(-d2/3.7)*16.;
+    force.xy+=normalize(d+vec2(.001))*hover*exp(-d2/2.5)*3.*min(1.,length(motion));
+    if(burst>0.)v+=normalize(vec3(d,1.5+sin(r*42.)))*(1.8+r*4.)*burst*exp(-d2/80.);
+    v=(v+force*dt)*exp(-dt*(12.-q*5.));p+=v*dt;cool=0.;
+  }else{
+    float delay=.1+fract(h.z)*2.7+smoothstep(.012,.2,h.w)*.45+r*.22;float age=fall-delay;
+    if(age<0.){
+      v*=exp(-dt*7.);p+=v*dt;
+    }else{
+      float settle=smoothstep(1.6,7.5,age);
+      vec2 drift=vec2(sin(r*79.+time*.39),cos(r*97.+time*.31));
+      v.xz+=((goal.xz-p.xz)*(.035+settle*.8)+drift*(.27*(1.-cool)))*dt;
+      v.xz*=exp(-dt*(.92+cool*1.3));
+      v.y-=dt*(3.0+r*.9);v.y=max(v.y,-(4.2+r*3.0));
+      p+=v*dt;
+      float ground=floorAt(p.xz)+.065;
+      if(p.y<ground){p.y=ground;v.y=0.;cool=min(1.,cool+dt*.68);}else cool=max(0.,cool-dt*.2);
+      if(age>11.){p.xz=mix(p.xz,goal.xz,1.-exp(-dt*1.7));float base=floorAt(p.xz)+.065;p.y=max(base,mix(p.y,base,1.-exp(-dt*1.5)));}
+    }
+  }
+  pos=vec4(p,cool);vel=vec4(v,1);
+}`);
+
+/* Invisible heightfield supplies honest mountain occlusion. */
+const meshN=240,meshVertices=new Float32Array((meshN+1)**2*2),meshIndices=new Uint32Array(meshN*meshN*6);
+for(let j=0;j<=meshN;j++)for(let i=0;i<=meshN;i++){const k=(j*(meshN+1)+i)*2;meshVertices[k]=i/meshN*144-72;meshVertices[k+1]=j/meshN*138-112;}
+let mi=0;for(let j=0;j<meshN;j++)for(let i=0;i<meshN;i++){const a=j*(meshN+1)+i,b=a+meshN+1;meshIndices.set([a,b,a+1,a+1,b,b+1],mi);mi+=6;}
+const meshVAO=gl.createVertexArray();gl.bindVertexArray(meshVAO);
+const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,meshVertices,gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,meshIndices,gl.STATIC_DRAW);
+const depth=program(`layout(location=0)in vec2 xz;uniform mat4 VP;${common}void main(){gl_Position=VP*vec4(xz.x,floorAt(xz)-.045,xz.y,1);}`,`out vec4 color;void main(){color=vec4(0);}`);
+
+const particles=program(`
+uniform sampler2D positions;uniform mat4 VP;uniform float time,charge,fall,dpr,aspect,pointScale;uniform vec2 mouse;uniform int filament;
+${common}
+out vec3 radiance;out float alpha;
+void main(){
+  int index=filament==1?gl_VertexID/2:gl_VertexID;
+  ivec2 id=ivec2(index%1024,index/1024);vec4 P=texelFetch(positions,id,0),h=texelFetch(homes,id,0),goal=texelFetch(targets,id,0);
+  vec3 p=P.xyz;float r=goal.w;
+  if(filament==1){
+    float nearLine=pow(.5+.5*cos((p.y+21.)*10.),12.);
+    if(P.w<.1||nearLine<.3){gl_Position=vec4(2,2,2,1);radiance=vec3(0);alpha=0.;return;}
+    float ground=floorAt(p.xz);vec2 gradient=vec2(floorAt(p.xz+vec2(.2,0))-ground,floorAt(p.xz+vec2(0,.2))-ground);
+    vec2 tangent=normalize(vec2(gradient.y,-gradient.x)+vec2(.00001));
+    p.xz+=tangent*(float(gl_VertexID&1)*2.-1.)*.14*P.w;p.y=floorAt(p.xz)+.085;
+  }
+  vec4 clip=VP*vec4(p,1);gl_Position=clip;
+  vec2 screen=clip.xy/clip.w;vec2 delta=(screen-mouse)*vec2(aspect,1.);
+  float beam=exp(-dot(delta,delta)*14.);
+  vec3 silver=vec3(.64,.70,.77),gold=vec3(.86,.66,.39);
+  float cracks=1.-smoothstep(.008,.036,h.w);
+  float metal=.68+.24*sin(h.y*.55+h.x*.11)+.08*sin(h.x*2.1);
+  float grain=.68+r*.64;
+  float luminosity=.074*metal*grain;
+  vec3 colour=silver;
+  float size=1.12*dpr;
+  if(fall<0.){
+    float seam=exp(-pow((h.w-.028)/.014,2.));
+    float warmth=charge*(.06+seam*.94);colour=mix(silver,gold,warmth);
+    luminosity*=1.+charge*.48;
+    luminosity*=1.-(1.-smoothstep(.002,.012,h.w))*charge*.9;
+    luminosity+=seam*pow(charge,2.)*.4;
+    float sculpt=sin(h.y*21.+h.x*.37);luminosity*=.93+.07*sculpt;
+    float away=distance(p,origin(h));luminosity*=1.+min(1.,away)*.45;
+    size*=1.+min(.4,away*.14);
+  }else{
+    float age=max(0.,fall-(.1+fract(h.z)*2.7+smoothstep(.012,.2,h.w)*.45+r*.22));
+    float airborne=1.-P.w;
+    float molten=smoothstep(.0,.6,age)*(1.-smoothstep(.2,1.,P.w));
+    colour=mix(silver,gold,molten*.87);
+    float contour=pow(.5+.5*cos((p.y+21.)*10.),12.);
+    float major=pow(.5+.5*cos((p.y+21.)*2.5),24.);
+    float ground=floorAt(p.xz);float gx=floorAt(p.xz+vec2(.35,0))-ground,gz=floorAt(p.xz+vec2(0,.35))-ground;
+    vec3 normal=normalize(vec3(-gx,.35,-gz));float side=.2+.8*max(0.,dot(normal,normalize(vec3(-.7,1.,.3))));
+    float terrainLight=(.026+contour*.20+major*.10)*(.5+side*.5)+beam*(.45+contour*1.2+major*.5)*(.35+side*.65);
+    float ember=(.105+pow(r,12.)*.38)*(.8+.2*sin(time*.9+r*87.));
+    luminosity=mix(ember,terrainLight,P.w)*grain;
+    luminosity=mix(.074*metal*grain,luminosity,smoothstep(0.,.65,age));
+    float fog=exp(-max(0.,clip.w-26.)*.014);
+    luminosity*=fog;
+    colour=mix(colour,vec3(.82,.78,.69),beam*P.w*.33);
+    size=clamp((43./max(8.,clip.w))*dpr*(.9+airborne*.4),.75*dpr,2.1*dpr);
+    if(filament==1)luminosity*=P.w*.85;
+  }
+  gl_PointSize=size*pointScale;
+  radiance=colour*luminosity;alpha=1.;
+  if(clip.w<.1){radiance=vec3(0);gl_PointSize=0.;}
+}`,`
+in vec3 radiance;in float alpha;out vec4 color;uniform int filament;
+void main(){if(filament==1){color=vec4(radiance*.45,1);return;}vec2 p=gl_PointCoord*2.-1.;float d=dot(p,p);if(d>1.)discard;float coverage=1.-smoothstep(.24,1.,d);color=vec4(radiance*coverage,1);}
+`);
+const backdrop=program(quad,`
+in vec2 uv;out vec4 color;uniform float land,aspect;
+void main(){vec2 p=uv-.5;float halo=exp(-dot(p*vec2(aspect,.85),p*vec2(aspect,.85))*3.5);float mist=exp(-pow((uv.y-.54)*7.,2.));vec3 c=vec3(.00135,.00165,.0021)+vec3(.0011,.0014,.0018)*halo+vec3(.0004,.0005,.0006)*mist*land;color=vec4(c,1);}
+`);
+const downsample=program(quad,`
+in vec2 uv;out vec4 color;uniform sampler2D source;uniform vec2 pixel;uniform float first;
+void main(){vec3 c=texture(source,uv).rgb*4.;c+=texture(source,uv+pixel*vec2(-1,-1)).rgb;c+=texture(source,uv+pixel*vec2(1,-1)).rgb;c+=texture(source,uv+pixel*vec2(-1,1)).rgb;c+=texture(source,uv+pixel*vec2(1,1)).rgb;c*=.125;if(first>.5){float b=max(c.r,max(c.g,c.b));c*=smoothstep(.10,.64,b);}color=vec4(c,1);}
+`);
+const blur=program(quad,`
+in vec2 uv;out vec4 color;uniform sampler2D source;uniform vec2 direction;
+void main(){vec3 c=texture(source,uv).rgb*.227027;c+=(texture(source,uv+direction*1.384615).rgb+texture(source,uv-direction*1.384615).rgb)*.316216;c+=(texture(source,uv+direction*3.230769).rgb+texture(source,uv-direction*3.230769).rgb)*.070270;color=vec4(c,1);}
+`);
+const composite=program(quad,`
+in vec2 uv;out vec4 color;uniform sampler2D scene,b0,b1,b2,b3;uniform float time,charge;
+vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+void main(){
+  vec3 c=texture(scene,uv).rgb;
+  c+=texture(b0,uv).rgb*.15+texture(b1,uv).rgb*.11+texture(b2,uv).rgb*.09+texture(b3,uv).rgb*.07;
+  float vignette=1.-.24*pow(length((uv-.5)*1.25),1.5);c*=vignette;
+  c=pow(aces(c*1.17),vec3(1./2.2));
+  float n=fract(sin(dot(gl_FragCoord.xy+fract(time)*17.,vec2(12.9898,78.233)))*43758.5453)-.5;
+  c+=n*.0032;color=vec4(c,1);
+}`);
+
+/* Screen-sized resources are recreated on resize; particle identity is not. */
+let W=1,H=1,DPR=1,aspect=1,compact=0,quality=1,resources=null,resizePending=true;
+const supported=gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES);
+const SAMPLES=[4,2,1].find(n=>supported.includes(n))||0;
+function target(w,h){const t=tex(w,h,gl.RGBA16F,null,gl.LINEAR);return {t,f:framebuffer([t]),w,h};}
+function disposeScreen(r){if(!r)return;for(const x of [r.scene,...r.bloom.flat()]){gl.deleteTexture(x.t);gl.deleteFramebuffer(x.f);}gl.deleteFramebuffer(r.ms);gl.deleteRenderbuffer(r.color);gl.deleteRenderbuffer(r.depth);}
+function resize(){
+  aspect=innerWidth/innerHeight;compact=aspect<.85?1:0;
+  DPR=Math.min(devicePixelRatio||1,1.5)*quality;W=Math.max(2,Math.round(innerWidth*DPR));H=Math.max(2,Math.round(innerHeight*DPR));
+  canvas.width=W;canvas.height=H;disposeScreen(resources);
+  const ms=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,ms);
+  const color=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,color);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,SAMPLES,gl.RGBA16F,W,H);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,color);
+  const dep=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,dep);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,SAMPLES,gl.DEPTH_COMPONENT24,W,H);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,dep);
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Incomplete MSAA target');
+  const scene=target(W,H),bloom=[2,4,8,16].map(s=>[target(Math.max(1,Math.floor(W/s)),Math.max(1,Math.floor(H/s))),target(Math.max(1,Math.floor(W/s)),Math.max(1,Math.floor(H/s)))]);
+  resources={ms,color,depth:dep,scene,bloom};resizePending=false;
+}
+const norm=a=>{const n=Math.hypot(...a);return a.map(x=>x/n);};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function cameraMatrix(eye,at){
+  const z=norm(eye.map((x,i)=>x-at[i])),x=norm(cross([0,1,0],z)),y=cross(z,x);
+  const view=[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1];
+  const f=1/Math.tan(FOV/2),near=.3,far=240,proj=[f/aspect,0,0,0,0,f,0,0,0,0,(far+near)/(near-far),-1,0,0,2*far*near/(near-far),0],out=new Float32Array(16);
+  for(let col=0;col<4;col++)for(let row=0;row<4;row++)for(let k=0;k<4;k++)out[col*4+row]+=proj[k*4+row]*view[col*4+k];return out;
+}
+
+/* Audio is deliberately spare: bowed partials, filtered air, then a vacuum.
+   All gain changes use ramps; no oscillator is stopped at non-zero gain. */
+class Sound {
+  constructor(){this.ctx=null;this.muted=false;try{this.muted=localStorage.getItem('ash-muted')==='1';}catch{}this.readyPlayed=false;}
+  start(){
+    if(this.ctx){this.ctx.resume().catch(()=>{});return;}
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    const c=this.ctx=new AC(),master=this.master=c.createGain();master.gain.value=0;master.connect(c.destination);
+    this.drone=c.createGain();this.drone.gain.value=0;this.drone.connect(master);
+    this.rise=c.createGain();this.rise.gain.value=0;this.rise.connect(master);
+    this.osc=[];
+    [43.65,65.41,87.47,130.81].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.value=[.32,.11,.055,.019][i];o.connect(g);g.connect(this.drone);o.start();});
+    [87.3,130.9,174.9].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type=i===2?'triangle':'sine';o.frequency.value=f;g.gain.value=[.16,.06,.017][i];o.connect(g);g.connect(this.rise);o.start();this.osc.push(o);});
+    const n=c.createBuffer(1,c.sampleRate*4,c.sampleRate),a=n.getChannelData(0);let b=0;for(let i=0;i<a.length;i++){b=(b+(Math.random()*2-1)*.02)/1.02;a[i]=b*3.5*Math.min(1,i/1024,(a.length-1-i)/1024);}
+    this.noise=n;const src=c.createBufferSource();src.buffer=n;src.loop=true;
+    this.filter=c.createBiquadFilter();this.filter.type='bandpass';this.filter.frequency.value=120;this.filter.Q.value=.5;
+    const ng=c.createGain();ng.gain.value=.10;src.connect(this.filter);this.filter.connect(ng);ng.connect(this.rise);src.start();
+    master.gain.setTargetAtTime(this.muted?0:.7,c.currentTime,.15);c.resume().catch(()=>{});this.ui();
+  }
+  ui(){const on=!!this.ctx&&!this.muted;$('sound').dataset.on=String(on);$('sound-label').textContent=on?'SOUND ON':'SOUND OFF';$('sound').setAttribute('aria-label',on?'Mute sound':'Enable sound');$('sound').setAttribute('aria-pressed',String(on));}
+  toggle(){if(!this.ctx){this.muted=false;this.start();}else{this.muted=!this.muted;this.master.gain.setTargetAtTime(this.muted?0:.7,this.ctx.currentTime,.08);}try{localStorage.setItem('ash-muted',this.muted?'1':'0');}catch{}this.ui();}
+  chime(full){
+    if(!this.ctx)return;const c=this.ctx,t=c.currentTime;
+    for(const [f,gain] of (full?[[523.25,.022],[1046.5,.006]]:[[98,.035]])){
+      const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+.035);g.gain.exponentialRampToValueAtTime(.00001,t+1.4);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+1.5);o.onended=()=>{o.disconnect();g.disconnect();};
+    }
+  }
+  release(full){
+    if(!this.ctx)return;const c=this.ctx,t=c.currentTime;this.rise.gain.cancelScheduledValues(t);this.rise.gain.setTargetAtTime(0,t,.045);
+    if(!full){this.chime(false);return;}
+    const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();s.buffer=this.noise;f.type='lowpass';f.frequency.value=440;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.065,t+.025);g.gain.exponentialRampToValueAtTime(.00001,t+.58);s.connect(f);f.connect(g);g.connect(this.master);s.start();s.stop(t+.65);s.onended=()=>{s.disconnect();f.disconnect();g.disconnect();};
+  }
+  update(q,fall){
+    if(!this.ctx)return;const t=this.ctx.currentTime;
+    const drone=fall<0?.15:mix(.006,.2,smooth(5,14,fall));
+    this.drone.gain.setTargetAtTime(document.hidden?0:drone,t,.22);
+    this.rise.gain.setTargetAtTime(document.hidden||fall>=0?0:q*.85,t,.06);
+    this.filter.frequency.setTargetAtTime(120+q*q*1100,t,.1);
+    this.osc.forEach((o,i)=>o.frequency.setTargetAtTime([87.3,130.9,174.9][i]*(1+q*.48),t,.1));
+  }
+}
+const sound=new Sound();sound.ui();
+
+let state='name',held=false,charge=0,fall=-1,time=0,burst=0,needsReset=true,frames=0,last=0,fps=60,fullAnnounced=false,paused=false,qualityTimer=0;
+const pointer={x:0,y:0,sx:0,sy:0,lastX:0,lastY:0,active:false,speed:0,id:null};
+function stateTo(next){
+  state=next;document.body.dataset.state=state;
+  if(state==='name'){$('hint').textContent='HOLD TO LET GO';$('subhint').textContent='A landscape, held in a name.';$('chapter-number').textContent='I';$('chapter-name').textContent='ASH';}
+  if(state==='charging'){$('hint').textContent='HOLD TO LET GO';$('subhint').textContent='';}
+  if(state==='ready'){$('hint').textContent='RELEASE TO DESCEND';$('status').textContent='Fully charged. Release to descend.';}
+  if(state==='land'){$('hint').textContent='MOVE TO REVEAL';$('subhint').textContent='Nothing lost. Everything becomes.';$('chapter-number').textContent='II';$('chapter-name').textContent='THE LAND';$('status').textContent='The ash has settled into the land. Move the pointer to reveal the mountains. Press R to replay.';}
+}
+function begin(){if(fatal||state==='fall'||state==='land'||held)return;sound.start();held=true;fullAnnounced=false;stateTo('charging');pointer.active=true;}
+function release(cancel=false){
+  if(!held)return;held=false;
+  if(charge>=.999&&!cancel){fall=0;stateTo('fall');sound.release(true);}
+  else{burst=.28+charge*.65;sound.release(false);stateTo('name');}
+  charge=0;fullAnnounced=false;
+}
+function replay(){held=false;charge=0;fall=-1;burst=0;time=0;needsReset=true;fullAnnounced=false;stateTo('name');$('status').textContent='Replaying. Hold to let go.';}
+function move(e){pointer.x=e.clientX/innerWidth*2-1;pointer.y=1-e.clientY/innerHeight*2;pointer.active=e.pointerType!=='touch'||held;$('cursor').style.transform=`translate(${e.clientX}px,${e.clientY}px)`;}
+canvas.addEventListener('pointermove',move);
+canvas.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;e.preventDefault();pointer.id=e.pointerId;move(e);canvas.setPointerCapture(e.pointerId);begin();});
+canvas.addEventListener('pointerup',e=>{if(e.pointerId!==pointer.id)return;release();pointer.id=null;if(e.pointerType==='touch')pointer.active=false;});
+canvas.addEventListener('pointercancel',()=>{release(true);pointer.id=null;pointer.active=false;});
+canvas.addEventListener('lostpointercapture',()=>{if(held)release(true);pointer.id=null;});
+canvas.addEventListener('pointerleave',()=>{if(!held)pointer.active=false;});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+$('sound').addEventListener('click',()=>sound.toggle());$('replay').addEventListener('click',replay);
+addEventListener('keydown',e=>{if(e.code==='KeyR'&&!e.repeat)replay();if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();if(!e.repeat)begin();}});
+addEventListener('keyup',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();release();}});
+addEventListener('blur',()=>release(true));
+addEventListener('resize',()=>{resizePending=true;});
+document.addEventListener('visibilitychange',()=>{last=0;if(document.hidden){release(true);sound.update(0,fall);} });
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;fail('The graphics context was interrupted. Reload to return to the ash.');});
+
+function simulate(dt,reset=false){
+  const initialDistance=Math.max(43,(compact?26:42)/(2*Math.tan(FOV/2)*aspect*.79));
+  const halfHeight=initialDistance*Math.tan(FOV/2);
+  const motionX=Math.max(-30,Math.min(30,(pointer.sx-pointer.lastX)*halfHeight*aspect/Math.max(dt,.001))),motionY=Math.max(-30,Math.min(30,(pointer.sy-pointer.lastY)*halfHeight/Math.max(dt,.001)));
+  full(simulation,sim[1-ping].f,SW,SH,p=>{
+    bind(p,'positions',sim[ping].p,0);bind(p,'velocities',sim[ping].v,1);bind(p,'homes',homes,2);bind(p,'targets',targets,3);bind(p,'heightTex',heightTex,4);
+    gl.uniform1f(p.u('compact'),compact);gl.uniform1f(p.u('dt'),dt);gl.uniform1f(p.u('time'),time);gl.uniform1f(p.u('charge'),charge);gl.uniform1f(p.u('fall'),fall);gl.uniform1f(p.u('burst'),burst);gl.uniform1f(p.u('reset'),reset?1:0);
+    gl.uniform3f(p.u('pointer'),pointer.sx*halfHeight*aspect,14+pointer.sy*halfHeight,0);gl.uniform2f(p.u('motion'),motionX,motionY);gl.uniform1f(p.u('hover'),pointer.active?1:0);
+  });ping=1-ping;burst=0;
+}
+function update(dt,gestureDt=dt){
+  time+=dt;
+  pointer.lastX=pointer.sx;pointer.lastY=pointer.sy;const smoothPointer=1-Math.exp(-dt*12);pointer.sx=mix(pointer.sx,pointer.x,smoothPointer);pointer.sy=mix(pointer.sy,pointer.y,smoothPointer);
+  if(held){charge=Math.min(1,charge+gestureDt/1.5);if(charge>=1&&!fullAnnounced){fullAnnounced=true;stateTo('ready');sound.chime(true);}}
+  if(fall>=0){fall+=dt;if(fall>=17&&state!=='land')stateTo('land');}
+  simulate(dt,needsReset);needsReset=false;
+}
+function render(){
+  const land=smooth(0,13,fall),sink=smooth(.65,12.5,fall),initialDistance=Math.max(43,(compact?26:42)/(2*Math.tan(FOV/2)*aspect*.79));
+  const parallax=reducedMotion?0:smooth(8,17,fall);
+  const eye=[pointer.sx*.7*parallax,mix(14,1.4,sink)+pointer.sy*.35*parallax,mix(initialDistance,29,sink)];
+  const at=[pointer.sx*1.8*parallax,mix(14,-8.5,sink),mix(0,-34,sink)];
+  const VP=cameraMatrix(eye,at),r=resources;
+  gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.depthMask(true);
+  full(backdrop,r.ms,W,H,p=>{gl.uniform1f(p.u('land'),land);gl.uniform1f(p.u('aspect'),aspect);});
+  gl.clear(gl.DEPTH_BUFFER_BIT);
+  if(fall>=0){
+    gl.enable(gl.DEPTH_TEST);gl.colorMask(false,false,false,false);gl.useProgram(depth.p);gl.bindVertexArray(meshVAO);bind(depth,'heightTex',heightTex,0);gl.uniformMatrix4fv(depth.u('VP'),false,VP);gl.drawElements(gl.TRIANGLES,meshIndices.length,gl.UNSIGNED_INT,0);gl.colorMask(true,true,true,true);
+  }
+  gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.useProgram(particles.p);gl.bindVertexArray(vao);
+  bind(particles,'positions',sim[ping].p,0);bind(particles,'homes',homes,1);bind(particles,'targets',targets,2);bind(particles,'heightTex',heightTex,3);
+  gl.uniformMatrix4fv(particles.u('VP'),false,VP);gl.uniform1f(particles.u('compact'),compact);gl.uniform1f(particles.u('time'),time);gl.uniform1f(particles.u('charge'),charge);gl.uniform1f(particles.u('fall'),fall);gl.uniform1f(particles.u('dpr'),DPR);gl.uniform1f(particles.u('aspect'),aspect);gl.uniform1f(particles.u('pointScale'),1);gl.uniform2f(particles.u('mouse'),pointer.sx,pointer.sy);
+  gl.uniform1i(particles.u('filament'),0);gl.drawArrays(gl.POINTS,0,COUNT);
+  // Cooling ash traces short tangent fibres; these are attached to the same
+  // simulated particles, not a second terrain image or a fading surface mesh.
+  if(fall>=0){gl.uniform1i(particles.u('filament'),1);gl.drawArrays(gl.LINES,0,COUNT*2);}
+  gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.depthMask(true);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,r.ms);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,r.scene.f);gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);
+  let src=r.scene;
+  for(let i=0;i<r.bloom.length;i++){
+    const [a,b]=r.bloom[i];
+    full(downsample,a.f,a.w,a.h,p=>{bind(p,'source',src.t,0);gl.uniform2f(p.u('pixel'),1/src.w,1/src.h);gl.uniform1f(p.u('first'),i===0?1:0);});
+    full(blur,b.f,b.w,b.h,p=>{bind(p,'source',a.t,0);gl.uniform2f(p.u('direction'),1/a.w,0);});
+    full(blur,a.f,a.w,a.h,p=>{bind(p,'source',b.t,0);gl.uniform2f(p.u('direction'),0,1/a.h);});src=a;
+  }
+  full(composite,null,W,H,p=>{bind(p,'scene',r.scene.t,0);r.bloom.forEach((b,i)=>bind(p,'b'+i,b[0].t,i+1));gl.uniform1f(p.u('time'),time);gl.uniform1f(p.u('charge'),charge);});
+  $('measure').firstElementChild.style.transform=`scaleX(${charge})`;$('cursor').querySelector('.progress').style.strokeDashoffset=String(132*(1-charge));$('cursor').style.opacity=pointer.active&&(fall<0||state==='land')?'1':'0';
+  sound.update(charge,fall);
+  if(DEBUG)$('debug').textContent=`${paused?'paused':fps.toFixed(1)+' fps'} · ${COUNT.toLocaleString()} particles\n${state} · ${SAMPLES}× MSAA · ${W}×${H}\ncharge ${charge.toFixed(2)} · fall ${Math.max(0,fall).toFixed(2)}s`;
+}
+let fpsTime=0,fpsFrames=0;
+function frame(now){
+  requestAnimationFrame(frame);if(paused||fatal||document.hidden){last=0;return;}
+  const raw=last?(now-last)/1000:1/60;last=now;const dt=Math.min(.05,Math.max(.001,raw));
+  if(resizePending)resize();update(dt,raw);render();frames++;fpsTime+=raw;fpsFrames++;
+  if(fpsTime>1){fps=fpsFrames/fpsTime;fpsTime=0;fpsFrames=0;if(DEBUG)$('debug').textContent=`${fps.toFixed(1)} fps · ${COUNT.toLocaleString()} particles\n${state} · ${SAMPLES}× MSAA · ${W}×${H}\ncharge ${charge.toFixed(2)} · fall ${Math.max(0,fall).toFixed(2)}s`;}
+  // Never shed particles. Pixel cost alone adapts, conservatively and infrequently.
+  qualityTimer+=raw;if(!DEBUG&&qualityTimer>8&&frames>180){qualityTimer=0;if(fps<48&&quality>.64){quality=Math.max(.64,quality-.12);resizePending=true;}}
+}
+const api={charge:begin,release:()=>release(),replay,get state(){return state;},get progress(){return charge;},get elapsed(){return Math.max(0,fall);},get particles(){return COUNT;},get fps(){return fps;},get samples(){return SAMPLES;},get audio(){return sound.ctx?.state||'not-started';}};
+if(DEBUG){
+  $('debug').style.display='block';
+  Object.assign(api,{
+    pause(){paused=true;},resume(){paused=false;last=0;},
+    // Fixed-step GPU integration, not a seek or a replacement animation.
+    async advance(seconds){paused=true;if(resizePending)resize();const n=Math.ceil(seconds*60);for(let i=0;i<n;i++){update(seconds/n);if(i%20===19){gl.flush();await new Promise(r=>setTimeout(r,0));}}render();gl.finish();return state;},
+    draw(){if(resizePending)resize();render();gl.finish();},
+    inspect(){gl.bindFramebuffer(gl.FRAMEBUFFER,sim[ping].f);gl.readBuffer(gl.COLOR_ATTACHMENT0);const a=new Float32Array(4);gl.readPixels(512,256,1,1,gl.RGBA,gl.FLOAT,a);gl.bindFramebuffer(gl.FRAMEBUFFER,null);return {position:Array.from(a),glError:gl.getError(),state,charge,fall,particles:COUNT,samples:SAMPLES,width:W,height:H};}
+  });
+  // Review keys, debug only: P pause/resume, N integrate 0.5 s, C hold, V release.
+  addEventListener('keydown',e=>{if(e.target.tagName==='BUTTON'||e.repeat)return;if(e.code==='KeyP'){paused=!paused;last=0;}if(e.code==='KeyN')api.advance(.5);if(e.code==='KeyC')begin();if(e.code==='KeyV')release();});
+}
+window.__stage=api;
+resize();simulate(0,true);needsReset=false;render();requestAnimationFrame(frame);
+})();
+</script>
+<script>
+(() => {
+  const stageName = 'ash';
+  const emit = (event, extra = {}) => {
+    if (window.parent === window) return;
+    window.parent.postMessage({ type: "atlas-stage", stage: stageName, status: event, state: window.__stage?.state ?? "loading", ...extra }, window.location.origin);
+  };
+  let lastState = null;
+  let fatalReported = false;
+  const fallbackVisible = () => [...document.querySelectorAll("#fallback,#failure")].some((node) => getComputedStyle(node).display !== "none");
+  const reportState = () => {
+    if (!window.__stage) {
+      if (!fatalReported && fallbackVisible()) { fatalReported = true; emit("fatal", { message: "The stage could not initialize." }); }
+      return;
+    }
+    const state = window.__stage.state;
+    if (state && state !== lastState) { lastState = state; emit("state", { progress: window.__stage.progress ?? 0 }); }
+  };
+  window.addEventListener("error", (event) => emit("fatal", { message: event.message || "stage error" }));
+  window.addEventListener("unhandledrejection", (event) => emit("fatal", { message: String(event.reason || "stage rejection") }));
+  const boot = () => {
+    if (window.__stage) emit("ready", { diagnostics: window.__stage.diagnostics ?? null });
+    reportState();
+    new MutationObserver(reportState).observe(document.body, {subtree:true, childList:true, attributes:true, attributeFilter:["style","data-state","class"]});
+  };
+  if (new URLSearchParams(location.search).get("lang") === "zh") {
+    const labels = {"HOLD TO LET GO":"按住，让它松开", "A landscape, held in a name.":"名字里藏着一片大陆。", "RELEASE TO DESCEND":"松手，落入大陆", "Fully charged. Release to descend.":"已经蓄满，松手落入大陆。", "MOVE TO REVEAL":"移动光标，显现山脉", "Nothing lost. Everything becomes.":"没有消失，只是成为别的形状。", "The ash has settled into the land. Move the pointer to reveal the mountains. Press R to replay.":"灰烬已经落成大陆。移动光标，显现山脉。按 R 重演。", "Replaying. Hold to let go.":"重新开始。按住，让它松开。", "SOUND ON":"声音开", "SOUND OFF":"声音关", "ASH":"灰烬", "THE LAND":"大陆", "REPLAY":"重演"};
+    const translate = () => document.querySelectorAll("#hint,#subhint,#chapter-name,#sound-label,#replay").forEach((node) => { const value = node.textContent?.trim(); if (value && labels[value]) node.textContent = labels[value]; });
+    new MutationObserver(translate).observe(document.body, {subtree:true, childList:true, characterData:true});
+    translate();
+  }
+  boot();
+})();
+</script></body>
+</html>

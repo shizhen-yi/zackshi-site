@@ -1,0 +1,229 @@
+{
+  "world": {
+    "returnWorld": "Enter the atlas",
+    "skipIntro": "Skip to the land",
+    "works": "Works",
+    "wechat": "WeChat",
+    "copyWechat": "Copy WeChat ID",
+    "copied": "Copied",
+    "copyFailed": "Select the ID to copy",
+    "wechatId": "WeChat ID",
+    "breaks": {
+      "1": "It finds its way back.",
+      "3": "That’s the third time you’ve broken my name.",
+      "6": "All right. You win.",
+      "10": "Head of demolition."
+    },
+    "exploreMouse": "Move the light  ·  Click to sound the terrain  ·  Scroll to fly",
+    "exploreTouch": "Tap to sound the terrain  ·  Swipe to fly",
+    "meridian": "Meridian",
+    "turnDial": "Turn the dial. Press Enter to travel to the selected work.",
+    "dialHint": "Turn the needle  ·  Tap to engage the gears",
+    "travel": "Fly to",
+    "stageLabels": {
+      "hold": "HOLD TO OPEN THE ATLAS",
+      "move": "Move through the letters. Leave a trace.",
+      "charging": "GATHERING THE STARS",
+      "keepHolding": "Keep holding.",
+      "release": "RELEASE TO PLOT A WORLD",
+      "ready": "The atlas is ready.",
+      "explore": "MOVE TO EXPLORE THE DARK",
+      "replayHint": "Press R to return to the beginning.",
+      "replay": "REPLAY ↗",
+      "soundOn": "SOUND ON",
+      "soundOff": "SOUND OFF",
+      "sound": "SOUND",
+      "gravity": "GRAVITY",
+      "sidereal": "SIDEREAL",
+      "unknownLand": "EMERALD STAR VALLEY",
+      "mute": "Mute sound",
+      "unmute": "Enable sound",
+      "replayLabel": "Replay the journey",
+      "nameCaption": "EVERY LAND BEGINS WITH A NAME",
+      "landCaption": "The stars remember where they fell.",
+      "canvasLabel": "Zack Shi, a field of particles. Hold the pointer or the space bar to charge; release to travel into the land. Press R to replay."
+    },
+    "homeStage": "Opening",
+    "versions": "Opening studies",
+    "star": "Star chart",
+    "ash": "Ash",
+    "metal": "Molten",
+    "directions": "First studies",
+    "back": "Back",
+    "title": "Emerald Star Valley",
+    "enter": "Enter the atlas",
+    "hold": "Hold the name, then release",
+    "descent": "Descent",
+    "land": "The continent",
+    "index": "Works & contact",
+    "sound": "Sound on",
+    "muted": "Muted",
+    "replay": "Replay the opening",
+    "open": "Open project",
+    "contact": "Contact",
+    "full": "Release to descend",
+    "waitHint": "Hold the name for 1.5 seconds. Release when it glows, or skip to the land.",
+    "textView": "Read the text version",
+    "resumeWorld": "Return to the world",
+    "game": {
+      "label": "Land exploration interface",
+      "worldShort": "EMERALD STAR VALLEY",
+      "world": "Emerald Star Valley",
+      "region": "EMERALD RAINFOREST",
+      "objective": "FIND THREE BEACONS",
+      "progress": "{count} / {total} FOUND",
+      "mouseHint": "Wheel / W S to travel · Mouse to look · Click to scan",
+      "touchHint": "Swipe to travel　·　Tap to pulse"
+    },
+    "finale": {
+      "title": "You lit this land",
+      "note": "Zack Shi · Stay curious",
+      "contact": "Start a conversation",
+      "back": "Return to the land",
+      "show": "See the ending",
+      "pending": "Three echoes found. The stars are finding their way home."
+    },
+    "secrets": {
+      "echo": "The valley kept your rhythm.",
+      "turn": "A full turn. Still more to discover."
+    },
+    "recovery": "Waking the land again",
+    "review": {
+      "label": "CANDIDATE STUDIES",
+      "modules": "REVIEW MODULES",
+      "exit": "BACK TO THE WORLD",
+      "open": "Try the module studies",
+      "name": {
+        "title": "NAME",
+        "phrase": "How particles respond",
+        "gravity": "Gravity",
+        "magnetic": "Magnetic",
+        "orbital": "Orbital"
+      },
+      "land": {
+        "title": "LAND",
+        "phrase": "How terrain appears",
+        "ridges": "Ridges",
+        "rift": "Rift",
+        "terraces": "Terraces"
+      },
+      "meridian": {
+        "title": "MERIDIAN",
+        "phrase": "How the instrument engages",
+        "engraved": "Engraved",
+        "armillary": "Armillary",
+        "vernier": "Vernier"
+      }
+    },
+    "innerArchive": "ABOUT & CONTACT",
+    "returnToDial": "BACK TO THE DIAL"
+  },
+  "meta": {
+    "title": "Zack Shi · Emerald Star Valley",
+    "description": "Scatter a name and enter an alien rainforest. Follow three beacons to discover Zack Shi's work.",
+    "socialImageAlt": "Emerald Star Valley: an explorer walks between a stone arch and a spring in an alien rainforest"
+  },
+  "about": {
+    "heading": "Traveler's Notes",
+    "intro": "I’m Zack Shi, an AI product manager at Huawei working on R&D automation and technical content. At Toyota Connected in Tokyo, I worked on simulation tools and multimodal data compliance.",
+    "paragraph1": "I work across Chinese, Japanese, and English. Since July 2026 I have been an AI Product Manager at Huawei in Shenzhen, leading enterprise Agent delivery across five product lines. Before that I was an AI Product Manager at Toyota Connected in Tokyo from January 2024 to May 2026, where I worked on simulation decision support and multimodal data compliance.",
+    "paragraph2": "I connect business scenarios, model capability, governance, and interaction into testable products. My toolkit includes Workflow, Tool Use, Function Calling, MCP, HITL, Dify, Golden Sets, automated regression, and red-team evaluation.",
+    "signature": "— Zack Shi · AI Product Manager",
+    "journey": {
+      "heading": "Experience & projects",
+    "items": [
+      {
+        "period": "Jul 2026 — present",
+        "title": "AI Product Manager",
+        "organization": "Huawei · Bantian, Shenzhen",
+        "summary": "I led two enterprise agents from concept to launch and took over a core module of a third. This work serves five product lines and more than 150 people in R&D and business roles. I also took over as PM for a cross-organization R&D data project."
+      },
+      {
+        "period": "Project · Huawei",
+        "title": "R&D automation and competitor-analysis Agent",
+        "organization": "Workflow + Tool Use",
+        "summary": "Split a closed-software workflow into five rerunnable nodes: acquire, classify, assemble, merge, and verify. Preparation fell from about one week to 1–2 days, with near-zero manual intervention. The Agent handles 10+ comparable products across batches and supports 2–3 core releases per month."
+      },
+      {
+        "period": "Project · Huawei",
+        "title": "Long-document AIGC Agent",
+        "organization": "ToB technical manuals and sales materials",
+        "summary": "Designed a Plan-and-Execute plus HITL chain from table of contents to outline, body, and visuals. Draft time fell from one month to 20 minutes, with 60–70% direct adoption. Two core iterations reached stable operation across an 80+ person technical-content team."
+      },
+      {
+        "period": "Project · Huawei",
+        "title": "Product-launch red-team evaluation Agent",
+        "organization": "AI red team + MCP",
+        "summary": "Co-designed an AI red-team and human blue-team review with the project owner. Defined attack dimensions for compliance, risk, and user challenge review, connected an internal knowledge base through MCP, and built a validation set from 20+ historical release reviews. Coverage of historical high-risk questions rose from 50% to about 85%."
+      },
+      {
+        "period": "Project · Huawei",
+        "title": "Department-wide shared RAG foundation",
+        "organization": "Shared Context",
+        "summary": "Merged fragmented business-line knowledge bases and used metadata isolation to resolve same-abbreviation ambiguity. Four business Agents now share one retrieval foundation and terminology policy, with dynamic Top-K retrieval for specialist terms. New business lines no longer need separate bases."
+      },
+      {
+        "period": "Project · Huawei",
+        "title": "Cross-organization R&D data collaboration platform",
+        "organization": "Project PM",
+        "summary": "Coordinated external ecosystem partners and international industrial-software experts to connect R&D systems under data-isolation constraints, reusing the automated document-acquisition module. Took over PM responsibility after the original lead left, reached the Q4 milestone, and prepared the first product line for launch while four others entered rollout."
+      },
+      {
+        "period": "Jan 2024 — May 2026",
+        "title": "AI Product Manager",
+        "organization": "Toyota Connected · Tokyo",
+        "summary": "Worked from senior-year internship through full-time conversion on AI product planning for simulation decision support and multimodal data compliance."
+      },
+      {
+        "period": "Project · Toyota Connected",
+        "title": "CitySim-Assistant simulation decision Agent",
+        "organization": "Dify · Function Calling · Golden Set",
+        "summary": "Turned natural-language requests into simulation parameters with intent recognition, Function Calling, HITL, enforced JSON, RAG rules, and script fallback. A 50-case Golden Set drove automated regression and parameter accuracy rose from 75% to 90%+. Simulation time fell from 3–5 days to hours, and monthly usage reached 1,200+ across three business lines. Claude Code scripts cleaned logs and connected BI KPIs, saving about one week of engineering scheduling."
+      },
+      {
+        "period": "Project · Toyota Connected",
+        "title": "MSFP-Shield multimodal data-compliance gateway",
+        "organization": "Edge de-identification + gateway policy",
+        "summary": "Translated Japanese privacy requirements into a decoupled PRD and edge PII removal, screen masking, and classification downgrade rules. A 1,200+ case adversarial set covered night, glare, and prompt injection. Review time fell from three days to 1.5 seconds, manual work dropped 85%, and high-risk interception reached 99.4% with key-field false deletion below 0.5%."
+      },
+      {
+        "period": "Apr 2020 — Mar 2025",
+        "title": "Business Administration undergraduate",
+        "organization": "Toyo University · Tokyo",
+        "summary": "Studied Business Administration in Japan. Independent certifications: Feishu FDE, Feishu CSM, and Japanese JLPT N1."
+      }
+      ]
+    }
+  },
+  "projects": {
+    "heading": "Projects",
+    "subheading": "Three open-source projects with code available on GitHub.",
+    "openSource": {
+      "kicker": "Open-source Experiments",
+      "title": "GitHub Projects",
+      "items": [
+        {
+          "name": "PainBomber",
+          "type": "iOS / SwiftUI",
+          "summary": "A self-accountability iOS app disguised as a chat UI, using notifications, haptics, Live Activity, and AI copy to pull the user back to tasks.",
+          "image": "/images/projects/painbomber-icon.png",
+          "href": "https://github.com/shizhen-yi/PainBomber"
+        },
+        {
+          "name": "Zhiji",
+          "type": "AI Notes / Web",
+          "summary": "A lightweight personal memo app that turns one casual sentence into structured schedules with AI parsing, calendar views, and Supabase sync.",
+          "image": "/images/projects/zhiji-icon.png",
+          "href": "https://github.com/shizhen-yi/zhiji-public"
+        },
+        {
+          "name": "VirtualPad",
+          "type": "iOS + WebSocket",
+          "summary": "A phone-as-controller web project where users scan a QR code to join a PC game hub as P1/P2 and play classic games together.",
+          "image": "/images/projects/virtualpad-icon.png",
+          "href": "https://github.com/shizhen-yi/VirtualPad"
+        }
+      ]
+    }
+  }
+}

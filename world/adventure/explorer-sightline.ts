@@ -1,0 +1,65 @@
+import {Vector2, Vector3, Vector4, type Camera, type Material} from 'three';
+
+/** Make room for the explorer through foreground foliage in the walking camera. */
+export function createExplorerSightline() {
+  const segment = {value: new Vector4()};
+  const visibility = {value: new Vector2()};
+  const lower = new Vector3(), upper = new Vector3();
+
+  function update(camera?: Camera, explorer?: Vector3, amount = 1) {
+    if (!camera || !explorer || amount <= 0) {
+      visibility.value.set(0, 0);
+      return;
+    }
+    lower.copy(explorer).y += .40;
+    upper.copy(explorer).y += 1.62;
+    lower.applyMatrix4(camera.matrixWorldInverse);
+    upper.applyMatrix4(camera.matrixWorldInverse);
+    const depth = -(lower.z + upper.z) * .5;
+    if (depth < 2.1 || lower.z >= 0 || upper.z >= 0) {
+      visibility.value.set(0, 0);
+      return;
+    }
+    // Compare fragments where their sight rays reach the explorer's depth.
+    // That makes the clearance independent of camera zoom and render scale.
+    const lowerScale = -depth / lower.z, upperScale = -depth / upper.z;
+    segment.value.set(lower.x * lowerScale, lower.y * lowerScale, upper.x * upperScale, upper.y * upperScale);
+    visibility.value.set(depth, amount);
+  }
+
+  function attach(material: Material) {
+    const compile = material.onBeforeCompile, key = material.customProgramCacheKey();
+    material.onBeforeCompile = function(shader, renderer) {
+      compile.call(this, shader, renderer);
+      shader.uniforms.uExplorerSegment = segment;
+      shader.uniforms.uExplorerVisibility = visibility;
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          uniform vec4 uExplorerSegment;
+          uniform vec2 uExplorerVisibility;
+        `)
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+          float explorerDepth = uExplorerVisibility.x;
+          float plantDepth = vViewPosition.z;
+          if (plantDepth < explorerDepth - .20 && plantDepth > .02) {
+            vec2 onExplorer = -vViewPosition.xy * (explorerDepth / plantDepth);
+            vec2 alongBody = uExplorerSegment.zw - uExplorerSegment.xy;
+            vec2 fromLegs = onExplorer - uExplorerSegment.xy;
+            float along = clamp(dot(fromLegs, alongBody) / max(.01, dot(alongBody, alongBody)), 0., 1.);
+            float radius = length(fromLegs - along * alongBody);
+            float core = mix(.28,.40,along);
+            float edge = mix(.59,.77,along);
+            float foreground = 1. - smoothstep(explorerDepth - .54, explorerDepth - .20, plantDepth);
+            float fade = (1. - smoothstep(core, edge, radius)) * foreground * uExplorerVisibility.y;
+            // Dither the edge in the existing opaque pass. This keeps the
+            // leaf depth and shadows without drawing sorted transparent plants.
+            float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))));
+            if (grain < fade) discard;
+          }
+        `);
+    };
+    material.customProgramCacheKey = () => `${key}-explorer-sightline`;
+  }
+
+  return {attach, update};
+}

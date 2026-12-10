@@ -1,0 +1,141 @@
+import {expect, test, type Locator, type Page} from "@playwright/test";
+import {skipMetalOpening} from "./world-entry";
+
+test.describe.configure({timeout: 120_000});
+
+const journeyByLocale = {
+  zh: ["2026.07 — 至今", "华为 · 深圳坂田", "研发业务自动化与竞品分析 Agent", "长文档 AIGC Agent", "产品发布红蓝对抗评测 Agent", "部门级共享 RAG 知识底座", "跨组织研发数据协同平台", "丰田互联 · 日本东京", "CitySim-Assistant 仿真决策 Agent", "MSFP-Shield 多模态数据合规网关", "日本东洋大学 · 东京", "工商管理本科"],
+  en: ["Jul 2026 — present", "Huawei · Bantian, Shenzhen", "R&D automation and competitor-analysis Agent", "Long-document AIGC Agent", "Product-launch red-team evaluation Agent", "Department-wide shared RAG foundation", "Cross-organization R&D data collaboration platform", "Toyota Connected · Tokyo", "CitySim-Assistant simulation decision Agent", "MSFP-Shield multimodal data-compliance gateway", "Toyo University · Tokyo", "Business Administration undergraduate"],
+} as const;
+
+const worksByLocale = {
+  zh: ["PainBomber", "智记 Zhiji", "VirtualPad"],
+  en: ["PainBomber", "Zhiji", "VirtualPad"],
+} as const;
+
+const workHrefs = [
+  "https://github.com/shizhen-yi/PainBomber",
+  "https://github.com/shizhen-yi/zhiji-public",
+  "https://github.com/shizhen-yi/VirtualPad",
+] as const;
+
+async function beginAdventure(page: Page, locale: "zh" | "en") {
+  await page.goto(`/${locale}`, {waitUntil: "domcontentloaded"});
+  await skipMetalOpening(page);
+  const about = page.locator(".adv-hud__tools").getByRole("button", {name: locale === "zh" ? "关于" : "ABOUT"});
+  await expect(about).toBeVisible({timeout: 60_000});
+}
+
+async function assertJourney(archive: Locator, locale: "zh" | "en") {
+  const journey = archive.locator(".adv-journey");
+  await expect(journey).toBeVisible();
+  await expect(journey.locator(".adv-journey__item")).toHaveCount(10);
+  for (const title of journeyByLocale[locale]) await expect(journey).toContainText(title);
+}
+
+async function assertWorksAndContact(scope: Locator, locale: "zh" | "en") {
+  for (const work of worksByLocale[locale]) await expect(scope).toContainText(work);
+  for (const href of workHrefs) await expect(scope.locator(`a[href="${href}"]`)).toBeVisible();
+  await expect(scope.locator('a[href="mailto:zackshizhenyi@gmail.com"]')).toBeVisible();
+  await expect(scope.locator('a[href="https://github.com/shizhen-yi"]')).toBeVisible();
+  await expect(scope.getByText("Jay_sz1", {exact: true})).toBeVisible();
+}
+
+test("the zh personal archive opens its journey from About and the Meridian archive", async ({page}) => {
+  await beginAdventure(page, "zh");
+
+  const aboutButton = page.locator(".adv-hud__tools").getByRole("button", {name: "关于"});
+  await aboutButton.click();
+  const about = page.locator("dialog.adv-dialog--about");
+  await expect(about).toBeVisible();
+  await about.getByRole("button", {name: "查看个人经历"}).click();
+
+  const map = page.locator("dialog.adv-dialog--map");
+  const archive = map.locator(".adv-atlas-archive");
+  await expect(map).toBeVisible();
+  await assertJourney(archive, "zh");
+  await assertWorksAndContact(archive, "zh");
+
+  await map.getByRole("button", {name: "返回信标"}).click();
+  const archiveButton = page.getByRole("button", {name: "打开 Zack Shi 个人档案"});
+  await expect(archiveButton).toBeFocused();
+  await expect(archiveButton).toHaveAttribute("aria-expanded", "false");
+  await archiveButton.press("Enter");
+  await expect(map.locator(".adv-atlas-archive")).toBeVisible();
+  await expect(archiveButton).toHaveAttribute("aria-expanded", "true");
+  await expect(map.locator("h3").filter({hasText: "旅人手记"})).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(map).toBeVisible();
+  await expect(archive).toBeHidden();
+  await expect(archiveButton).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(map).toBeHidden();
+  await expect(aboutButton).toBeFocused();
+});
+
+test("About focus returns to its opener and the text edition keeps the bilingual archive", async ({page}) => {
+  await beginAdventure(page, "en");
+
+  const aboutButton = page.locator(".adv-hud__tools").getByRole("button", {name: "ABOUT"});
+  await aboutButton.focus();
+  await aboutButton.press("Enter");
+  const about = page.locator("dialog.adv-dialog--about");
+  await expect(about).toBeVisible();
+  await about.getByRole("button", {name: "View experience"}).click();
+  const enArchive = page.locator("dialog.adv-dialog--map .adv-atlas-archive");
+  await expect(enArchive).toBeVisible();
+  await assertJourney(enArchive, "en");
+  await assertWorksAndContact(enArchive, "en");
+  await page.keyboard.press("Escape");
+  const map = page.locator("dialog.adv-dialog--map");
+  await expect(map).toBeVisible();
+  await expect(enArchive).toBeHidden();
+  await expect(map.locator(".field-atlas__archive")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(map).toBeHidden();
+  await expect(aboutButton).toBeFocused();
+
+  for (const locale of ["zh", "en"] as const) {
+    await page.goto(`/${locale}?text=1`, {waitUntil: "domcontentloaded"});
+    const fallback = page.locator(".adv-text-fallback");
+    await expect(fallback).toBeVisible({timeout: 30_000});
+    await assertJourney(fallback, locale);
+    await assertWorksAndContact(fallback, locale);
+  }
+});
+
+test("desktop no-JavaScript text links serve the complete zh/en archive without starting the world", async ({page}) => {
+  const browser = page.context().browser();
+  expect(browser).not.toBeNull();
+  const noJs = await browser!.newContext({javaScriptEnabled: false, viewport: {width: 1440, height: 900}});
+  const staticPage = await noJs.newPage();
+  const baseURL = process.env.WORLD_BASE_URL ?? "http://127.0.0.1:3102";
+  const glbRequests: string[] = [];
+  staticPage.on("request", request => {
+    if (/\.glb(?:[?#]|$)/i.test(request.url())) glbRequests.push(request.url());
+  });
+
+  try {
+    for (const locale of ["zh", "en"] as const) {
+      glbRequests.length = 0;
+      await staticPage.goto(new URL(`/${locale}`, baseURL).toString(), {waitUntil: "domcontentloaded"});
+      const textLink = staticPage.getByRole("link", {name: locale === "zh" ? "文字版" : "TEXT"});
+      await expect(textLink).toBeVisible();
+      await textLink.click();
+      await staticPage.waitForLoadState("domcontentloaded");
+
+      const fallback = staticPage.locator(".adv-text-fallback");
+      await expect(fallback).toBeVisible();
+      const opening = fallback.getByRole("link", {name: locale==="zh" ? /观看 3D 开场/ : /WATCH THE 3D OPENING/});
+      await expect(opening).toBeVisible();
+      await expect(opening).toHaveAttribute("href", `/${locale}?replay=1`);
+      await assertJourney(fallback, locale);
+      await assertWorksAndContact(fallback, locale);
+      await expect(staticPage.locator(".adventure-canvas canvas")).toHaveCount(0);
+      await expect(staticPage.locator(".arrival-ritual, .adv-ritual")).toHaveCount(0);
+      expect(glbRequests, `${locale} text edition requested a GLB`).toEqual([]);
+    }
+  } finally {
+    await noJs.close();
+  }
+});

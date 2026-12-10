@@ -1,0 +1,40 @@
+import {describe,expect,it} from 'vitest';
+import * as THREE from 'three';
+import {buildSkyRays} from '../../world/adventure/sky-rays';
+
+describe('canopy ray flight',()=>{
+  it('aligns the nose with travel and moves the body and membrane together',()=>{
+    const parent=new THREE.Group();
+    const update=buildSkyRays(parent,{value:0});
+    const body=parent.getObjectByName('SkyRayBodies') as THREE.InstancedMesh;
+    const wing=parent.getObjectByName('SkyRayWings') as THREE.InstancedMesh;
+    const initial=new THREE.Matrix4(), advanced=new THREE.Matrix4(), membrane=new THREE.Matrix4();
+    update(0,0,true);
+    body.getMatrixAt(0,initial);
+    update(.05,.05,true);
+    body.getMatrixAt(0,advanced);
+    wing.getMatrixAt(0,membrane);
+    expect(membrane.elements).toEqual(advanced.elements);
+    expect(body.count).toBe(6);
+    expect(wing.geometry.getAttribute('aRayFlight').count).toBe(body.count);
+    const position=new THREE.Vector3().setFromMatrixPosition(advanced);
+    const motion=position.sub(new THREE.Vector3().setFromMatrixPosition(initial)).normalize();
+    const nose=new THREE.Vector3(0,0,-1).transformDirection(advanced);
+    expect(nose.dot(motion)).toBeGreaterThan(.98);
+  });
+
+  it('coasts away from the finale and returns smoothly when exploration resumes',()=>{
+    const parent=new THREE.Group(), pose=new THREE.Matrix4();
+    const update=buildSkyRays(parent,{value:0});
+    const rays=parent.getObjectByName('SkyRayBodies') as THREE.InstancedMesh;
+    const x=()=>{rays.getMatrixAt(0,pose);return pose.elements[12];};
+    update(0,0,true);
+    const arrival=x();
+    update(0,.15,false);
+    expect(x()-arrival).toBeLessThan(7);
+    update(0,2,false);
+    expect(x()-arrival).toBeGreaterThan(24);
+    update(0,3,true);
+    expect(x()-arrival).toBeLessThan(.4);
+  });
+});

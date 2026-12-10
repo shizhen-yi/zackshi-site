@@ -1,0 +1,33 @@
+.arrival-ritual {
+ --arrival-progress:0; position:absolute; inset:0; z-index:20; color:#d4c09b;
+ background:radial-gradient(ellipse at 50% 48%,#03050700,#03050755 80%);
+ opacity:1; transition:opacity 700ms cubic-bezier(.22,.61,.36,1);
+}
+.arrival-ritual.is-leaving { opacity:0;pointer-events:none; }
+.arrival-ritual__trigger {
+ position:absolute;bottom:max(28px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+ display:flex;flex-direction:column;align-items:center;gap:9px;padding:12px 20px;
+ background:transparent;border:0;white-space:nowrap;cursor:pointer;color:inherit;
+}
+.arrival-ritual__trigger:disabled { cursor:default;opacity:1; }
+.arrival-ritual__trigger:disabled .arrival-ritual__prompt,.arrival-ritual__trigger:disabled .arrival-ritual__hint { opacity:.4; }
+.arrival-ritual__trigger:focus-visible { outline:1px solid #c4aa7777;outline-offset:5px;border-radius:4px; }
+.arrival-ritual__instrument { width:90px; height:90px;transition:transform .5s cubic-bezier(.2,.8,.2,1); }
+.arrival-ritual__trigger:not(:disabled):hover .arrival-ritual__instrument { transform:rotate(22.5deg); }
+.arrival-ritual__trigger:not(:disabled):active .arrival-ritual__instrument { transform:rotate(22.5deg) scale(.9); }
+.arrival-ritual__dial { display:block;width:100%;height:100%;overflow:visible; }
+.arrival-ritual__orbit,.arrival-ritual__charge,.arrival-ritual__crosshair { fill:none;vector-effect:non-scaling-stroke; }
+.arrival-ritual__orbit { stroke:#d2c19d42;stroke-width:.7;stroke-dasharray:1 5; }
+.arrival-ritual__orbit--inner { stroke-dasharray:1 9;opacity:.7; }
+.arrival-ritual__charge { stroke:#c5aa75;stroke-width:.9;stroke-linecap:round;stroke-dasharray:calc(603.2 * var(--arrival-progress)) 603.2;transform:rotate(-90deg);transform-origin:120px 120px; }
+.arrival-ritual__ticks line { stroke:#c5aa7588;stroke-width:.6;vector-effect:non-scaling-stroke; }
+.arrival-ritual__crosshair { stroke:#d2c19d40;stroke-width:.5;stroke-dasharray:1 4; }
+.arrival-ritual__center { fill:#d4be8e; }
+.arrival-ritual.is-ready .arrival-ritual__center { animation:arrival-pulse 3s ease-in-out infinite; }
+.arrival-ritual__eyebrow { font:8px/1.4 var(--font-atlas-sans);letter-spacing:.26em;color:#b5a382; }
+.arrival-ritual__prompt { font:10px/1.5 var(--font-atlas-sans);letter-spacing:.16em; }
+.arrival-ritual__hint { font:8px/1.5 var(--font-atlas-sans);letter-spacing:.12em;color:#8c8981; }
+@keyframes arrival-pulse { 50% { opacity:.35; } }
+@media(max-height:540px) { .arrival-ritual__trigger { bottom:max(14px,env(safe-area-inset-bottom));gap:6px;padding:6px 20px; } .arrival-ritual__instrument { width:48px;height:48px; } .arrival-ritual__hint { display:none; } .arrival-ritual__prompt { font-size:9px; } }
+@media(pointer:coarse) { .arrival-ritual__hint { display:none; } }
+@media(prefers-reduced-motion:reduce) { .arrival-ritual,.arrival-ritual__instrument { transition:none; } .arrival-ritual__center { animation:none!important; } }

@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "npm run build -- --webpack",
+  "installCommand": "npm ci --registry=https://registry.npmjs.org",
+  "outputDirectory": null
+}

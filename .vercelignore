@@ -1,0 +1,9 @@
+docs
+outputs
+work
+tests
+.claude
+AGENTS.md
+CLAUDE.md
+*.tsbuildinfo
+scripts

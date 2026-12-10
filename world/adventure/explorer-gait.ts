@@ -1,0 +1,193 @@
+import * as THREE from 'three';
+
+export type Gait = 'Walk' | 'Run';
+
+// Measured from the lower, rearward-moving toe in the shipped explorer
+// clips at the in-game 1.87 m scale. Strike and support use normalized time.
+const gaitProfiles = {
+  Walk: {authoredSpeed: 1.75, speed: 2.25, strikes: [.286, .815], support: [.51, .485], entryLead: .076},
+  Run: {authoredSpeed: 4.53, speed: 5.45, strikes: [.408, .901], support: [.248, .268], entryLead: .10},
+} as const;
+
+export function isGait(name: string): name is Gait {
+  return name === 'Walk' || name === 'Run';
+}
+
+export function gaitSpeed(gait: Gait) { return gaitProfiles[gait].speed; }
+
+export function gaitTimeScale(gait: Gait, speed: number) {
+  return THREE.MathUtils.clamp(speed, 0, gaitSpeed(gait)) / gaitProfiles[gait].authoredSpeed;
+}
+
+export function gaitTurnScale(forwardAlignment: number) {
+  return THREE.MathUtils.lerp(.18, 1, THREE.MathUtils.smoothstep(forwardAlignment, -.65, .50));
+}
+
+export function transferGaitPhase(gait: Gait, previous?: Gait, phase = 0) {
+  const {strikes: [left, right], entryLead} = gaitProfiles[gait];
+  // Enter just before contact so the first toe plant and its cue occur on
+  // the same animated step.
+  if (!previous) return left - entryLead;
+
+  // The clips divide the stride differently. Match both contact landmarks
+  // and keep motion between them in the same part of the step.
+  const [oldLeft, oldRight] = gaitProfiles[previous].strikes;
+  const oldStep = oldRight - oldLeft, step = right - left;
+  const elapsed = THREE.MathUtils.euclideanModulo(phase - oldLeft, 1);
+  const mapped = elapsed < oldStep
+    ? elapsed * step / oldStep
+    : step + (elapsed - oldStep) * (1 - step) / (1 - oldStep);
+  return THREE.MathUtils.euclideanModulo(left + mapped, 1);
+}
+
+export function createExplorerAnimationBlend() {
+  const active = new Set<THREE.AnimationAction>();
+  let blend: {
+    target: THREE.AnimationAction;
+    from: Array<{action: THREE.AnimationAction; weight: number}>;
+    elapsed: number;
+    duration: number;
+  } | undefined;
+
+  return {
+    has(action: THREE.AnimationAction) { return active.has(action); },
+    play(action: THREE.AnimationAction, duration: number) {
+      if (!active.size) {
+        action.setEffectiveWeight(1).play();
+        active.add(action);
+        return;
+      }
+      if (!active.has(action)) {
+        action.setEffectiveWeight(0).play();
+        active.add(action);
+      }
+      // A new input can arrive during any previous blend. Start from the
+      // weights that produced the last visible pose, including outgoing clips.
+      const from = Array.from(active, track => ({action: track, weight: track.getEffectiveWeight()}));
+      blend = {target: action, from, duration, elapsed: 0};
+    },
+    advance(dt: number) {
+      if (!blend) return;
+      blend.elapsed += dt;
+      const fraction = Math.min(1, blend.elapsed / blend.duration);
+      for (const {action, weight} of blend.from) {
+        action.setEffectiveWeight(THREE.MathUtils.lerp(weight, action === blend.target ? 1 : 0, fraction));
+      }
+      if (fraction < 1) return;
+      for (const {action} of blend.from) {
+        if (action === blend.target) continue;
+        action.stop();
+        active.delete(action);
+      }
+      blend = undefined;
+    },
+  };
+}
+
+export function crossedFootstrike(gait: Gait, previous: number, phase: number) {
+  for (const side of [0, 1] as const) {
+    const strike = gaitProfiles[gait].strikes[side];
+    if (previous <= phase ? previous < strike && strike <= phase : strike > previous || strike <= phase) return side;
+  }
+}
+
+export function explorerBone(model: THREE.Object3D, name: string) {
+  return model.getObjectByName(`mixamorig${name}`) ?? model.getObjectByName(`mixamorig:${name}`);
+}
+
+/** Keep the planted toe fixed as the body and animated knee travel over it. */
+export function createExplorerFooting(model: THREE.Object3D) {
+  const feet = ['Left', 'Right'].map(side => {
+    const hip = explorerBone(model, side + 'UpLeg');
+    const knee = explorerBone(model, side + 'Leg');
+    const ankle = explorerBone(model, side + 'Foot');
+    const toe = explorerBone(model, side + 'ToeBase');
+    return hip && knee && ankle && toe ? {hip, knee, ankle, toe, planted: false, grip: 0, gripIn: .047, anchor: new THREE.Vector3()} : undefined;
+  });
+  const first = new THREE.Vector3(), middle = new THREE.Vector3(), end = new THREE.Vector3();
+  const goal = new THREE.Vector3(), toeWorld = new THREE.Vector3(), correction = new THREE.Vector3();
+  const direction = new THREE.Vector3(), bend = new THREE.Vector3(), nextKnee = new THREE.Vector3();
+  const initialDirection = new THREE.Vector3(), desiredDirection = new THREE.Vector3();
+  const delta = new THREE.Quaternion(), parentRotation = new THREE.Quaternion();
+  const parentInverse = new THREE.Quaternion(), originalAnkle = new THREE.Quaternion();
+  let lastGait: Gait | undefined;
+  let stopTime = 0;
+
+  function aimJoint(joint: THREE.Object3D, start: THREE.Vector3, before: THREE.Vector3, after: THREE.Vector3) {
+    initialDirection.subVectors(before, start).normalize();
+    desiredDirection.subVectors(after, start).normalize();
+    delta.setFromUnitVectors(initialDirection, desiredDirection);
+    joint.parent!.getWorldQuaternion(parentRotation);
+    delta.premultiply(parentInverse.copy(parentRotation).invert()).multiply(parentRotation);
+    joint.quaternion.premultiply(delta);
+    joint.updateMatrixWorld(true);
+  }
+
+  return {
+    toe(side: 0 | 1, target: THREE.Vector3) { return feet[side]?.toe.getWorldPosition(target); },
+    update(gait: Gait | undefined, phase: number, ground: (x: number, z: number) => number, groundedStopDt?: number, firstArrivalStrike?: 0 | 1) {
+      const profile = gait ? gaitProfiles[gait] : undefined;
+      const stopping = !profile && groundedStopDt !== undefined;
+      stopTime = stopping ? stopTime + groundedStopDt : 0;
+      // Carry the last firm plant into the idle blend, then release it.
+      const settle = stopping ? THREE.MathUtils.smoothstep(stopTime, .11, .36) : 1;
+      const stopGrip = 1 - settle;
+      const stopLift = stopping ? .026 * Math.sin(Math.PI * settle) : 0;
+      for (const [index, foot] of feet.entries()) {
+        if (!foot) continue;
+        if (profile && !lastGait) foot.planted = false;
+        const stance = profile ? THREE.MathUtils.euclideanModulo(phase - profile.strikes[index], 1) : 1;
+        const duration = profile?.support[index] ?? 0;
+        if (profile ? stance >= duration : !foot.planted || stopGrip <= 0) { foot.planted = false; continue; }
+        foot.toe.getWorldPosition(toeWorld);
+        if (!foot.planted) {
+          foot.anchor.copy(toeWorld);
+          const floor = ground(toeWorld.x, toeWorld.z);
+          // Keep the first landing contact close to the actual surface. The
+          // authored stride keeps its wider tolerance for ordinary terrain.
+          const landingCeiling = index === firstArrivalStrike ? .045 : .075;
+          foot.anchor.y = THREE.MathUtils.clamp(toeWorld.y, floor + .012, floor + landingCeiling);
+          foot.gripIn = index === firstArrivalStrike ? .025 : .047;
+          foot.planted = true;
+        }
+        if (profile) {
+          foot.grip = THREE.MathUtils.smoothstep(stance, 0, foot.gripIn)
+            * (1 - THREE.MathUtils.smoothstep(stance, duration - .064, duration));
+        }
+        const grip = foot.grip * (profile ? 1 : stopGrip);
+        correction.subVectors(foot.anchor, toeWorld);
+        // A sharp turn or a collision can take the planted point beyond reach.
+        // Release it into the authored pose instead of stretching the limb.
+        if (correction.lengthSq() > .31 * .31) { foot.planted = false; continue; }
+        if (grip <= 0 || correction.lengthSq() < .000004) continue;
+        foot.hip.getWorldPosition(first);
+        foot.knee.getWorldPosition(middle);
+        foot.ankle.getWorldPosition(end);
+        foot.ankle.getWorldQuaternion(originalAnkle);
+        goal.copy(end).addScaledVector(correction, grip);
+        goal.y += stopLift * foot.grip;
+        direction.subVectors(goal, first);
+        const distance = direction.length();
+        const upper = first.distanceTo(middle), lower = middle.distanceTo(end);
+        if (distance < .001 || upper < .001 || lower < .001) continue;
+        direction.divideScalar(distance);
+        const reach = THREE.MathUtils.clamp(distance, Math.abs(upper - lower) + .001, upper + lower - .001);
+        const along = (upper * upper + reach * reach - lower * lower) / (2 * reach);
+        bend.subVectors(middle, first).addScaledVector(direction, -bend.dot(direction));
+        if (bend.lengthSq() < .000001) continue;
+        bend.normalize();
+        nextKnee.copy(first).addScaledVector(direction, along)
+          .addScaledVector(bend, Math.sqrt(Math.max(0, upper * upper - along * along)));
+        goal.copy(first).addScaledVector(direction, reach);
+        aimJoint(foot.hip, first, middle, nextKnee);
+        foot.knee.getWorldPosition(middle);
+        foot.ankle.getWorldPosition(end);
+        aimJoint(foot.knee, middle, end, goal);
+        foot.knee.getWorldQuaternion(parentRotation);
+        foot.ankle.quaternion.copy(parentRotation.invert().multiply(originalAnkle));
+        foot.ankle.updateMatrixWorld(true);
+      }
+      lastGait = gait;
+    },
+  };
+}

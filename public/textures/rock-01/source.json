@@ -1,0 +1,56 @@
+{
+  "asset": "Rock 01",
+  "author": "Rob Tuytel",
+  "source": "https://polyhaven.com/a/rock_01",
+  "license": "CC0-1.0",
+  "licenseUrl": "https://polyhaven.com/license",
+  "downloadedAt": "2026-11-12",
+  "originalFiles": true,
+  "files": [
+    {
+      "map": "Diffuse",
+      "resolution": "2K",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_01/rock_01_diff_2k.jpg",
+      "path": "public/textures/rock-01/rock_01_diff_2k.jpg",
+      "bytes": 3020379,
+      "md5": "fd84a894b55e56b17bdfdeec99277f92"
+    },
+    {
+      "map": "nor_gl",
+      "resolution": "2K",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_01/rock_01_nor_gl_2k.jpg",
+      "path": "public/textures/rock-01/rock_01_nor_gl_2k.jpg",
+      "bytes": 2989093,
+      "md5": "1b75b6018dcaa4a6335b9a9b70352651"
+    },
+    {
+      "map": "arm",
+      "resolution": "2K",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_01/rock_01_arm_2k.jpg",
+      "path": "public/textures/rock-01/rock_01_arm_2k.jpg",
+      "bytes": 925560,
+      "md5": "9c66ab2e8b6efbe3fd3479f06a1ccdc7"
+    },
+    {
+      "map": "Diffuse",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_01/rock_01_diff_1k.jpg",
+      "path": "public/textures/rock-01/rock_01_diff_1k.jpg",
+      "bytes": 688083,
+      "md5": "5897cd4496982b03cad0c3e2358486c0"
+    },
+    {
+      "map": "nor_gl",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_01/rock_01_nor_gl_1k.jpg",
+      "path": "public/textures/rock-01/rock_01_nor_gl_1k.jpg",
+      "bytes": 798807,
+      "md5": "d5a1d0797aaeb1ac3520504911058903"
+    },
+    {
+      "map": "arm",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_01/rock_01_arm_1k.jpg",
+      "path": "public/textures/rock-01/rock_01_arm_1k.jpg",
+      "bytes": 201562,
+      "md5": "bcf75b16af394d77466ac8e4d695ad12"
+    }
+  ]
+}

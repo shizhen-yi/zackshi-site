@@ -1,0 +1,15 @@
+{
+  "title": "World renderer lab",
+  "description": "Cold silver · champagne gold",
+  "canvasLabel": "Three slowly orbiting rings of light",
+  "fallback": "The live scene is unavailable.",
+  "home": "Zack Shi",
+  "particles": {
+    "name": "ZACK SHI",
+    "terrain": "Terrain",
+    "impulse": "Impulse",
+    "controls": "Particle experiments",
+    "canvasLabel": "GPU particles morphing between a name and terrain",
+    "description": "Move or touch to disturb · hold to swirl · release to scatter"
+  }
+}

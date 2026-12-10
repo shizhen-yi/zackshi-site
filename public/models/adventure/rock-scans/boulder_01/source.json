@@ -1,0 +1,33 @@
+{
+  "asset": "boulder_01",
+  "title": "Boulder 01",
+  "source_page": "https://polyhaven.com/a/boulder_01",
+  "api_info": "https://api.polyhaven.com/info/boulder_01",
+  "api_files": "https://api.polyhaven.com/files/boulder_01",
+  "license": "CC0",
+  "license_page": "https://polyhaven.com/license",
+  "author": "Rico Cilliers",
+  "source_triangles": 123976,
+  "source_dimensions_mm": [1272.6830840110779, 1830.7338953018188, 1003.8918256759644],
+  "runtime": {
+    "blender": "5.1.1",
+    "weld_threshold": 0.00001,
+    "decimate_ratios": [0.04, 0.45],
+    "polygons": 2644,
+    "textures_resolution": "2K",
+    "bytes_binary_and_maps": 8310037,
+    "runtime_diffuse": "textures/boulder_01_diff_2k_runtime.webp",
+    "runtime_diffuse_encoding": "WebP quality=90 effort=6, 2048x2048; original JPEG retained"
+  },
+  "sha256": {
+    "boulder_01_2k.gltf": "52d118b56748a18509e4ec0075d07b254d72a0401793f22363c0bb3a682e7361",
+    "boulder_01.bin": "7f5b06503d62bd95bfe9c6b8a354a5cc8ff04a4d271a8cf87a3e3125db4232d7",
+    "boulder_01_lod.gltf": "27f89a26b595f2444668c098a80094ede8336751d7738032a67154b8815ee275",
+    "boulder_01_runtime.gltf": "81c1df687e603f8894ccbd85538c5cb26bc9ccdf756e1f830931a76c564b26b6",
+    "boulder_01_lod.bin": "0c205a5974c3aaa3abb302fd8bfd90b462b4cf5f544fb66374bf461c5f825f65",
+    "textures/boulder_01_diff_2k.jpg": "90bbaa17c1fe0254d2b0b6e5148264fa834953a72724d566f14af029eebe3ca3",
+    "textures/boulder_01_diff_2k_runtime.webp": "7646006f8e2302a0d3a553c7426d3ec487708f19803c8c942731cb331e7c3dd4",
+    "textures/boulder_01_nor_gl_2k.jpg": "5174b318712ac7725cbcb55d422607f9c66d7f8d035c5412ab897b5939e2db6b",
+    "textures/boulder_01_arm_2k.jpg": "ab52859dde519b4822111aa60916b6d21f8a6966c67b6cec44d1cd0775b8a86a"
+  }
+}

@@ -1,0 +1,589 @@
+import {writeFile} from "node:fs/promises";
+import {expect, test, type Page} from "@playwright/test";
+import type {WebGLRenderer} from "three";
+import {skipMetalOpening, waitForMetalOpening} from "./world-entry";
+
+test.describe.configure({timeout: 120_000});
+
+async function beginAdventure(page: Page, locale: "zh" | "en" = "zh") {
+  await page.goto(`/${locale}?debug=1`, {waitUntil: "domcontentloaded"});
+  await skipMetalOpening(page);
+  await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout: 30_000});
+  await expect(page.locator(".adv-progress small")).toHaveText(/0 \/ 3/);
+}
+
+async function openMap(page: Page) {
+  await page.locator(".adv-hud__tools").getByRole("button", {name: /地图|MAP/}).click();
+  const map = page.locator("dialog.adv-dialog--map");
+  await expect(map).toBeVisible();
+  await expect(map.locator(".atlas-marker").first()).toBeEnabled({timeout: 30_000});
+  return map;
+}
+
+async function travelToMarker(page: Page, markerIndex: number, destination: RegExp) {
+  const map = await openMap(page);
+  const marker = map.locator(".atlas-marker").nth(markerIndex);
+  await expect(marker).toHaveAccessibleName(destination);
+  const engravedName = marker.locator(".atlas-marker__caption b");
+  await expect(engravedName).toBeVisible();
+  await engravedName.click();
+  await expect(map).toBeHidden({timeout: 10_000});
+  const nearby = page.locator(".adv-nearby");
+  await expect(nearby).toBeVisible({timeout: 45_000});
+  // Wait for this destination to accept input before pressing E.
+  await expect(nearby.locator("strong")).toHaveText(destination, {timeout: 45_000});
+  await expect(nearby.locator("em")).toHaveText(/按 E|PRESS E/, {timeout: 45_000});
+}
+
+async function discoverProject(page: Page, markerIndex: number, destination: RegExp, href: RegExp, expectedProgress: number, storyClue?: string, storyCall?: string) {
+  await travelToMarker(page, markerIndex, destination);
+  await page.keyboard.press("e");
+  const dialog = page.locator("dialog.adv-dialog--project");
+  await expect(dialog).toBeVisible({timeout: 15_000});
+  if (storyClue !== undefined && storyCall !== undefined) {
+    await expect(dialog.locator(".adv-story-fragment__label")).toHaveText(storyClue);
+    await expect(dialog.locator(".adv-story-fragment p")).toHaveText(storyCall);
+  }
+  await expect(dialog.getByRole("link", {name: /打开项目|OPEN PROJECT/})).toHaveAttribute("href", href);
+  await dialog.getByRole("button", {name: /关闭作品|Close project/}).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".adv-progress small")).toHaveText(new RegExp(`${expectedProgress} \/ 3`));
+}
+
+async function loseCurrentWebglContext(page: Page) {
+  await page.evaluate(() => {
+    const canvas = document.querySelector(".adventure-canvas canvas") as HTMLCanvasElement | null;
+    const gl = canvas?.getContext("webgl2");
+    const extension = gl?.getExtension("WEBGL_lose_context");
+    if (!extension) throw new Error("WEBGL_lose_context is required for AdventureRoot recovery");
+    extension.loseContext();
+  });
+}
+
+async function retryFromTextEdition(page: Page, expectedProgress: number) {
+  const fallback = page.locator(".adv-text-fallback");
+  await fallback.getByRole("button", {name: /进入动态 3D 世界|ENTER THE ANIMATED 3D WORLD/}).click();
+  await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout: 45_000});
+  await expect(page.locator(".adv-progress small")).toHaveText(new RegExp(`${expectedProgress} \/ 3`));
+  await expect(page.locator(".adventure-canvas canvas")).toBeFocused();
+}
+
+async function assertWalksWithW(page: Page) {
+  const world = page.locator(".adventure-canvas canvas");
+  await expect(world).toHaveAttribute("data-position", /.+/);
+  const readZ = async () => Number((await world.getAttribute("data-position"))?.split(",")[2]);
+  const startZ = await readZ();
+  await page.keyboard.down("w");
+  try {
+    await expect.poll(readZ).toBeLessThan(startZ - 1);
+  } finally {
+    await page.keyboard.up("w");
+  }
+}
+
+async function walkUntil(page: Page, key: string, axis: number, target: number, increasing: boolean) {
+  await page.keyboard.down(key);
+  try {
+    await page.waitForFunction(({axis, target, increasing}) => {
+      const position = document.querySelector<HTMLCanvasElement>(".adventure-canvas canvas")?.dataset.position;
+      if (!position) return false;
+      const value = Number(position.split(",")[axis]);
+      return increasing ? value >= target : value <= target;
+    }, {axis, target, increasing}, {timeout: 20_000});
+  } finally {
+    await page.keyboard.up(key);
+  }
+}
+
+test("looking up a project in the atlas and inspecting it at its station have distinct effects",async({page})=>{
+  await beginAdventure(page);
+  await page.keyboard.press("q");
+  const radioReply = page.locator('.adv-storyline--signal[data-state="received"]');
+  await expect(radioReply).toBeVisible({timeout:12_000});
+  const reply = await radioReply.innerText();
+  const atlas=await openMap(page);
+  await expect(atlas.getByRole("slider")).toHaveAttribute("aria-valuetext","双界控制台");
+  const entry=atlas.locator(".adv-map-list article").filter({hasText:"VirtualPad"});
+  await entry.getByRole("button",{name:"查看作品"}).click();
+  const archive=page.locator("dialog.adv-dialog--project");
+  await expect(archive.getByRole("link",{name:"打开项目"})).toHaveAttribute("href",/VirtualPad$/);
+  await expect(archive.locator(".adv-inspection__stage")).toHaveCount(0);
+  await expect(archive.locator(".adv-story-fragment")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".adv-progress small")).toHaveText(/0 \/ 3/);
+
+  await travelToMarker(page,2,/双界控制台/);
+  await page.keyboard.press("e");
+  await expect(archive.locator(".adv-inspection__stage")).toBeVisible();
+  await expect(archive.getByRole("heading",{name:"VirtualPad"})).toBeVisible();
+  await expect(archive.locator(".adv-story-fragment")).toBeVisible();
+  await expect(page.locator(".adv-hud")).toBeHidden();
+  const marker=page.locator(".adv-minimap__player").locator("..");
+  const position=await marker.getAttribute("transform");
+  await archive.getByRole("button",{name:"向右旋转"}).click();
+  await page.keyboard.press("ArrowLeft");
+  // Keep the next animation frame pending long enough to place focus as a
+  // player who tabs to the call log immediately after closing the archive.
+  const releaseFrames = await page.evaluateHandle(() => {
+    const close = HTMLDialogElement.prototype.close;
+    const schedule = window.requestAnimationFrame.bind(window);
+    const delayed: FrameRequestCallback[] = [];
+    HTMLDialogElement.prototype.close = function (...args) {
+      close.apply(this, args);
+      if (this.classList.contains("adv-dialog--project")) {
+        window.requestAnimationFrame = callback => -delayed.push(callback);
+      }
+    };
+    return async () => {
+      HTMLDialogElement.prototype.close = close;
+      window.requestAnimationFrame = schedule;
+      if (!delayed.length) throw new Error("The close did not queue a focus restoration");
+      for (const callback of delayed) schedule(callback);
+      await new Promise(requestAnimationFrame);
+    };
+  });
+  await page.keyboard.press("Escape");
+  await expect(archive).toBeHidden();
+  await expect(page.locator(".adv-hud")).toBeVisible();
+  await expect(marker).toHaveAttribute("transform",position!);
+  await expect(page.locator(".adv-progress small")).toHaveText(/1 \/ 3/);
+  const callLogTrigger = page.getByRole("button", {name:"查看灯塔通联记录"});
+  await callLogTrigger.focus();
+  await releaseFrames.evaluate(release => release());
+  await expect(callLogTrigger).toBeFocused({timeout:3000});
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".adv-call-log[open] summary")).toBeFocused();
+  await expect(atlas.getByRole("slider")).toHaveAttribute("aria-valuetext","记忆档案馆");
+  await expect(atlas.locator('[data-record="reply"] dd')).toHaveText(reply);
+  await page.keyboard.press("Escape");
+  await expect(callLogTrigger).toBeFocused();
+});
+
+test("replay opening returns to the title ritual without losing an existing discovery", async ({page}) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("opening-fixture-loaded")) return;
+    sessionStorage.setItem("opening-fixture-loaded","1");
+    localStorage.setItem("unknown-land:progress:v1", JSON.stringify({
+      found: ["painbomber"],
+      introSeen: true,
+      finaleSeen: false,
+    }));
+  });
+
+  await page.goto("/zh?replay=1&debug=1", {waitUntil: "domcontentloaded"});
+  await waitForMetalOpening(page);
+  await expect(page.locator(".adv-progress small")).toHaveCount(0);
+  await skipMetalOpening(page);
+  await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout: 30_000});
+  await expect(page.locator(".adv-progress small")).toHaveText(/1 \/ 3/);
+  await assertWalksWithW(page);
+
+  await page.goto("/zh", {waitUntil: "domcontentloaded"});
+  const entry = page.locator(".adv-ritual");
+  await expect(entry.getByRole("button", {name: "点击进入 · 开启声音", exact: true})).toBeVisible();
+  await expect(entry.getByRole("button", {name: "重播序章", exact: true})).toHaveCount(0);
+  await expect(page.locator(".adv-hud__mission")).toHaveCount(0);
+  await page.getByRole("button", {name: "继续探索翡翠星谷", exact: true}).click();
+  await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout: 45_000});
+  await expect(page.locator(".adv-ritual")).toHaveCount(0);
+  await expect(page.locator(".adv-progress small")).toHaveText(/1 \/ 3/);
+});
+
+test.afterEach(async ({page}, testInfo) => {
+  if (testInfo.status !== testInfo.expectedStatus) {
+    await testInfo.attach("adventure-failure", {
+      body: await page.screenshot({fullPage: false}),
+      contentType: "image/png",
+    });
+  }
+});
+
+for (const locale of ["zh", "en"] as const) {
+  test(`desktop mainline reaches all beacons, finale, and reload preservation (${locale})`, async ({page}) => {
+    const pageErrors: Error[] = [];
+    page.on("pageerror", error => pageErrors.push(error));
+
+    // A WebGL upload can fail without throwing or rejecting the streamed image.
+    page.on("console", message => {
+      if (/GL_INVALID_(?:VALUE|OPERATION).*texSubImage2D/i.test(message.text())) {
+        pageErrors.push(new Error(message.text()));
+      }
+    });
+
+    await beginAdventure(page, locale);
+    const story = locale === "zh" ? {
+      painbomber: {clue: "残呼 01 / 回声之环 · 声音", call: "我把声音留在石环里。等灯塔再听见这句话，它就知道是谁回来了。"},
+      zhiji: {clue: "残呼 02 / 记忆档案馆 · 坐标", call: "灯塔熄灭前，我记下了它的位置。北岸的坐标就在这份档案里。"},
+      virtualpad: {clue: "残呼 03 / 双界控制台 · 频率", call: "频率在控制台。把声音、坐标和频率带去北岸，把灯重新点亮。"},
+    } : {
+      painbomber: {clue: "FRAGMENT 01 / ECHO CHAMBER · VOICE", call: "I left my voice in the stone ring. When the beacon hears it again, it’ll know who’s come back."},
+      zhiji: {clue: "FRAGMENT 02 / MEMORY ARCHIVE · COORDINATES", call: "I marked the beacon before it went dark. The coordinates for the north shore are in this archive."},
+      virtualpad: {clue: "FRAGMENT 03 / DUALITY STATION · FREQUENCY", call: "The console holds the frequency. Take the voice, coordinates and frequency north to relight the beacon."},
+    };
+
+    await discoverProject(page, 0, /回声之环|THE ECHO CHAMBER/, /PainBomber/i, 1, story.painbomber.clue, story.painbomber.call);
+    const logTrigger = page.getByRole("button", {name: /查看灯塔通联记录|Open beacon call log/});
+    await logTrigger.focus();
+    await page.keyboard.press("Enter");
+    const callLog = page.locator(".adv-call-log[open]");
+    await expect(callLog.locator("summary")).toBeFocused();
+    await expect(callLog.locator('[data-record="arrival"] dd')).toContainText(
+      locale === "zh" ? "到谷底，回我一声" : "Call back when you land",
+    );
+    await expect(callLog.locator('[data-record="painbomber"] dd')).toHaveText(story.painbomber.call);
+    await expect(callLog.locator('[data-record="zhiji"]')).toHaveAttribute("data-recovered", "false");
+    await page.keyboard.press("Escape");
+    await expect(logTrigger).toBeFocused();
+    await discoverProject(page, 1, /记忆档案馆|THE MEMORY ARCHIVE/, /zhiji-public/i, 2, story.zhiji.clue, story.zhiji.call);
+    await discoverProject(page, 2, /双界控制台|THE DUALITY STATION/, /VirtualPad/i, 3, story.virtualpad.clue, story.virtualpad.call);
+
+    await expect(page.locator(".adv-hud__mission strong"))
+      .toContainText(locale === "zh" ? "三段记录已集齐" : "Three recordings recovered");
+
+    const returnMap = await openMap(page);
+    const dial = returnMap.getByRole("slider");
+    const returnBeacon = locale === "zh" ? "归途灯塔" : "THE RETURN BEACON";
+    await expect(dial).toHaveAttribute("aria-valuetext", returnBeacon);
+    await dial.press("Enter");
+    await expect(returnMap).toBeHidden();
+    const nearbyBeacon = page.locator(".adv-nearby").filter({hasText:returnBeacon});
+    await expect(nearbyBeacon.locator("em")).toHaveText(/按 E|PRESS E/, {timeout: 45_000});
+    await page.keyboard.press("e");
+    const relay = page.locator(".adv-beacon-relay");
+    await expect(relay.locator('[data-contact="painbomber"]')).toHaveAttribute("data-connected", "true");
+    await expect(relay.locator('[data-contact="virtualpad"]')).toHaveAttribute("data-connected", "true");
+    const transcript = relay.getByRole("list", {name: locale === "zh" ? "灯塔接入的记录" : "Beacon recordings"});
+    await expect(transcript.locator("li")).toHaveText([story.painbomber.call, story.zhiji.call, story.virtualpad.call]);
+    const bounds = await relay.boundingBox();
+    const viewport = page.viewportSize();
+    expect(bounds && viewport && bounds.x >= 0 && bounds.y >= 0
+      && bounds.x + bounds.width <= viewport.width
+      && bounds.y + bounds.height <= viewport.height).toBe(true);
+    await page.screenshot({path: test.info().outputPath("beacon-transcript.png")});
+    const finale = page.locator(".adv-finale");
+    await expect(finale).toBeVisible({timeout: 20_000});
+    await expect(finale.getByRole("heading", {name: /世界的另一端|THE OTHER SIDE OF THE WORLD/})).toBeVisible();
+    const restoredCall = [story.painbomber.call, story.zhiji.call, story.virtualpad.call].join(locale === "zh" ? "" : " ");
+    const connectedCall = locale === "zh" ? "Zack，我听见你了。线路已经接通。下次再进雨林，循着这盏灯回来。" : "Zack, I hear you. The line is open. Follow this light the next time you come through the rainforest.";
+    await expect(finale.locator(".adv-finale__signal").nth(0)).toContainText(restoredCall);
+    await expect(finale.locator(".adv-finale__signal").nth(1)).toHaveText(connectedCall);
+    await expect(finale.getByRole("link", {name: /GitHub/i})).toBeVisible();
+    await expect(finale).toHaveCSS("opacity", "1");
+    const layout = await finale.evaluate(panel => {
+      const rect = panel.getBoundingClientRect();
+      return {left: rect.left, bottom: rect.bottom, right: rect.right,
+        height: innerHeight, width: innerWidth, overflow: panel.scrollHeight - panel.clientHeight};
+    });
+    expect(layout.left).toBeGreaterThan(layout.width * .5);
+    expect(layout.right).toBeLessThan(layout.width);
+    expect(layout.bottom).toBeLessThan(layout.height);
+    expect(layout.overflow).toBeLessThanOrEqual(1);
+    const finalePath = test.info().outputPath("finale.png");
+    await page.screenshot({path: finalePath});
+    await test.info().attach("adventure-finale", {path: finalePath, contentType: "image/png"});
+
+    await finale.getByRole("button", {name: /返回大陆|RETURN TO THE LAND/}).click();
+    await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout: 15_000});
+    await expect(page.locator(".adv-progress small")).toHaveText(/3 \/ 3/);
+
+    await page.reload({waitUntil: "domcontentloaded"});
+    await skipMetalOpening(page);
+    await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout: 45_000});
+    await expect(page.locator(".adv-progress small")).toHaveText(/3 \/ 3/);
+    const persistedMap = await openMap(page);
+    const persistedProject = persistedMap.locator(".adv-map-list article").filter({hasText: /PainBomber|回声之环/});
+    await persistedProject.getByRole("button", {name: /查看作品|VIEW WORK/}).click();
+    const persistedDialog = page.locator("dialog.adv-dialog--project");
+    await expect(persistedDialog.locator(".adv-story-fragment p")).toHaveText(story.painbomber.call);
+    await persistedDialog.getByRole("button", {name: /关闭作品|Close project/}).click();
+    await expect(persistedDialog).toBeHidden();
+    expect(pageErrors, pageErrors.map(error => error.stack ?? error.message).join("\n")).toEqual([]);
+  });
+}
+
+test("loading WebGL loss falls back to readable English and retries into movement", async ({page}) => {
+  const asset = "**/models/adventure/explorer.glb";
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const requested = page.waitForRequest(asset);
+  await page.route(asset, async route => {
+    await gate;
+    try {
+      await route.continue();
+    } catch (error) {
+      // Chromium may already have cancelled the original request on disposal.
+      if (!(error instanceof Error) || !error.message.includes("Route is already handled")) throw error;
+    }
+  }, {times: 1});
+  try {
+    await page.goto("/en?debug=1", {waitUntil: "domcontentloaded"});
+    await skipMetalOpening(page);
+    await requested;
+    await loseCurrentWebglContext(page);
+    const fallback = page.locator(".adv-text-fallback");
+    await expect(fallback.getByRole("alert")).toContainText("Graphics interrupted");
+    await expect(fallback.getByRole("heading", {name: "Emerald Star Valley", exact: true})).toBeVisible();
+    await expect(fallback.getByRole("link", {name: /PainBomber/})).toBeVisible();
+  } finally {
+    release();
+  }
+  await retryFromTextEdition(page, 0);
+  await assertWalksWithW(page);
+});
+
+test("discovered project remains readable after WebGL loss and retry preserves progress", async ({page}) => {
+  await beginAdventure(page);
+  await discoverProject(page, 0, /回声之环|THE ECHO CHAMBER/, /PainBomber/i, 1);
+  await loseCurrentWebglContext(page);
+
+  const fallback = page.locator(".adv-text-fallback");
+  await expect(fallback).toBeVisible({timeout: 20_000});
+  await expect(fallback.getByRole("heading", {name: "翡翠星谷", exact: true})).toHaveCount(1);
+  await expect(fallback.locator(".adv-fallback-content .field-index").getByRole("link", {name: /PainBomber/})).toBeVisible();
+  await retryFromTextEdition(page, 1);
+  await assertWalksWithW(page);
+});
+
+test("reduced motion gets the short opening and can still read the complete text edition", async ({page}) => {
+  await page.emulateMedia({reducedMotion: "reduce"});
+  type PortraitFrame = {position: number[]; fov: number; reflection: number; tilt: number};
+  await page.addInitScript(() => {
+    localStorage.setItem("zackshi.muted", "1");
+    const frames: {initial?: PortraitFrame; settled?: PortraitFrame; flightSamples: number; maxHorizonTilt: number} = {
+      flightSamples: 0,
+      maxHorizonTilt: 0,
+    };
+    Object.assign(window, {reducedPortraitFrames: frames});
+    const devtools = new EventTarget();
+    Object.defineProperty(window, "__THREE_DEVTOOLS__", {value: devtools});
+    devtools.addEventListener("observe", event => {
+      const renderer = (event as CustomEvent<WebGLRenderer & {isWebGLRenderer?: boolean}>).detail;
+      if (!renderer?.isWebGLRenderer) return;
+      const render = renderer.render;
+      renderer.render = function (scene, camera) {
+        const clock = Number(this.domElement.parentElement?.dataset.introTime);
+        const word = scene.getObjectByName("ForgedWordmark");
+        if (word && "fov" in camera && typeof camera.fov === "number" &&
+            "environmentRotation" in scene && (clock >= .7 && !frames.initial || clock >= 5.1 && !frames.settled)) {
+          const snapshot = {
+            position: camera.position.toArray(), fov: camera.fov,
+            reflection: (scene.environmentRotation as {y:number}).y, tilt: word.rotation.x,
+          };
+          if (!frames.initial) frames.initial = snapshot;
+          if (clock >= 5.1) frames.settled = snapshot;
+        }
+        const result = render.call(this, scene, camera);
+        const field = scene.getObjectByName("ExpeditionParticleField");
+        if (field?.visible && "material" in field) {
+          const {uniforms} = field.material as {uniforms?: {uMode?: {value: number}}};
+          if (uniforms?.uMode?.value === 1) {
+            frames.flightSamples++;
+            frames.maxHorizonTilt = Math.max(frames.maxHorizonTilt, Math.abs(camera.matrixWorld.elements[1]));
+          }
+        }
+        return result;
+      };
+    });
+  });
+  await page.goto("/zh", {waitUntil: "domcontentloaded"});
+  const host = await waitForMetalOpening(page);
+  expect(Number(await host.getAttribute("data-intro-time"))).toBeLessThan(1.4);
+  expect(await host.evaluate(element => getComputedStyle(element, "::after").opacity)).toBe("0");
+  const readFrames = () => page.evaluate(() => (window as unknown as {
+    reducedPortraitFrames: {initial?: PortraitFrame; settled?: PortraitFrame; flightSamples: number; maxHorizonTilt: number};
+  }).reducedPortraitFrames);
+  await expect.poll(async () => (await readFrames()).settled, {timeout: 15_000}).toBeDefined();
+  const {initial, settled} = await readFrames();
+  expect(settled).toEqual(initial);
+  expect(settled?.tilt).toBeCloseTo(-.065);
+
+  await page.keyboard.down("Space");
+  try {
+    await expect(page.locator(".adv-gravity")).toHaveAttribute("data-phase", "charged", {timeout: 12_000});
+  } finally {
+    await page.keyboard.up("Space");
+  }
+  await expect(page.locator(".adventure-root.is-explore .adv-hud__mission")).toBeVisible({timeout: 35_000});
+  const {flightSamples, maxHorizonTilt} = await readFrames();
+  expect(flightSamples).toBeGreaterThan(40);
+  expect(maxHorizonTilt).toBeLessThan(.00001);
+
+  await page.goto("/zh?text=1", {waitUntil: "domcontentloaded"});
+  const fallback = page.locator(".adv-text-fallback");
+  await expect(fallback).toHaveCount(1);
+  await expect(fallback).toBeVisible({timeout: 10_000});
+  await expect(fallback.getByRole("heading", {name: "翡翠星谷", exact: true})).toHaveCount(1);
+  const works = fallback.locator(".adv-fallback-content .field-index");
+  await expect(works.getByRole("link", {name: /PainBomber/})).toHaveAttribute("href", /PainBomber/);
+  await expect(works.getByRole("link", {name: /VirtualPad/})).toHaveAttribute("href", /VirtualPad/);
+  await expect(fallback.getByRole("link", {name: /zackshizhenyi@gmail.com/})).toBeVisible();
+});
+
+test("english explorer asset failure remains readable and retry restores W movement", async ({page}) => {
+  const asset = "**/models/adventure/explorer.glb";
+  await page.route(asset, route => route.abort());
+  await page.goto("/en?debug=1", {waitUntil: "domcontentloaded"});
+  await skipMetalOpening(page);
+
+  const fallback = page.locator(".adv-text-fallback");
+  await expect(fallback).toBeVisible({timeout: 30_000});
+  await expect(fallback.getByRole("heading", {name: "Emerald Star Valley", exact: true})).toHaveCount(1);
+  await expect(fallback.getByRole("alert")).toHaveText("The explorer could not be loaded");
+  const works = fallback.locator(".adv-fallback-content .field-index");
+  await expect(works.getByRole("link", {name: /PainBomber/})).toHaveAttribute("href", /PainBomber/);
+  await expect(works.getByRole("link", {name: /VirtualPad/})).toHaveAttribute("href", /VirtualPad/);
+
+  // The failed load is now fully represented by the readable fallback. Let
+  // the normal retry remount request the real asset, without interception.
+  await page.unroute(asset);
+  await fallback.getByRole("button", {name: /ENTER THE ANIMATED 3D WORLD/}).click();
+  await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout: 45_000});
+  await expect(page.locator(".adv-progress small")).toHaveText(/0 \/ 3/);
+
+  await assertWalksWithW(page);
+});
+
+for (const locale of ["zh", "en"] as const) {
+  test(`the first sonar call links the trailhead reply to the same objective as the compass (${locale})`, async ({page}) => {
+    await page.addInitScript(() => localStorage.setItem("zackshi.muted", "1"));
+    await beginAdventure(page, locale);
+    const en = locale === "en";
+    const target = en ? "THE DUALITY STATION" : "双界控制台";
+    const mission = page.locator(".adv-hud__mission strong");
+    const compass = page.locator(".adv-compass__caption");
+    const signal = page.locator(".adv-storyline--signal");
+    await expect(mission).toContainText(target);
+    await expect(compass).toContainText(target);
+    await expect(signal).toHaveAttribute("data-state", "waiting");
+    await expect(signal).toContainText(en ? "Press Q to send a signal" : "按 Q 发出信号");
+    await page.keyboard.press("q");
+    await expect(signal).toHaveAttribute("data-state", "received");
+    await expect(page.locator(".adv-hud__mission .adv-kicker")).toHaveText(en ? "TRACKING THE CALL" : "正在追踪信号");
+    await expect(signal).toContainText(en ? "The way home is in three recordings" : "回家的路线分存在三座信标");
+    await expect(page.locator(".adv-progress small")).toHaveText(/0 \/ 3/);
+    await expect(mission).toContainText(target);
+  });
+}
+
+test("three sonar pulses receive a delayed fourth ring after resuming", async ({page}) => {
+  await beginAdventure(page);
+  const answer=page.getByText("你敲了三下。山谷回了第四下。",{exact:true});
+  const readSonar=()=>page.locator(".adventure-canvas canvas").evaluate(canvas=>JSON.parse((canvas as HTMLElement).dataset.sonar ?? "{}"));
+  for(let pulse=0;pulse<3;pulse++){
+    const previous=(await readSonar()).sentAt;
+    await page.keyboard.press("q");
+    await expect.poll(async()=>(await readSonar()).sentAt).toBeGreaterThan(previous);
+    if(pulse<2)await expect.poll(async()=>(await readSonar()).age,{intervals:[50]}).toBeGreaterThan(.85);
+  }
+  await expect(answer).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  const pause=page.locator("dialog.adv-dialog--pause");
+  await expect(pause).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(answer).toHaveCount(0);
+  await pause.getByRole("button",{name:"继续探索",exact:true}).click();
+  await expect(answer).toBeVisible();
+  await expect.poll(async()=>(await readSonar()).echoOpacity,{intervals:[50]}).toBeGreaterThan(0);
+  await expect(page.locator(".adv-progress small")).toHaveText(/0 \/ 3/);
+});
+
+test("sonar discovers a landmark when the outward wave reaches it", async ({page}) => {
+  await beginAdventure(page);
+  const world = page.locator(".adventure-canvas canvas");
+  const snapshot = () => world.evaluate(canvas => {
+    const {position = "", sonar = "{}"} = (canvas as HTMLElement).dataset;
+    const [x, , z] = position.split(",").map(Number);
+    return {x, z, progress: document.querySelector(".adv-progress small")?.textContent, sonar: JSON.parse(sonar)};
+  });
+  await walkUntil(page, "w", 2, 12.6, false);
+  await walkUntil(page, "d", 0, 9.7, true);
+  // Let the 10 Hz position sample include the last frame before key-up.
+  await page.waitForTimeout(200);
+  const before = await snapshot();
+  const distance = Math.hypot(24 - before.x, 15 - before.z);
+  const arrival = distance / 17;
+  expect(distance).toBeGreaterThan(13);
+  expect(distance).toBeLessThan(16);
+  expect(before.progress).toMatch(/0 \/ 3/);
+
+  await page.keyboard.press("q");
+  await expect.poll(async () => (await snapshot()).sonar.sentAt, {intervals: [25]}).toBeGreaterThan(before.sonar.sentAt);
+  const during = await snapshot();
+  expect(during.sonar.age).toBeLessThan(arrival - .18);
+  expect(during.progress).toMatch(/0 \/ 3/);
+
+  await expect.poll(async () => (await snapshot()).progress, {timeout: 4_000, intervals: [25]}).toMatch(/1 \/ 3/);
+  const after = await snapshot();
+  // Debug samples trail the HUD by up to one tenth of a game second.
+  expect(after.sonar.age).toBeGreaterThanOrEqual(arrival - .12);
+  expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThan(.1);
+  await test.info().attach("sonar-contact-states", {body: JSON.stringify({before, distance, arrival, during, after}, null, 2), contentType: "application/json"});
+
+  const card = page.locator('.adv-field-transmission__card[data-record="virtualpad"]');
+  const transcript = await card.locator("p").innerText();
+  await expect(card).toHaveAttribute("data-destination", "zhiji");
+  await walkUntil(page, "a", 0, 1.8, false);
+  await expect(page.locator(".adv-compass__caption")).toContainText("回声之环");
+  await expect(page.locator(".adv-hud__mission strong")).toContainText("回声之环");
+  await expect(card).toHaveAttribute("data-destination", "painbomber");
+  await expect(card.locator("small")).toContainText("回声之环");
+  await expect(card.locator("p")).toHaveText(transcript);
+  await expect(page.locator(".adv-progress small")).toHaveText(/1 \/ 3/);
+});
+
+test("a later sonar pulse leaves the first wave travelling from its original position", async ({page}) => {
+  await beginAdventure(page);
+  const world = page.locator(".adventure-canvas canvas");
+  const snapshot = () => world.evaluate(canvas => {
+    const {sonar = "{}"} = (canvas as HTMLCanvasElement).dataset;
+    const state = JSON.parse(sonar) as {age:number; activePulses:{x:number;z:number;radius:number;opacity:number}[]};
+    return {progress:document.querySelector(".adv-progress small")?.textContent,
+      age:state.age, rings:state.activePulses.filter(pulse=>pulse.opacity>0)};
+  });
+  const distanceToConsole = (ring: {x:number;z:number}) => Math.hypot(24-ring.x,15-ring.z);
+  const quick = {intervals:[20],timeout:5_000};
+  await walkUntil(page,"w",2,12.6,false);
+  await walkUntil(page,"d",0,7.9,true);
+  await page.keyboard.press("q");
+  await page.keyboard.down("a");
+  let first: Awaited<ReturnType<typeof snapshot>>;
+  try {
+    // Record the outgoing wave before waiting for the next scan to unlock.
+    await expect.poll(async () => (await snapshot()).rings.length,quick).toBe(1);
+    first=await snapshot();
+    await expect.poll(async () => (await snapshot()).age,quick).toBeGreaterThanOrEqual(.75);
+  } finally {
+    await page.keyboard.up("a");
+  }
+  expect(first.rings).toHaveLength(1);
+  expect(distanceToConsole(first.rings[0])).toBeLessThan(17);
+  expect(first.progress).toMatch(/0 \/ 3/);
+  await page.keyboard.press("q");
+  await expect.poll(async () => (await snapshot()).rings.length,quick).toBe(2);
+  const overlap=await snapshot();
+  const [older,newer]=overlap.rings;
+  expect(older.x).toBeCloseTo(first.rings[0].x,3);
+  expect(older.z).toBeCloseTo(first.rings[0].z,3);
+  expect(older.radius-newer.radius).toBeGreaterThan(12);
+  // The second emitter is outside the discovery radius. Only the first
+  // wave can have reached this console when the player's journal updates.
+  expect(distanceToConsole(newer)).toBeGreaterThan(17);
+  await expect.poll(async () => (await snapshot()).progress,quick).toMatch(/1 \/ 3/);
+  const contact=await snapshot();
+  expect(contact.rings[1].radius).toBeLessThan(distanceToConsole(newer));
+  await expect.poll(async () => (await snapshot()).rings.length,quick).toBe(1);
+  const remaining=await snapshot();
+  expect(remaining.rings[0].x).toBeCloseTo(newer.x,3);
+  await expect.poll(async () => (await snapshot()).rings.length,quick).toBe(0);
+  const trace=test.info().outputPath("two-waves.json");
+  await writeFile(trace,JSON.stringify({first,overlap,contact,remaining},null,2));
+  await test.info().attach("sonar-waves",{path:trace,contentType:"application/json"});
+});
+
+test("keyboard pause is available after entering the walkable world", async ({page}) => {
+  await beginAdventure(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", {name: /暂停探索|PAUSED/})).toBeVisible();
+  await expect(page.getByRole("button", {name: /继续探索|RESUME EXPEDITION/})).toBeVisible();
+});

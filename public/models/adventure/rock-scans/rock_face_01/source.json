@@ -1,0 +1,63 @@
+{
+  "asset": "rock_face_01",
+  "name": "Rock Face 01",
+  "source": "https://polyhaven.com/a/rock_face_01",
+  "info": "https://api.polyhaven.com/info/rock_face_01",
+  "files": "https://api.polyhaven.com/files/rock_face_01",
+  "author": "Dario Barresi",
+  "license": "CC0 1.0",
+  "polycount": 20174,
+  "vertices": 11106,
+  "resolution": "2K",
+  "lod": {
+    "file": "rock_face_01_lod.gltf",
+    "geometry_file": "rock_face_01_lod.bin",
+    "blender": "5.1.1",
+    "method": "Decimate COLLAPSE modifier applied to imported official glTF",
+    "ratio": 0.25,
+    "source_triangles": 20174,
+    "lod_triangles": 5042,
+    "source_vertices": 11106,
+    "lod_vertices": 3117,
+    "sha256": {
+      "rock_face_01_lod.gltf": "18c7644bd86595a781e98fde174ae0b391dd36e6f6cd9dd51a545acf2bda4c87",
+      "rock_face_01_lod.bin": "8ee5b9fe5c7076d209bfaedfb1019f6640c2ccca23477627d554159fd4427af9"
+    }
+  },
+  "runtime": {
+    "gltf": "rock_face_01_runtime.gltf",
+    "geometry_file": "rock_face_01_lod.bin",
+    "texture_policy": "Diffuse is WebP quality 90 effort 6 via optional EXT_texture_webp with the official JPEG fallback; Normal GL and ARM stay as official JPG because lossless WebP was larger",
+    "gltf_extension": "EXT_texture_webp",
+    "dimensions": {"diffuse": [2048, 2048], "normal_gl": [2048, 2048], "arm": [2048, 2048]},
+    "bytes": {
+      "gltf": 3078,
+      "geometry": 129996,
+      "diffuse_webp": 1058772,
+      "normal_gl_jpg": 3970196,
+      "arm_jpg": 2592972,
+      "runtime_total": 7755014
+    },
+    "sha256": {
+      "rock_face_01_runtime.gltf": "b278e418cfe42fd91fd2f7f0f3d8ad5db1b5ab0e4d242d59fb030ea38899bb06",
+      "rock_face_01_lod.bin": "8ee5b9fe5c7076d209bfaedfb1019f6640c2ccca23477627d554159fd4427af9",
+      "textures/rock_face_01_diff_2k_runtime.webp": "eaab9d43ec370594e1aef247c82f07c53dffeace2d32dd120c137f69dd22a8fb",
+      "textures/rock_face_01_nor_gl_2k.jpg": "751749444a78cedbb0e1fcde38eb5cbb8ac30095fafec823c64f67fb7a04d8c6",
+      "textures/rock_face_01_arm_2k.jpg": "4738d73c0cd757971dcb32e52ba644b9e520173127108a342a3478a8586a805d"
+    }
+  },
+  "files_md5": {
+    "rock_face_01_2k.gltf": "fdf18bc1f9c06a8d6448b3e50934d15f",
+    "rock_face_01.bin": "06caed23e725af568b64f8cbee210c1c",
+    "textures/rock_face_01_diff_2k.jpg": "40424b085d788e1a6c0abf274e3501d3",
+    "textures/rock_face_01_nor_gl_2k.jpg": "94fcd3c45f5dbc5b62d9782f7f6f09ff",
+    "textures/rock_face_01_arm_2k.jpg": "d0d379e42040bebf05dff3490143c67c"
+  },
+  "download_urls": {
+    "rock_face_01_2k.gltf": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_face_01/rock_face_01_2k.gltf",
+    "rock_face_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_face_01/rock_face_01.bin",
+    "textures/rock_face_01_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_face_01/rock_face_01_diff_2k.jpg",
+    "textures/rock_face_01_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_face_01/rock_face_01_nor_gl_2k.jpg",
+    "textures/rock_face_01_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/rock_face_01/rock_face_01_arm_2k.jpg"
+  }
+}

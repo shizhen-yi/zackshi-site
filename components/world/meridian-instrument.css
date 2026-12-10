@@ -1,0 +1,64 @@
+.dial-toggle { position:absolute; right:clamp(18px,3vw,46px); top:max(16px,env(safe-area-inset-top)); z-index:2; display:flex; align-items:center; gap:9px; color:#cdbb9c; cursor:pointer; padding:2px; }
+.dial-toggle svg { width:44px; height:44px; }
+.instrument-icon { width:1em; height:1em; display:inline-block; vertical-align:-.15em; fill:none; stroke:currentColor; stroke-width:1.15; stroke-linecap:square; stroke-linejoin:miter; }
+.dial-toggle span, .dial-index, .dial-heading small { font-size:10px; letter-spacing:.22em; }
+.brass-needle { fill:#c6ab7880; stroke:#dfc69c; transition:transform .85s cubic-bezier(.2,.8,.25,1.2); }
+.meridian-overlay { position:fixed; inset:0; width:100vw; height:100dvh; max-width:none; max-height:none; padding:0; margin:0; border:0; background:transparent; color:#e8e0d2; overflow:hidden; }
+.meridian-overlay > .review-controls { position:fixed; inset:auto 0 0; z-index:20; }
+.meridian-overlay::backdrop { background:transparent; }
+.dial-viewport { position:absolute; inset:0; }
+.meridian-overlay.has-review-controls .dial-viewport { bottom:var(--review-height,112px); }
+.meridian-overlay button { cursor:pointer; }
+.dial-heading, .dial-close, .dial-destinations, .dial-readout, .dial-index { position:absolute; z-index:2; }
+.meridian-overlay[open] :is(.dial-heading,.dial-close,.dial-destinations,.dial-readout,.dial-index) { animation:dial-controls-in .85s ease both; }
+@keyframes dial-controls-in { 0%,18% { opacity:0; } 100% { opacity:1; } }
+.dial-heading { top:clamp(23px,4vh,52px); left:clamp(20px,3vw,46px); pointer-events:none; }
+.dial-heading small { color:#b8b6b0; letter-spacing:.42em; }
+.dial-heading h2 { margin:.7em 0; font:400 clamp(17px,2.2vw,30px)/1.4 var(--font-atlas-serif); letter-spacing:.2em; }
+.dial-close { right:clamp(14px,3vw,46px); top:max(14px,env(safe-area-inset-top)); width:44px;height:44px; font-size:21px; font-weight:200; color:#cfbda2; }
+.dial-close .instrument-icon { width:20px; height:20px; }
+.dial-surface { position:absolute; inset:0; height:100%; width:100%; cursor:crosshair!important; touch-action:none; }
+.dial-surface:focus-visible { outline:none; }
+.dial-destinations { left:clamp(20px,3vw,46px); top:50%; transform:translateY(-50%); display:grid; gap:5px; }
+.dial-destinations button { display:flex; align-items:center; gap:10px; min-height:38px; text-align:left; color:#9da19f; }
+.dial-destinations small { font:9px monospace; color:#ac987b; }
+.dial-destinations span { font:15px var(--font-atlas-serif); }
+.dial-destinations i { font-style:normal; opacity:0; }
+.dial-destinations [aria-pressed=true], .dial-destinations [data-found=true] { color:#f5e8ce; }
+.dial-destinations [aria-pressed=true] i { opacity:.78; }
+.dial-readout { bottom:max(3.5vh,18px); left:50%; transform:translateX(-50%); display:grid; gap:3px; text-align:center; white-space:nowrap; }
+.dial-readout span { color:#a2a4a1; font-size:10px; letter-spacing:.12em; }
+.dial-readout button { min-height:39px; color:#dbcaad; font-size:12px; letter-spacing:.12em; }
+.dial-index { left:clamp(20px,3vw,46px); bottom:max(17px,env(safe-area-inset-bottom)); min-height:40px; color:#c4b69e; }
+@media(max-aspect-ratio:6/5) {
+ .dial-destinations { left:0; right:0; top:auto; bottom:19%; transform:none; display:flex; justify-content:center; gap:clamp(7px,3vw,20px); }
+ .dial-destinations button { gap:4px; } .dial-destinations i { display:none; }
+ .dial-destinations span { font-size:13px; } .dial-readout { bottom:10%; }
+}
+@media(max-height:480px) and (min-aspect-ratio:6/5) { .dial-readout { left:auto; right:15px; transform:none; } }
+.dial-toggle[aria-expanded=true] { visibility:hidden; }
+.meridian-overlay { transition:opacity .7s ease, transform .7s cubic-bezier(.2,.8,.2,1); }
+.meridian-overlay.is-closing { opacity:0; transform:scale(.96); pointer-events:none; }
+.archive-open .dial-destinations { z-index:4; }
+.dial-archive {
+ position:absolute; z-index:3; inset:auto; left:50%; top:50%; width:min(66vmin,500px); height:min(66vmin,500px); aspect-ratio:1;
+ transform:translate(-50%,-50%); border:1px solid #d6c39a66; border-radius:50%; padding:clamp(28px,5vmin,48px);
+ display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;
+ background:radial-gradient(circle at 50% 44%,#15191cf2,#080b0ef5 72%,#050709); overflow:visible;
+ box-shadow:0 0 0 8px #0d1012aa,0 0 0 9px #d8b8852d,inset 0 0 35px #d8b88512;
+ animation:archive-iris-in .7s cubic-bezier(.2,.8,.2,1);
+}
+.dial-archive::before,.dial-archive::after { content:"";position:absolute;inset:3%;border:1px solid #d8b88538;border-radius:50%;pointer-events:none; }
+.dial-archive::after { inset:5%; border-style:dashed; opacity:.6; }
+.dial-archive-kicker { position:relative; margin:0 0 12px; color:#b59d76; font-size:8px; letter-spacing:.2em; }
+.dial-archive h3 { position:relative; margin:0 0 14px; color:#eee3cf; font:400 clamp(18px,2.7vw,23px)/1.2 var(--font-atlas-serif);letter-spacing:.12em; }
+.dial-archive>p:not(.dial-archive-kicker) { position:relative; max-width:30ch; margin:0; color:#b9b9b2;font-size:clamp(12px,1.1vw,14px);line-height:1.8; }
+.dial-archive .contact-links { position:relative; flex-direction:column; justify-content:center; gap:5px; margin-top:18px; color:#e4d7c2;font-size:11px;line-height:1.5; }
+.dial-archive .wechat-contact>div { z-index:8;bottom:28px;right:50%;transform:translateX(50%); }
+.dial-archive-back { position:relative;z-index:2;margin-top:12px;min-height:36px;color:#b6a183;font-size:10px;letter-spacing:.1em; }
+.dial-archive-back:hover,.dial-archive-back:focus-visible { color:#fff0d0; }
+@keyframes archive-iris-in { from { opacity:0; transform:translate(-50%,-50%) scale(.12) rotate(-24deg); } to { opacity:1;transform:translate(-50%,-50%) scale(1) rotate(0); } }
+@media(max-aspect-ratio:6/5) { .archive-open .dial-destinations { bottom:7%; } }
+@media(max-width:560px) { .dial-archive { width:84vw;padding:30px; } .dial-archive-kicker { margin-bottom:8px; } .dial-archive h3 { margin-bottom:10px;font-size:16px;letter-spacing:.10em; } .dial-archive>p:not(.dial-archive-kicker) { font-size:12px;line-height:1.65; } .dial-archive .contact-links { margin-top:10px;font-size:10px;gap:4px; } .dial-archive-back { margin-top:6px; } }
+@media(max-width:560px) { .dial-archive { width:min(84vw,84dvh); height:min(84vw,84dvh); padding:24px 22px; } .dial-archive .contact-links { width:100%; } .dial-archive .wechat-contact { width:min(100%,220px); grid-template-columns:auto auto; justify-content:center; } }
+@media(prefers-reduced-motion:reduce) { .dial-archive,.meridian-overlay,.meridian-overlay[open] :is(.dial-heading,.dial-close,.dial-destinations,.dial-readout,.dial-index) { animation:none;transition:none; } }

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "textures": [
+    {"source":"/textures/rock-01/rock_01_diff_2k.jpg","bootstrap":"/textures/bootstrap/rock-01_diff_1k.webp","sourceBytes":2836688,"bootstrapBytes":357268,"width":1024,"height":1024,"kind":"diffuse"},
+    {"source":"/textures/rock-01/rock_01_nor_gl_2k.jpg","bootstrap":"/textures/bootstrap/rock-01_normal_512.jpg","sourceBytes":2793612,"bootstrapBytes":93271,"width":512,"height":512,"kind":"normal"},
+    {"source":"/textures/rock-01/rock_01_arm_2k.jpg","bootstrap":"/textures/bootstrap/rock-01_arm_512.webp","sourceBytes":871272,"bootstrapBytes":45098,"width":512,"height":512,"kind":"arm"},
+    {"source":"/textures/alpine-ground/aerial_grass_rock_diff_2k_runtime.webp","bootstrap":"/textures/bootstrap/alpine-ground_diff_1k.webp","sourceBytes":1430252,"bootstrapBytes":300492,"width":1024,"height":1024,"kind":"diffuse"},
+    {"source":"/textures/alpine-ground/aerial_grass_rock_nor_gl_2k.jpg","bootstrap":"/textures/bootstrap/alpine-ground_normal_512.jpg","sourceBytes":3529427,"bootstrapBytes":163195,"width":512,"height":512,"kind":"normal"},
+    {"source":"/textures/alpine-ground/aerial_grass_rock_arm_2k.jpg","bootstrap":"/textures/bootstrap/alpine-ground_arm_512.webp","sourceBytes":887252,"bootstrapBytes":54974,"width":512,"height":512,"kind":"arm"},
+    {"source":"/models/adventure/rock-scans/boulder_01/textures/boulder_01_diff_2k_runtime.webp","bootstrap":"/textures/bootstrap/boulder-01_diff_1k.webp","sourceBytes":1299066,"bootstrapBytes":284810,"width":1024,"height":1024,"kind":"diffuse"},
+    {"source":"/models/adventure/rock-scans/boulder_01/textures/boulder_01_nor_gl_2k.jpg","bootstrap":"/textures/bootstrap/boulder-01_normal_512.jpg","sourceBytes":4141328,"bootstrapBytes":218816,"width":512,"height":512,"kind":"normal"},
+    {"source":"/models/adventure/rock-scans/boulder_01/textures/boulder_01_arm_2k.jpg","bootstrap":"/textures/bootstrap/boulder-01_arm_512.webp","sourceBytes":2083947,"bootstrapBytes":35346,"width":512,"height":512,"kind":"arm"},
+    {"source":"/models/adventure/rock-scans/rock_face_01/textures/rock_face_01_diff_2k_runtime.webp","bootstrap":"/textures/bootstrap/rock-face-01_diff_1k.webp","sourceBytes":1058772,"bootstrapBytes":223984,"width":1024,"height":1024,"kind":"diffuse"},
+    {"source":"/models/adventure/rock-scans/rock_face_01/textures/rock_face_01_nor_gl_2k.jpg","bootstrap":"/textures/bootstrap/rock-face-01_normal_512.jpg","sourceBytes":3592967,"bootstrapBytes":175929,"width":512,"height":512,"kind":"normal"},
+    {"source":"/models/adventure/rock-scans/rock_face_01/textures/rock_face_01_arm_2k.jpg","bootstrap":"/textures/bootstrap/rock-face-01_arm_512.webp","sourceBytes":2422150,"bootstrapBytes":38804,"width":512,"height":512,"kind":"arm"}
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "asset": "aerial_grass_rock",
+  "name": "Aerial Grass Rock",
+  "source": "https://polyhaven.com/a/aerial_grass_rock",
+  "info": "https://api.polyhaven.com/info/aerial_grass_rock",
+  "files": "https://api.polyhaven.com/files/aerial_grass_rock",
+  "author": "Rob Tuytel",
+  "license": "CC0 1.0",
+  "resolution": "2K",
+  "preview_inspection": "earthy moss, mineral gravel and weathered rock; no lawn-like grass or leaf litter",
+  "combined_bytes": 7368961,
+  "runtime": {
+    "texture_policy": "Diffuse is WebP quality 90 effort 6; Normal GL and ARM stay as official JPG because lossless WebP was larger",
+    "dimensions": {"diffuse": [2048, 2048], "normal_gl": [2048, 2048], "arm": [2048, 2048]},
+    "bytes": {
+      "diffuse_webp": 1430252,
+      "normal_gl_jpg": 3799025,
+      "arm_jpg": 945301,
+      "runtime_total": 6174578
+    },
+    "sha256": {
+      "aerial_grass_rock_diff_2k_runtime.webp": "9700d1a0b0264c3c66c692e205f0833bcc2aded4ea8f677f2404d2322d3fc9c2",
+      "aerial_grass_rock_nor_gl_2k.jpg": "c6aa14b042ce243f93a6ca807f46a085711c23ad316b104578e92df7770ee285",
+      "aerial_grass_rock_arm_2k.jpg": "a7daabd9aa877f861ced2830b792709f31a399324db47df2bdac256c0414fc14"
+    }
+  },
+  "files_md5": {
+    "aerial_grass_rock_diff_2k.jpg": "024018554c0002620127749d1f585f3d",
+    "aerial_grass_rock_nor_gl_2k.jpg": "0c5423ce365169df7c242933b5137696",
+    "aerial_grass_rock_arm_2k.jpg": "1491ee517b5cf713639f3add1b91c933"
+  },
+  "files_sha256": {
+    "aerial_grass_rock_diff_2k.jpg": "1a2ddfa4652adbe00447b940c40019d46f4b88245bc1b341cdf622c2110b7bc5",
+    "aerial_grass_rock_nor_gl_2k.jpg": "c6aa14b042ce243f93a6ca807f46a085711c23ad316b104578e92df7770ee285",
+    "aerial_grass_rock_arm_2k.jpg": "a7daabd9aa877f861ced2830b792709f31a399324db47df2bdac256c0414fc14"
+  },
+  "download_urls": {
+    "aerial_grass_rock_diff_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_grass_rock/aerial_grass_rock_diff_2k.jpg",
+    "aerial_grass_rock_nor_gl_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_grass_rock/aerial_grass_rock_nor_gl_2k.jpg",
+    "aerial_grass_rock_arm_2k.jpg": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_grass_rock/aerial_grass_rock_arm_2k.jpg"
+  }
+}

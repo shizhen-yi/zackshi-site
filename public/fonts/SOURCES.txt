@@ -1,0 +1,21 @@
+IBM Plex Sans
+Source: https://github.com/IBM/plex/tree/master/packages/plex-sans/fonts/complete/woff2
+Local files: regular (400), medium (500), semi-bold (600), bold (700)
+Local bold file: ibm-plex-sans-bold.woff2 (upstream: IBMPlexSans-Bold.woff2)
+Bold SHA-256: fa7130d854a660b39a7fc9e6e0f2dc23dba5f1346e2adea3e1fe37b6d884133d
+License: SIL Open Font License 1.1, public/fonts/IBM-Plex-OFL.txt
+
+Noto Serif SC
+Source subset: Google Fonts CSS API with text subset derived from messages/zh.json
+CSS source: https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600&display=swap
+License: SIL Open Font License 1.1, public/fonts/Noto-Serif-SC-OFL.txt
+
+Cormorant Garamond variable, Cormorant Project Authors. SIL Open Font License 1.1.
+Source: https://github.com/google/fonts/tree/main/ofl/cormorantgaramond
+Font source blob: d992a83ce525c330fad3a19087746bcb2dc038ee
+Seven letter outlines are used for the title mark and its particle silhouette.
+
+atlas-forge-sans.ttf — Unbounded 900, instantiated and subset to the title, renamed Atlas Forge Sans. SIL OFL 1.1.
+https://github.com/google/fonts/tree/main/ofl/unbounded
+atlas-forge-serif.ttf — Playfair Display 900, instantiated and subset to the title, renamed Atlas Forge Serif. SIL OFL 1.1.
+https://github.com/google/fonts/tree/main/ofl/playfairdisplay

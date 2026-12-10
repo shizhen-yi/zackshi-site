@@ -1,0 +1,179 @@
+{
+  "world": {
+    "returnWorld": "进入主站",
+    "skipIntro": "直接探索",
+    "works": "作品",
+    "wechat": "微信",
+    "copyWechat": "复制微信号",
+    "copied": "已复制",
+    "copyFailed": "可长按微信号复制",
+    "wechatId": "微信号",
+    "breaks": {
+      "1": "它会自己回来。",
+      "3": "这是你第三次弄坏我的名字。",
+      "6": "行吧，你赢了。",
+      "10": "成就解锁：拆迁办主任。"
+    },
+    "exploreMouse": "移动光束　·　轻点发出声呐　·　滚动穿过山脉",
+    "exploreTouch": "轻触发出声呐　·　上下滑动穿过山脉",
+    "meridian": "子午仪",
+    "turnDial": "拨动刻度，按回车前往选中作品",
+    "dialHint": "转动指针　·　轻点拨动齿轮",
+    "travel": "前往",
+    "stageLabels": {
+      "hold": "按住，打开图册",
+      "move": "划过字母，留下痕迹。",
+      "charging": "星尘正在聚拢",
+      "keepHolding": "继续按住",
+      "release": "松手，绘出大陆",
+      "ready": "已蓄满",
+      "explore": "移动光束，探索大陆",
+      "replayHint": "按 R 重走开场",
+      "replay": "重走开场 ↗",
+      "soundOn": "声音开",
+      "soundOff": "静音",
+      "sound": "声音",
+      "gravity": "引力",
+      "sidereal": "星图",
+      "unknownLand": "翡翠星谷",
+      "mute": "静音",
+      "unmute": "开启声音",
+      "replayLabel": "重走开场",
+      "nameCaption": "大陆始于一个名字",
+      "landCaption": "星光落处，山脊显现。",
+      "canvasLabel": "按住鼠标或空格蓄力，松手进入大陆，按 R 重播。"
+    },
+    "homeStage": "主转场",
+    "versions": "开场方案",
+    "star": "星图",
+    "ash": "灰烬",
+    "metal": "熔金",
+    "directions": "最初三幕",
+    "back": "返回场景",
+    "title": "翡翠星谷",
+    "enter": "进入图册",
+    "hold": "按住名字，蓄满后松手",
+    "descent": "进入山脉",
+    "land": "大陆",
+    "index": "作品与联系",
+    "sound": "声音开",
+    "muted": "静音",
+    "replay": "重走开场",
+    "open": "打开作品",
+    "contact": "联系",
+    "full": "松手进入山脉",
+    "waitHint": "按住名字约 1.5 秒，亮起后松手。也可以直接探索。",
+    "textView": "阅读文字版",
+    "resumeWorld": "返回探索",
+    "game": {
+      "label": "大陆探索界面",
+      "worldShort": "EMERALD STAR VALLEY",
+      "world": "翡翠星谷",
+      "region": "翡翠雨林",
+      "objective": "发现三个信标",
+      "progress": "{count} / {total} 已发现",
+      "mouseHint": "滚轮 / W S 前行后退　·　鼠标观察　·　点击扫描",
+      "touchHint": "滑动前行　·　轻触发出脉冲"
+    },
+    "finale": {
+      "title": "你点亮了这片大陆",
+      "note": "Zack Shi · 继续保持好奇",
+      "contact": "聊点新的",
+      "back": "回到大陆",
+      "show": "看终章",
+      "pending": "三处回声已点亮，星尘即将归来"
+    },
+    "secrets": {
+      "echo": "山谷会接住你的节拍。",
+      "turn": "一整圈了。翡翠星谷还在前面。"
+    },
+    "recovery": "正在重新唤醒这片大陆",
+    "review": {
+      "label": "候选试玩",
+      "modules": "评审模块",
+      "exit": "返回首页",
+      "open": "试玩模块候选",
+      "name": {
+        "title": "名字",
+        "phrase": "粒子如何回应",
+        "gravity": "引力",
+        "magnetic": "磁场",
+        "orbital": "环流"
+      },
+      "land": {
+        "title": "大陆",
+        "phrase": "地形如何显现",
+        "ridges": "山脊",
+        "rift": "裂谷",
+        "terraces": "阶地"
+      },
+      "meridian": {
+        "title": "子午仪",
+        "phrase": "仪器如何咬合",
+        "engraved": "雕花",
+        "armillary": "叠环",
+        "vernier": "游标"
+      }
+    },
+    "innerArchive": "关于与联系",
+    "returnToDial": "回到刻度"
+  },
+  "meta": {
+    "title": "Zack Shi · 翡翠星谷",
+    "description": "划散一个名字，走入外星雨林，循着三座信标探索 Zack Shi 的作品。",
+    "socialImageAlt": "翡翠星谷：探索者走在外星雨林的石拱与浅泉之间"
+  },
+  "about": {
+    "heading": "旅人手记",
+    "intro": "我是师贞祎，现任华为 AI 产品经理，负责研发自动化与技术内容生成。此前在东京丰田互联做仿真决策和多模态数据合规产品。",
+    "paragraph1": "我使用中文、日语和英语工作。2026 年 7 月起，我在深圳华为担任 AI 产品经理，负责五条产品线的企业级 Agent 交付。此前于 2024 年 1 月至 2026 年 5 月在东京丰田互联担任 AI 产品经理，负责仿真决策和多模态数据合规方向。",
+    "paragraph2": "我把业务场景、模型能力、治理机制和交互组织成可验证的产品，熟悉 Workflow、Tool Use、Function Calling、MCP、HITL、Dify、Golden Set、自动化回归和红队评测。",
+    "signature": "—— 师贞祎 · AI Product Manager",
+    "journey": {
+      "heading": "经历与项目",
+    "items": [
+      {"period":"2026.07 — 至今","title":"AI 产品经理","organization":"华为 · 深圳坂田","summary":"主导 2 个企业级 Agent 从 0 到 1，接手并迭代另 1 个 Agent 的核心模块，并接任跨组织研发数据协同项目 PM，服务 5 条产品线、150+ 名研发与业务人员。"},
+      {"period":"项目 · 华为","title":"研发业务自动化与竞品分析 Agent","organization":"Workflow + Tool Use","summary":"按“获取、分类、组装、合并、校验”拆成 5 个可定点重跑的节点，将封闭软件的全量准备周期从约 1 周压至 1–2 天，人工介入工时近乎归零；完成 10+ 同类产品跨批次拉取，月均支撑 2–3 次核心版本发布。"},
+      {"period":"项目 · 华为","title":"长文档 AIGC Agent","organization":"ToB 技术手册与销售材料","summary":"设计“目录、大纲、正文、配图”四级 Plan-and-Execute + HITL 链路，将初稿周期从 1 个月缩短至 20 分钟；初稿直接采纳率 60%–70%，完成 2 轮核心迭代并稳定运行，覆盖技术内容团队 80+ 人。"},
+      {"period":"项目 · 华为","title":"产品发布红蓝对抗评测 Agent","organization":"AI 红军 + MCP","summary":"与项目负责人共同设计“AI 红军攻击 + 人工蓝军防守”预审机制，负责攻击维度定义与落地验证，通过 MCP 对接内部知识库；基于 20+ 册历史发布评审记录建立验证集，将历史高危风险提问覆盖率由 50% 提升至约 85%。"},
+      {"period":"项目 · 华为","title":"部门级共享 RAG 知识底座","organization":"Shared Context","summary":"将多业务线分散知识库合并为统一底座，用 Metadata 业务线标签隔离跨线同名缩写，配合动态 Top-K 优化专业术语召回；4 个业务 Agent 共用同一底座与口径，新增业务线不再单独建库。"},
+      {"period":"项目 · 华为","title":"跨组织研发数据协同平台","organization":"项目 PM","summary":"联合外部生态伙伴和国际工业软件厂商技术专家，在数据安全隔离前提下打通多套研发系统，并复用自动化资料获取等 AI 模块。原项目负责人离职后接任 PM，已达成 Q4 里程碑，首条业务线即将上线，其余 4 条进入推广。"},
+      {"period":"2024.01 — 2026.05","title":"AI 产品经理","organization":"丰田互联 · 日本东京","summary":"从大四实习开始，后获内定转正，负责仿真决策 Agent 和多模态数据合规网关等 AI 产品。"},
+      {"period":"项目 · 丰田互联","title":"CitySim-Assistant 仿真决策 Agent","organization":"Dify · Function Calling · Golden Set","summary":"用意图识别、Function Calling、HITL、强制 JSON、RAG 规则和脚本兜底，将自然语言转为仿真引擎参数；用 50 组 Golden Set 自动回归，参数准确率由 75% 提升至 90%+，推演周期由 3–5 天缩短至小时级，月均调用 1200+，覆盖 3 条业务线。用 Claude Code 独立交付日志清洗与聚合脚本，直连 BI KPI，节省研发排期约 1 周。"},
+      {"period":"项目 · 丰田互联","title":"MSFP-Shield 多模态数据合规网关","organization":"边缘去标识化 + 网关合规判定","summary":"将日本个人信息保护要求转成解耦 PRD，再拆成端侧 PII 剔除、画面遮罩和密级降级规则；构建 1200+ 条覆盖夜间、强光和 Prompt Injection 的高危对抗集。审批由 3 天缩短至 1.5 秒，人工工作量降低 85%，高危拦截率 99.4%，关键字段误删低于 0.5%。"},
+      {"period":"2020.04 — 2025.03","title":"工商管理本科","organization":"日本东洋大学 · 东京","summary":"主修工商管理。独立认证：飞书 FDE、飞书 CSM、日语 JLPT N1。"}
+      ]
+    }
+  },
+  "projects": {
+    "heading": "项目",
+    "subheading": "三个可以直接查看代码的开源项目。",
+    "openSource": {
+      "kicker": "开源实验",
+      "title": "GitHub 项目",
+      "items": [
+        {
+          "name": "PainBomber",
+          "type": "iOS / SwiftUI",
+          "summary": "伪装成聊天框的自我监督工具，用通知、震动、Live Activity 和 AI 文案把人拉回待办。",
+          "image": "/images/projects/painbomber-icon.png",
+          "href": "https://github.com/shizhen-yi/PainBomber"
+        },
+        {
+          "name": "智记 Zhiji",
+          "type": "AI Notes / Web",
+          "summary": "把随手一句话解析成结构化日程的个人备忘录，支持 AI 解析、月历视图和 Supabase 同步。",
+          "image": "/images/projects/zhiji-icon.png",
+          "href": "https://github.com/shizhen-yi/zhiji-public"
+        },
+        {
+          "name": "VirtualPad",
+          "type": "iOS + WebSocket",
+          "summary": "手机扫码连接 PC 大屏，把手机变成网页游戏手柄，支持 P1/P2 加入和经典游戏同屏操作。",
+          "image": "/images/projects/virtualpad-icon.png",
+          "href": "https://github.com/shizhen-yi/VirtualPad"
+        }
+      ]
+    }
+  }
+}
