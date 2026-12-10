@@ -1,8 +1,18 @@
-import {describe, expect, it, vi, afterEach} from 'vitest';
+import {describe, expect, it, vi, afterEach, beforeAll} from 'vitest';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import manifest from '../../public/textures/bootstrap/manifest.json';
 import {buildEnvironment} from '../../world/adventure/environment';
+
+import {buildPreparedLandscape} from '../../world/adventure/build-prepared-landscape';
+import {packLandscape, unpackLandscape, type LandscapeBuffers} from '../../world/adventure/landscape-buffers';
+
+let landscape: LandscapeBuffers;
+beforeAll(() => {
+  // Production builds bake the landscape once. Give each scene its own geometry
+  // wrappers while the fixture keeps the original, read-only mesh buffers.
+  landscape = packLandscape(buildPreparedLandscape(false)).data;
+});
 
 const sixBaseUrls = manifest.textures.slice(0, 6).map(texture => texture.source);
 
@@ -96,6 +106,7 @@ describe('buildEnvironment texture streaming wiring', () => {
     const snapshots: Array<{state: string; total: number; completed: number; fullQualityReady: boolean}> = [];
     const environment = buildEnvironment(sceneFixture(), undefined, undefined, {
       progressiveTextures: false,
+      prepared: unpackLandscape(landscape),
       onTextureStreaming: snapshot => snapshots.push({
         state: snapshot.state,
         total: snapshot.total,
@@ -129,6 +140,7 @@ describe('buildEnvironment texture streaming wiring', () => {
     const environmentScene = sceneFixture();
     const environment = buildEnvironment(environmentScene, undefined, undefined, {
       progressiveTextures: false,
+      prepared: unpackLandscape(landscape),
       onTextureStreaming: snapshot => snapshots.push({
         state: snapshot.state,
         startupDegraded: snapshot.startupDegraded,

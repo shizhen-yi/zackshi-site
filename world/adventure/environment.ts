@@ -1,3 +1,4 @@
+import {arrivalTerrainIndex} from './arrival-terrain-index';
 import {runDetailStages} from './detail-stages';
 import {createTrailNeighborhood} from './trail-neighborhood';
 import type {GroundMasks} from './ground-masks';
@@ -659,6 +660,11 @@ export function buildEnvironment(scene: THREE.Scene,onProgress?:(value:number)=>
   const mountain=makeDistantMountains(root,options.prepared?.mountain);
   const basinDrawRange=createTerrainDrawRange(basinMesh,basinGeometry.parameters.widthSegments,basinGeometry.parameters.heightSegments,options.prepared?.drawStrips?.basin);
   const mountainDrawRange=createTerrainDrawRange(mountain,MOUNTAIN_GRID,MOUNTAIN_GRID,options.prepared?.drawStrips?.mountain);
+  const basinFlight=arrivalTerrainIndex(basinMesh,'basin',145152);
+  const mountainFlight=arrivalTerrainIndex(mountain,'mountain',103680);
+  if(typeof window!=='undefined' && !matchMedia('(pointer: coarse)').matches){
+    void basinFlight.load();void mountainFlight.load();
+  }
   const tileBounds=options.prepared?.drawTileBounds;
   const basinTiles=tileBounds?.basin&&createTerrainTileDraw(basinMesh,basinGeometry.parameters.widthSegments,tileBounds.basin);
   const mountainTiles=tileBounds?.mountain&&createTerrainTileDraw(mountain,MOUNTAIN_GRID,tileBounds.mountain);
@@ -798,6 +804,10 @@ export function buildEnvironment(scene: THREE.Scene,onProgress?:(value:number)=>
   return {ready,surfaceHeight,stoneUnderfoot:paving.stoneAt,basinGeometry,prepareGroundChannels,registerExplorerMaterial:material=>registerRevealMaterial(material,true),startFullQuality:()=>ready.then(()=>textureStream.start(textures)),setReveal,setSurveyLight(point,amount,focus){survey.set(point,amount);surveyFocus=point&&amount>.12?focus:undefined;},surveySurfaces,formationTargets,degraded:()=>degraded,
     drawVisibleTerrain(camera,draw,tiles){
       camera.updateWorldMatrix(true,false);
+      if(camera.position.y>12){
+        basinFlight.draw(()=>mountainFlight.draw(draw));
+        return;
+      }
       if(tiles&&basinTiles&&mountainTiles)basinTiles.draw(camera,()=>mountainTiles.draw(camera,draw));
       else if(!tiles&&basinDrawRange&&mountainDrawRange)basinDrawRange(camera,()=>mountainDrawRange(camera,draw));
       else draw();
@@ -819,5 +829,5 @@ export function buildEnvironment(scene: THREE.Scene,onProgress?:(value:number)=>
       broadcast.update(dt);
       return answered;
     },
-    colliders,dispose(){root.userData.disposed=true;construction.abort();textureStream.dispose();manager.abort();escarpments?.dispose();dressing?.dispose();grounding?.dispose();understory?.dispose();archDetails?.dispose();forecourts?.dispose();landmarks.dispose();basinTiles?.dispose();mountainTiles?.dispose();disposeObject(root);textures.forEach(t=>t.dispose());scene.remove(root);}};
+    colliders,dispose(){root.userData.disposed=true;construction.abort();textureStream.dispose();manager.abort();escarpments?.dispose();dressing?.dispose();grounding?.dispose();understory?.dispose();archDetails?.dispose();forecourts?.dispose();landmarks.dispose();basinTiles?.dispose();mountainTiles?.dispose();basinFlight.dispose();mountainFlight.dispose();disposeObject(root);textures.forEach(t=>t.dispose());scene.remove(root);}};
 }

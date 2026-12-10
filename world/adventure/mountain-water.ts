@@ -203,7 +203,7 @@ function buildSpray(height: SampleHeight, clock: Clock) {
   return mist;
 }
 
-export function shelfTreeGeometry() {
+export function shelfTreeGeometry(distant = false) {
   const positions: number[] = [], indices: number[] = [], colors: number[] = [];
   const add = (x: number, y: number, z: number, r: number, g: number, b: number) => {
     positions.push(x, y, z);
@@ -217,14 +217,14 @@ export function shelfTreeGeometry() {
     const next = (side + 1) % 6 * 2, root = side * 2;
     indices.push(root, next, root + 1, next, next + 1, root + 1);
   }
-  for (let branch = 0; branch < 13; branch++) {
+  for (let branch = 0; branch < (distant ? 7 : 13); branch++) {
     const root = positions.length / 3;
     const angle = branch * 2.39996, x = Math.cos(angle), z = Math.sin(angle);
     const short = branch >= 8;
     const reach = (short ? .72 : 1.08) + .14 * Math.sin(branch * 5.54);
     const rise = short ? 1.34 : 1.10;
-    for (let row = 0; row <= 4; row++) {
-      const t = row / 4;
+    for (let row = 0; row <= (distant ? 2 : 4); row++) {
+      const t = row / (distant ? 2 : 4);
       const width = Math.sin(Math.PI * t) * (short ? .24 : .29);
       const arch = .24 * Math.sin(Math.PI * t) - t * t * (short ? .33 : .53);
       for (let col = 0; col < 3; col++) {
@@ -349,8 +349,13 @@ export function buildFoothillTreeGeometry(distant = false) {
 function buildCliffCanopy(height: SampleHeight, basinHeight: SampleHeight, forestGeometry: THREE.BufferGeometry) {
   const material = new THREE.MeshStandardMaterial({roughness: .89, side: THREE.DoubleSide, vertexColors: true});
   const geometry = shelfTreeGeometry();
+  const distantGeometry = shelfTreeGeometry(true);
   const cliffSamples = [105,105,32,32,16,16,16];
   const canopy = new THREE.InstancedMesh(geometry,material,2*cliffSamples.reduce((total,count)=>total+count,0));
+  const distantCanopy = new THREE.InstancedMesh(distantGeometry,material,2*cliffSamples.reduce((total,count)=>total+count,0));
+  distantCanopy.name = 'DistantWaterfallCliffCanopy';
+  distantCanopy.count = 0;
+  distantCanopy.frustumCulled = false;
   const point = new THREE.Object3D();
   const palette = ['#264939', '#2a5b43', '#396b48', '#205a46', '#446f3e'].map(color => new THREE.Color(color));
   const color = new THREE.Color();
@@ -375,8 +380,10 @@ function buildCliffCanopy(height: SampleHeight, basinHeight: SampleHeight, fores
         point.scale.set(size, size * (.68 + random() * .38), size * (.79 + random() * .29));
         point.updateMatrix();
         canopy.setMatrixAt(seen, point.matrix);
+        distantCanopy.setMatrixAt(seen, point.matrix);
         color.copy(palette[Math.floor(random() * palette.length)]).multiplyScalar(.78 + random() * .39);
         canopy.setColorAt(seen, color);
+        distantCanopy.setColorAt(seen, color);
         seen++;
       }
     }
@@ -417,12 +424,12 @@ function buildCliffCanopy(height: SampleHeight, basinHeight: SampleHeight, fores
   distantTrees.name = 'DistantFoothillTrees';
   distantTrees.count = 0;
   distantTrees.frustumCulled = false; // Shares the conservative bounds and selection of FoothillTrees.
-  slopeForest.add(trees,distantTrees,canopy);
+  slopeForest.add(trees,distantTrees,canopy,distantCanopy);
   const visibleTrees = createForestVisibility(trees,distantTrees);
-  const visibleCliffs = createForestVisibility(canopy);
+  const visibleCliffs = createForestVisibility(canopy,distantCanopy);
   return {root:slopeForest, prepareView(camera:THREE.Camera, arrivalRasterHeight=0) {
     visibleTrees(camera,arrivalRasterHeight);
-    visibleCliffs(camera);
+    visibleCliffs(camera,arrivalRasterHeight);
   }};
 }
 

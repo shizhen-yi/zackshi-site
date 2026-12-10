@@ -162,6 +162,7 @@ export function createCanopyGrazers(
     vertexColors:true,roughness:.72,envMapIntensity:.34,
   });
   const eyes=combine([-1,1].flatMap(side=>[
+    tintedOval('#171c19',side*.021,.020,-.569,.008,.006,.006),
     tintedOval('#263630',side*.131,.073,-.235,.026,.036,.050),
     tintedOval('#af975c',side*.152,.074,-.245,.009,.025,.033),
     tintedOval('#172628',side*.160,.075,-.251,.006,.021,.012),
@@ -214,11 +215,7 @@ export function createCanopyGrazers(
     muzzle.castShadow=muzzle.receiveShadow=true;
     // A broad muzzle pad, small nose, and raised ears give the silhouette a
     // believable grazing-animal profile instead of a painted-on face.
-    const muzzlePad=new THREE.Mesh(tintedOval('#b39a78',0,.005,-.505,.074,.049,.050),faceDetailMaterial);
-    const nose=new THREE.Mesh(tintedOval('#4b4138',0,.015,-.548,.043,.028,.027),faceDetailMaterial);
-    const nostrils=new THREE.Mesh(combine([-1,1].map(side=>
-      tintedOval('#171c19',side*.021,.020,-.569,.008,.006,.006))),eyeMaterial);
-    const ears=new THREE.Mesh(combine([-1,1].map(side=>{
+    const ears=[-1,1].map(side=>{
       const ear=new THREE.ConeGeometry(.073,.19,8,2);
       ear.rotateZ(side*-.29);
       ear.translate(side*.132,.175,.075);
@@ -227,9 +224,13 @@ export function createCanopyGrazers(
       for(let i=3;i<colors.length;i+=3)colors.set(colors.subarray(0,3),i);
       ear.setAttribute('color',new THREE.BufferAttribute(colors,3));
       return ear;
-    })),faceDetailMaterial);
-    muzzlePad.castShadow=nose.castShadow=ears.castShadow=false;
-    head.add(muzzle,muzzlePad,nose,nostrils,ears,new THREE.Mesh(eyes,eyeMaterial));
+    });
+    const faceDetails=combine([
+      tintedOval('#b39a78',0,.005,-.505,.074,.049,.050),
+      tintedOval('#4b4138',0,.015,-.548,.043,.028,.027),
+      ...ears,
+    ]);
+    head.add(muzzle,new THREE.Mesh(faceDetails,faceDetailMaterial),new THREE.Mesh(eyes,eyeMaterial));
     animal.add(head);
 
     const tail=new THREE.Mesh(loft([
@@ -249,12 +250,24 @@ export function createCanopyGrazers(
       [.043,0,.050,.052],[-.061,.007,.055,.052],[-.27,.021,.041,.041],
       [-shinLength+.060,-.028,.054,.060],[-shinLength+.017,-.039,.055,.071],
     ],tendon,30,28),tintedOval('#2c3b32',0,-shinLength+.033,-.042,.072,.036,.096)]);
+    // The four copies of each limb share geometry and material. Their local
+    // joint transforms still come from the planted-foot solver below.
+    const legBatch=(geometry: THREE.BufferGeometry,name:string)=>{
+      const batch=new THREE.InstancedMesh(geometry,hideMaterial,4);
+      batch.name=name;
+      batch.receiveShadow=true;
+      batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      // All rotations and stretch are bounded by the limb lengths about the hips.
+      batch.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.64,0),1.45);
+      animal.add(batch);
+      return batch;
+    };
+    const thighs=legBatch(upperLeg,'GrazerThighs'),shins=legBatch(lowerLeg,'GrazerShins');
     const legs=[-.35,.37].flatMap((hipZ,front)=>[-1,1].map((side,index)=>{
-      const upper=new THREE.Mesh(upperLeg,hideMaterial);
-      const lower=new THREE.Mesh(lowerLeg,hideMaterial);
+      const upper=new THREE.Object3D();
+      const lower=new THREE.Object3D();
       upper.name='GrazerUpperLeg';
       lower.name='GrazerLowerLeg';
-      upper.receiveShadow=lower.receiveShadow=true;
       upper.position.set(side*(front===0?.224:.209),.835,hipZ);
       animal.add(upper,lower);
       return {upper,lower,phase:(front===0?.72:0)+index*.5, front:front===0,
@@ -262,7 +275,7 @@ export function createCanopyGrazers(
     }));
     parent.add(animal);
     const angle=i*1.34,heading=Math.atan2(-Math.cos(angle)*1.40,Math.sin(angle)*1.14);
-    return {animal,head,tail,legs,x,z,scale,angle,heading,
+    return {animal,head,tail,legs,thighs,shins,x,z,scale,angle,heading,
       attention:0,motion:1,alert:false,gait:i*.37,lastTime:0,groundedY:undefined as number|undefined};
   });
 
@@ -368,7 +381,7 @@ export function createCanopyGrazers(
       grazer.groundedY=THREE.MathUtils.damp(grazer.groundedY??settled,settled,12,dt);
       const y=grazer.groundedY;
       animal.position.set(x,y,z);
-      for(const {upper,lower,front,foot} of legs){
+      for(const [index,{upper,lower,front,foot}] of legs.entries()){
         const ox=foot.x-x,oz=foot.z-z;
         const hip=upper.position;
         target.set((ox*cos-oz*sin)/scale,(foot.y-y)/scale,(ox*sin+oz*cos)/scale);
@@ -385,7 +398,12 @@ export function createCanopyGrazers(
         const spanBelow=bone.length();
         lower.quaternion.setFromUnitVectors(down,bone.multiplyScalar(1/Math.max(.0001,spanBelow)));
         lower.scale.y=THREE.MathUtils.clamp(spanBelow/shinLength,.88,1.09);
+        upper.updateMatrix();lower.updateMatrix();
+        grazer.thighs.setMatrixAt(index,upper.matrix);
+        grazer.shins.setMatrixAt(index,lower.matrix);
       }
+      grazer.thighs.instanceMatrix.needsUpdate=true;
+      grazer.shins.instanceMatrix.needsUpdate=true;
     }
   };
 }

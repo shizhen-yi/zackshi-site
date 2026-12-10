@@ -1,3 +1,4 @@
+import {ArrivalPointVisibility} from './arrival-point-visibility';
 import * as THREE from 'three';
 import {FullScreenQuad, Pass} from 'three/addons/postprocessing/Pass.js';
 import {RELEASE_TIMING} from './intro-timeline';
@@ -86,7 +87,7 @@ export class RidgeHandoffPass extends Pass {
       ? THREE.MathUtils.lerp(.46, 1, THREE.MathUtils.smoothstep(worldWeight, .12, .86)) : 1;
     const restore = this.reduceParticles(exposure === 0 ? 0 : scale * overlap, exposure, sampleRelease);
     try {
-      draw();
+      this.drawVisiblePoints('source',draw);
     } finally {
       restore?.();
     }
@@ -116,9 +117,28 @@ export class RidgeHandoffPass extends Pass {
     if (this.enabled) this.historyOverlay?.setSize(width, height);
   }
 
+  private pointVisibility?: ArrivalPointVisibility;
+  preparePointVisibility() {
+    const points=this.skySources.find(({source})=>source instanceof THREE.Points)?.source;
+    const targets=points?.geometry.getAttribute('aTerrain');
+    if(!this.pointVisibility && targets instanceof THREE.BufferAttribute && points?.geometry.getAttribute('aSeed')){
+      this.pointVisibility=new ArrivalPointVisibility(points.geometry,targets);
+    }
+  }
+
+  private drawVisiblePoints(layer:'source'|'view',draw:()=>void) {
+    const points=this.skySources.find(({source})=>source instanceof THREE.Points)?.[layer];
+    if(this.pointVisibility && points instanceof THREE.Points)this.pointVisibility.draw(points,this.camera,draw);
+    else draw();
+  }
+
   private clearLayer() {
     this.layer.ridgeColor.value = null;
     this.layer.ridgeOpacity.value = 0;
+  }
+
+  worldContribution() {
+    return this.enabled&&this.deferred ? 1-this.material.uniforms.opacity.value : 1;
   }
 
   coversWorld() {
@@ -178,7 +198,7 @@ export class RidgeHandoffPass extends Pass {
         : this.particleScale;
       const restore = defer ? this.reduceParticles(exposure === 0 ? 0 : scale, exposure) : undefined;
       try {
-        renderer.render(this.skyScene, this.camera);
+        this.drawVisiblePoints('view',()=>renderer.render(this.skyScene, this.camera));
       } finally {
         restore?.();
       }
@@ -240,6 +260,7 @@ export class RidgeHandoffPass extends Pass {
 
   override dispose() {
     this.releaseHistoryOverlay();
+    this.pointVisibility?.dispose();
     this.skyScene.clear();
     this.skySources.length = 0;
     this.material.dispose();

@@ -53,7 +53,7 @@ export function createForestVisibility(mesh: THREE.InstancedMesh, distant?: THRE
       if (distantBatch && arrivalRasterHeight > 0) {
         const nearDepth=clip[3]*center.x+clip[7]*center.y+clip[11]*center.z+clip[15]-radius*depthScale;
         const diameter=radiusScale*radius*arrivalRasterHeight/Math.max(.001,nearDepth);
-        const small=diameter < (distantDetail[index] ? 46 : 42);
+        const small=diameter < (distantDetail[index] ? 164 : 148);
         distantDetail[index]=Number(small);
         if (small) batch = distantBatch;
       }

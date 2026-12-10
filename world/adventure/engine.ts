@@ -71,7 +71,7 @@ const AUTO_STARFLOW_SCENE_SCALE = .80;
 const AUTO_PRESENTATION_SCALE = 1.25;
 // The preceding star flight already uses this raster. Keep its color and
 // bloom targets allocated when the first cliffs enter the view.
-const AUTO_RIDGE_SCENE_SCALE = 1;
+const AUTO_RIDGE_SCENE_SCALE = .82;
 const AUTO_CANOPY_SCENE_SCALE = .85;
 const AUTO_WALK_SCENE_SCALE = 1.125;
 const ARRIVAL_BLOOM_DAYLIGHT_END = .39;
@@ -182,6 +182,19 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  const shadowParams=debug?new URLSearchParams(location.search):null;
  const skipEmptyShadowMarker=!(shadowParams?.get('shadow-marker')==='reference');
  const skipTinyShadowColorPass=!(shadowParams?.get('shadow-bake')==='reference');
+ // ANGLE may otherwise wait until presentation to dispatch a large burst of
+ // valley draws. Flush without waiting so the GPU can begin the next batch
+ // while Three prepares subsequent objects and the sky compositor.
+ const submitGeometry=renderer.renderBufferDirect;
+ const graphics=renderer.getContext();
+ let arrivalDraws=0;
+ renderer.renderBufferDirect=function(view,drawScene,geometry,material,object,group){
+  submitGeometry.call(this,view,drawScene,geometry,material,object,group);
+  if(autoArrival() && drawScene===scene && view instanceof THREE.PerspectiveCamera){
+   arrivalDraws++;
+   if(arrivalDraws===1 || arrivalDraws%64===0)graphics.flush();
+  }
+ };
  const shadowCache=createStaticShadowCache(renderer,scene,sun,skipEmptyShadowMarker,skipTinyShadowColorPass);
  const useShadowCache=!(debug&&new URLSearchParams(location.search).get('shadows')==='live');
  const legacyMsaa=debug&&new URLSearchParams(location.search).get('msaa')==='legacy';
@@ -262,9 +275,11 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  // instance data. The archive camera and the walk use the same culling.
  scene.onBeforeRender=(_renderer,_scene,view)=>{
   if(!ready)return;
-  const arrivalSize=useArrivalFoothillLod&&reconstructArrival()&&openingSky.value.y<.92
+  const arrivalSize=useArrivalFoothillLod&&reconstructArrival()
    ? _renderer.getRenderTarget()?.height : undefined;
-  world?.prepareView(view,desktopAuto(),arrivalSize);
+  const perceptualScale=arrivalSize!==undefined
+   ? Math.max(.12,Math.sqrt(ridgeHandoff.worldContribution()*worldReveal)) : 1;
+  world?.prepareView(view,desktopAuto(),arrivalSize===undefined?undefined:arrivalSize*perceptualScale);
  };
  let fullQualityRequested=false;
  let fullQualityStarted=false;
@@ -323,6 +338,26 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  const composer=new EffectComposer(renderer),scenePass=new AdventureScenePass(scene,camera,diagnosticPackedHDR);composer.addPass(scenePass);
  let scenePixelRatio=renderer.getPixelRatio();
  const ridgeHandoff=new RidgeHandoffPass(scene,camera);ridgeHandoff.addSkySource(sky);composer.addPass(ridgeHandoff);
+ const detailCenter=new THREE.Vector3();
+ const drawUnderSky=(draw:()=>void)=>{
+  const contribution=Math.min(1,4*ridgeHandoff.worldContribution()*worldReveal);
+  if(!reconstructArrival()||contribution>=.45){draw();return;}
+  const pixelsPerRadian=(renderer.getRenderTarget()?.height??host.clientHeight)*scenePass.camera.projectionMatrix.elements[5];
+  const submit=renderer.renderBufferDirect;
+  renderer.renderBufferDirect=function(view,scene,geometry,material,object,group){
+   if(view===scenePass.camera&&object instanceof THREE.Mesh && !(object instanceof THREE.InstancedMesh)
+    && !(object instanceof THREE.SkinnedMesh)&&material instanceof THREE.MeshStandardMaterial
+    && !material.transparent && !material.emissive.getHex() && geometry.boundingSphere){
+    const sphere=geometry.boundingSphere;
+    detailCenter.copy(sphere.center).applyMatrix4(object.matrixWorld).applyMatrix4(view.matrixWorldInverse);
+    const r=sphere.radius*object.matrixWorld.getMaxScaleOnAxis();
+    const near=-detailCenter.z-r;
+    if(near>0 && r*pixelsPerRadian*contribution<.6*near)return;
+   }
+   return submit.call(this,view,scene,geometry,material,object,group);
+  };
+  try{draw();}finally{renderer.renderBufferDirect=submit;}
+ };
  const drawWorld=scenePass.render.bind(scenePass);
  scenePass.render=(...args)=>{
   if(ridgeHandoff.coversWorld())return;
@@ -337,11 +372,52 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   const canopy=reconstructArrival()?THREE.MathUtils.smoothstep(travel,.82,.91):0;
   ridgeHandoff.renderWorld(()=>{
    const earlyTiles=useArrivalTerrainTiles&&travel>=.709&&travel<.825;
-   if(world&&reconstructArrival()&&(earlyTiles||travel>=.825)) {
-    world.drawVisibleTerrain(scenePass.camera,()=>drawWorld(...args),earlyTiles);
+   if(world&&reconstructArrival()&&worldReveal>0) {
+    world.drawVisibleTerrain(scenePass.camera,()=>drawUnderSky(()=>drawWorld(...args)),earlyTiles);
    }else drawWorld(...args);
   },1-starDensity/3-.50*canopy,travel<.20&&autoArrival()&&bloomOutput.enabled);
  };
+ // The ridge is the first full perspective view after the sky. Submit small
+ // color batches during the covered flight, touching the same HDR attachments
+ // and texture mips before the first visible valley frame.
+ const approachView=camera.clone();
+ approachView.position.set(3,20,50);approachView.lookAt(-1,16,-35);
+ approachView.layers.set(29);approachView.updateMatrixWorld(true);
+ const approachGroups:THREE.Object3D[][]=[];
+ const approachLights:THREE.Light[]=[];
+ let approachIndex=0;
+ function prepareApproachBatches(){
+  const root=scene.getObjectByName('AdventureEnvironment');if(!root)return;
+  let group:THREE.Object3D[]=[];
+  root.traverse(o=>{
+   if(o instanceof THREE.Mesh && !(o instanceof THREE.SkinnedMesh)){
+    group.push(o);if(group.length===12){approachGroups.push(group);group=[];}
+   }
+  });
+  if(group.length)approachGroups.push(group);
+  scene.traverse(o=>{if(o instanceof THREE.Light)approachLights.push(o);});
+ }
+ function warmApproach(){
+  if(!ready||!autoArrival()||transitionProgress<.20||transitionProgress>.64||approachIndex>=approachGroups.length)return;
+  const root=scene.getObjectByName('AdventureEnvironment');if(!root)return;
+  const range=approachGroups[approachIndex++];
+  const lights=[...range,...approachLights];
+  const masks=lights.map(o=>o.layers.mask);
+  const prior=renderer.getRenderTarget(),shadow=renderer.shadowMap,auto=shadow.autoUpdate,pending=shadow.needsUpdate;
+  const target=composer.writeBuffer, scissor=target.scissor.clone(),scissorTest=target.scissorTest,visible=root.visible;
+  approachView.aspect=camera.aspect;approachView.updateProjectionMatrix();
+  try{
+   for(const o of lights)o.layers.enable(29);
+   root.visible=true;shadow.autoUpdate=false;shadow.needsUpdate=false;
+   target.scissor.set(Math.floor(target.width*.42),Math.floor(target.height*.42),64,64);
+   target.scissorTest=true;renderer.setRenderTarget(target);
+   renderer.render(scene,approachView);
+  }finally{
+   root.visible=visible;lights.forEach((o,i)=>{o.layers.mask=masks[i];});
+   target.scissor.copy(scissor);target.scissorTest=scissorTest;
+   shadow.autoUpdate=auto;shadow.needsUpdate=pending;renderer.setRenderTarget(prior);
+  }
+ }
  const bloom=new AdventureBloomPass(new THREE.Vector2(host.clientWidth,host.clientHeight),.22,.5,1.14,{ridgeLayer:ridgeHandoff.layer}),outputPass=new OutputPass(),bloomOutput=new AdventureBloomOutputPass(ridgeHandoff.layer);composer.addPass(bloom);composer.addPass(outputPass);composer.addPass(bloomOutput);
  const fxaa=new ShaderPass(FXAAShader);composer.addPass(fxaa);
  // Final look: split toning, a restrained curve, vignette and fine grain on the
@@ -831,11 +907,13 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
     const pointGuardMaterials=pointGuard?installPointLightCulling(scene):0;
     if(debug)renderer.domElement.dataset.pointLightCulling=JSON.stringify({enabled:pointGuard,materials:pointGuardMaterials});
     if(!(debug&&new URLSearchParams(location.search).get('prepare')==='off')){
+     if(desktopAuto())ridgeHandoff.preparePointVisibility();
      preparationPromise=prepareBeforeReady();
      await preparationPromise;
      if(!disposed&&!fatal){textureUploads=createTextureUploadQueue(renderer,collectStartupTextures(scene));textureUploads.markPrepared();}
     }
     if(disposed||fatal)return;
+    if(desktopAuto()){ridgeHandoff.preparePointVisibility();prepareApproachBatches();}
     ready=true;loadWatchdog.close();loadDiagnostics?.mark('ready');loadDiagnostics?.close();prologue?.setLoading(1);options.onLoading(1);options.onReady();
     if(fullQualityRequested)requestFullQuality();
     if(world?.degraded())options.onSecret(options.locale==='zh'?'部分材质未载入，已使用轻量场景。':'Some textures are unavailable. Lightweight materials are active.');
@@ -1241,7 +1319,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  }
  function ensurePrologue(){
   if (prologue) return prologue;
-  prologue=createPrologue({scene,camera,renderer,host,mobile,effectPixelRatio,dawnGrainFastPath,unlitParticleProgram,lowOpening:qualityMode==='low',wordmark:options.wordmark,openingTypeface:options.openingTypeface,discoveries:found,formationTargets:world?.formationTargets,openingAudioPending:()=>!previewing&&audio.openingAudioPending(),onIntroCue:event=>{if(!previewing)audio.introCue(event);},onIntroFlyby:audio.introFlyby,onIntroShimmer:audio.introShimmer,onIntroFlight:audio.introFlight,onIntroCharge:audio.introCharge,onIntroEnd:audio.endIntro,onNameError:()=>{if(!disposed&&!fatal)options.onNameError?.(options.locale==='zh'?'金属序章资源暂时无法加载。可以先阅读文字版，或重试 3D 世界。':'The opening assets did not load. You can read the text edition or retry the 3D world.');},onTrailLight:(point,amount)=>world?.setSurveyLight(point,amount),onNameReady:()=>{if(disposed||fatal)return;nameReady=true;options.onNameReady?.();},canRevealLand:()=>ready&&!disposed&&!fatal,onReveal:revealWorld,onSky:(amount,travel)=>{
+  prologue=createPrologue({scene,camera,renderer,host,mobile,effectPixelRatio,dawnGrainFastPath,unlitParticleProgram,lowOpening:qualityMode==='low',wordmark:options.wordmark,openingTypeface:options.openingTypeface,discoveries:found,formationTargets:world?.formationTargets,openingAudioPending:()=>!previewing&&audio.openingAudioPending(),onIntroCue:event=>{if(!previewing)audio.introCue(event);},onIntroFlyby:audio.introFlyby,onIntroShimmer:audio.introShimmer,onIntroFlight:audio.introFlight,onIntroCharge:audio.introCharge,onIntroEnd:audio.endIntro,onNameError:()=>{if(!disposed&&!fatal)options.onNameError?.(options.locale==='zh'?'金属序章资源暂时无法加载。可以先阅读文字版，或重试 3D 世界。':'The opening assets did not load. You can read the text edition or retry the 3D world.');},onTrailLight:(point,amount)=>world?.setSurveyLight(point,amount),onNameReady:()=>{if(disposed||fatal)return;nameReady=true;options.onNameReady?.();if(ready&&desktopAuto())ridgeHandoff.preparePointVisibility();},canRevealLand:()=>ready&&!disposed&&!fatal,onReveal:revealWorld,onSky:(amount,travel)=>{
    openingSky.value.set(amount,travel);sky.visible=worldReveal>0||amount>0;
   },playCue:kind=>{
    if(previewing)return;
@@ -1464,7 +1542,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  const contextLost=(e:Event)=>{e.preventDefault();frameProfiler?.contextLost();reportFatal(options.locale==='zh'?'图形设备已中断。作品内容仍可阅读，也可以点击下方按钮重试探索。':'Graphics interrupted. Your projects remain readable; use the button below to retry exploration.');};canvas.addEventListener('webglcontextlost',contextLost);
  const resize=new ResizeObserver(()=>{if(disposed)return;clearSurvey();const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();resizeBuffers(w,h,qualityState.ratio);updateFXAA();});resize.observe(host);
  camera.position.set(18,12.5,39);smoothLook.set(-4,4,-24);camera.lookAt(smoothLook);
- function tick(){if(disposed)return;raf=requestAnimationFrame(tick);const realDt=clock.getDelta(),dt=Math.min(realDt,.05);if(debug)debugElapsed+=realDt;const debugFrame=debug&&debugElapsed>=.1;if(debugFrame)debugElapsed=0;if(debugFrame){canvas.dataset.audio=audio.state();canvas.dataset.uiAudio=JSON.stringify(audio.uiState());canvas.dataset.paused=String(paused);canvas.dataset.camera=camera.position.toArray().map(n=>n.toFixed(2)).join(',');}if(hidden||fatal)return;if(paused){if(inspection)renderInspection(dt);return;}const travelling=Boolean(journey);if(journey){journey=advanceJourney(journey,dt);const sample=sampleJourney(journey);camera.position.set(sample.camera.x,sample.camera.y,sample.camera.z);smoothLook.set(sample.target.x,sample.target.y,sample.target.z);player.visible=false;contact.visible=false;if(journeyDone(journey))finishJourney();}if(debug&&ready&&mode==='explore'){perf.record(realDt);perfTick+=realDt;if(perfTick>=1){perfTick=0;canvas.dataset.performance=JSON.stringify(perf.snapshot());if(frameProfiler)canvas.dataset.frameProfile=JSON.stringify(frameProfiler.snapshot());}}elapsed+=dt;fpsFrames++;fpsTime+=realDt;if(fpsTime>=1){fps=Math.round(fpsFrames/fpsTime);fpsFrames=0;fpsTime=0;}
+ function tick(){if(disposed)return;arrivalDraws=0;raf=requestAnimationFrame(tick);const realDt=clock.getDelta(),dt=Math.min(realDt,.05);if(debug)debugElapsed+=realDt;const debugFrame=debug&&debugElapsed>=.1;if(debugFrame)debugElapsed=0;if(debugFrame){canvas.dataset.audio=audio.state();canvas.dataset.uiAudio=JSON.stringify(audio.uiState());canvas.dataset.paused=String(paused);canvas.dataset.camera=camera.position.toArray().map(n=>n.toFixed(2)).join(',');}if(hidden||fatal)return;if(paused){if(inspection)renderInspection(dt);return;}const travelling=Boolean(journey);if(journey){journey=advanceJourney(journey,dt);const sample=sampleJourney(journey);camera.position.set(sample.camera.x,sample.camera.y,sample.camera.z);smoothLook.set(sample.target.x,sample.target.y,sample.target.z);player.visible=false;contact.visible=false;if(journeyDone(journey))finishJourney();}if(debug&&ready&&mode==='explore'){perf.record(realDt);perfTick+=realDt;if(perfTick>=1){perfTick=0;canvas.dataset.performance=JSON.stringify(perf.snapshot());if(frameProfiler)canvas.dataset.frameProfile=JSON.stringify(frameProfiler.snapshot());}}elapsed+=dt;fpsFrames++;fpsTime+=realDt;if(fpsTime>=1){fps=Math.round(fpsFrames/fpsTime);fpsFrames=0;fpsTime=0;}
   if(development)tryIntroPreview();
   if(!previewing&&sonarDiscoveries.size)advanceSonarDiscoveries(sonarDiscoveries,elapsed,markFound);
   const traceStart=transitionProfile?performance.now():0;
@@ -1702,6 +1780,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    if(!reuseShadow)shadowCache.prepare(camera,useShadowCache&&ready&&!ridgeHandoff.coversWorld()&&(valleyVisible||mode==='finale'));
    const renderStart=transitionProfile?performance.now():0;
    renderer.info.reset();
+   warmApproach();
    if(desktopAuto()&&mode==='prologue'){
     // The valley's bridge light and waterfalls are lit in the scene. End
     // the remaining star bloom as the canopy fills the view.
