@@ -47,6 +47,64 @@ describe("prepareLandscape worker lifecycle", () => {
     expect(worker.terminate).toHaveBeenCalledOnce();
   });
 
+  it.each([true, false])("joins the two desktop workers in either completion order (forest first %s)", async forestFirst => {
+    enableWorker();
+    vi.stubGlobal("window", {navigator: {hardwareConcurrency: 8}});
+    const promise = prepareLandscape(false, new AbortController().signal);
+    const [forest, survey] = WorkerStub.instances;
+    expect(survey.postMessage).toHaveBeenCalledWith("terrain");
+    const vegetation = {patches: [], insects: [], colliders: [{x: 1, z: 2}]};
+    const ground = {targets: new Float32Array([2, 3, 4])};
+    const finishForest = () => forest.onmessage?.({data: vegetation} as MessageEvent);
+    const finishTerrain = () => survey.onmessage?.({data: ground} as MessageEvent);
+    const [first, second] = forestFirst ? [finishForest, finishTerrain] : [finishTerrain, finishForest];
+    first();
+    await Promise.resolve();
+    second();
+    await expect(promise).resolves.toEqual({targets: ground.targets, vegetation});
+    expect(forest.terminate).toHaveBeenCalledOnce();
+    expect(survey.terminate).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the terrain and allows in-scene planting when only the forest fails", async () => {
+    enableWorker();
+    vi.stubGlobal("window", {navigator: {hardwareConcurrency: 4}});
+    const promise = prepareLandscape(false, new AbortController().signal);
+    const [forest, survey] = WorkerStub.instances;
+    forest.onerror?.({preventDefault: vi.fn()} as unknown as ErrorEvent);
+    const ground = {targets: new Float32Array([1])};
+    survey.onmessage?.({data: ground} as MessageEvent);
+    const result = await promise;
+    expect(result).toBe(ground);
+    expect(result?.vegetation).toBeUndefined();
+    expect(WorkerStub.instances).toHaveLength(2);
+  });
+
+  it("discards the completed terrain when leaving before the forest arrives", async () => {
+    enableWorker();
+    vi.stubGlobal("window", {navigator: {hardwareConcurrency: 8}});
+    const abort = new AbortController();
+    const promise = prepareLandscape(false, abort.signal);
+    const [forest, survey] = WorkerStub.instances;
+    survey.onmessage?.({data: {}} as MessageEvent);
+    await Promise.resolve();
+    abort.abort();
+    await expect(promise).resolves.toBeUndefined();
+    expect(forest.terminate).toHaveBeenCalledOnce();
+    expect(survey.terminate).toHaveBeenCalledOnce();
+  });
+
+  it.each([[false, 2], [true, 8]] as const)("retains single-worker entry for compact=%s with %d cores", async (compact, cores) => {
+    enableWorker();
+    vi.stubGlobal("window", {navigator: {hardwareConcurrency: cores}});
+    const promise = prepareLandscape(compact, new AbortController().signal);
+    expect(WorkerStub.instances).toHaveLength(1);
+    const [worker] = WorkerStub.instances;
+    expect(worker.postMessage).toHaveBeenCalledWith(compact);
+    worker.onmessage?.({data: {}} as MessageEvent);
+    await expect(promise).resolves.toEqual({});
+  });
+
   it("cancels and terminates when the caller aborts", async () => {
     enableWorker();
     const controller = new AbortController();

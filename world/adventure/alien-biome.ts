@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {createExplorerSightline} from './explorer-sightline';
 import {ARCH_PLACEMENTS, architecturalFootPositions} from './architectural-layout';
 import {TRAIL_ROUTES, trailCurve} from './stone-trails';
+import {createTrailNeighborhood} from './trail-neighborhood';
 import {buildMountainWater} from './mountain-water';
 import {buildCanopySprings} from './canopy-springs';
 import {buildSpringCascade} from './spring-cascade';
@@ -65,7 +66,14 @@ class Surface {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setIndex(this.indices);
+    // Write both detail levels once. Normals are computed from the original
+    // faces, so append the distant indices only after that pass.
+    const far = this.distantIndices && this.distantIndices.length < this.indices.length ? this.distantIndices : undefined;
+    const total = this.indices.length + (far?.length ?? 0);
+    const Type = this.positions.length / 3 >= 65535 ? Uint32Array : Uint16Array;
+    const indices = new Type(total);
+    indices.set(this.indices);
+    g.setIndex(new THREE.BufferAttribute(indices.subarray(0, this.indices.length), 1));
     g.computeVertexNormals();
     // Tube UVs need duplicate vertices at the wrap seam. Share their shading
     // normals so the separation stays invisible on old-growth trunks.
@@ -76,6 +84,12 @@ class Surface {
       normal.setXYZ(first,smoothed.x,smoothed.y,smoothed.z);
       normal.setXYZ(last,smoothed.x,smoothed.y,smoothed.z);
     }
+    if (far?.length) {
+      indices.set(far, this.indices.length);
+      g.setIndex(new THREE.BufferAttribute(indices,1));
+      g.setDrawRange(0, this.indices.length);
+    }
+    g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;
   }
@@ -98,6 +112,7 @@ function leaf(mesh: Surface, root: THREE.Vector3, angle: number, length: number,
   const tint = new THREE.Color();
   const bend = Math.sin(root.x*3.32 + root.z*.79 + angle*7);
   const twist = Math.cos(root.x*.79 - root.z*1.84 + angle*4.1);
+  const point = new THREE.Vector3();
   const pigment = .91+.08*Math.sin(root.x*.87+root.z*.42+angle*3);
   for (let row = 0; row <= rows; row++) {
     const t = row / rows;
@@ -109,7 +124,7 @@ function leaf(mesh: Surface, root: THREE.Vector3, angle: number, length: number,
       const side = profile[column], u = (side+1)*.5;
       const lip = Math.cos(t*29+bend+side*1.7)*.054;
       const sweep = (.32*bend+.17*twist*t)*t*t + side*spread*(1+side*shoulder+lip);
-      const p = root.clone().addScaledVector(along, length * t).addScaledVector(across, width*sweep);
+      const p = point.copy(root).addScaledVector(along, length * t).addScaledVector(across, width*sweep);
       const curl = side*spread*roll;
       // Give wide leaves a stronger centre ridge so the foreground reads as
       // folded tissue with a lit rim instead of a flat colour card.
@@ -177,6 +192,7 @@ function stem(mesh: Surface, path: THREE.CatmullRomCurve3, base: number, tip: nu
   const sides = base > .8 ? 22 : broad ? 14 : 8;
   const wraps = Math.max(1, Math.round(TAU*(base*.71+tip*.29)));
   const barkOffset = path.points[0].x*.41+path.points[0].z*.19;
+  const point = new THREE.Vector3();
   const frames = path.computeFrenetFrames(steps,false);
   for (let row = 0; row <= steps; row++) {
     const t = row / steps, p = path.getPointAt(t);
@@ -186,7 +202,7 @@ function stem(mesh: Surface, path: THREE.CatmullRomCurve3, base: number, tip: nu
       const channels = .12*Math.cos(angle*5+t*3) + .087*Math.sin(angle*9-t*7);
       const flare = broad ? 1 + .24*(1-t)**7*(1+.6*Math.cos(angle*4)) : 1;
       const radius = THREE.MathUtils.lerp(base, tip, t ** .64) * (1 + channels) * flare;
-      const point = p.clone().addScaledVector(frames.normals[row], radius * Math.cos(angle))
+      point.copy(p).addScaledVector(frames.normals[row], radius * Math.cos(angle))
         .addScaledVector(frames.binormals[row], radius * Math.sin(angle));
       mesh.vertex(point,tint.copy(color).multiplyScalar(.87+.11*Math.cos(angle*5+t*3)+.18*t),
         u*wraps+barkOffset,t*length*.94+barkOffset);
@@ -216,6 +232,7 @@ function trumpet(mesh: Surface, origin: THREE.Vector3, angle: number, size: numb
   const throat = new THREE.Color(hanging ? '#587f72' : '#b27e69');
   const heart = new THREE.Color(hanging ? '#304c43' : '#554044');
   const tone = new THREE.Color();
+  const p = new THREE.Vector3();
   for (let row = 0; row <= rows; row++) {
     const t = row/rows;
     for (let side = 0; side <= sides; side++) {
@@ -225,8 +242,7 @@ function trumpet(mesh: Surface, origin: THREE.Vector3, angle: number, size: numb
       const radius = size*(.06+.24*t+.68*t**2.75+lip*.18*lobes)*(1+.083*Math.sin(a*3+angle));
       const y = size*(.82*t-.31*t**4+lip*(.19*lobes+.077*Math.cos(a*7)+.024*Math.sin(a*17.)));
       const x = Math.cos(a+angle)*radius, z = Math.sin(a+angle)*radius;
-      const p = origin.clone();
-      p.set(p.x+x+.25*t*size*Math.cos(angle),p.y+(hanging?-y:y)+x*.21,p.z+z);
+      p.set(origin.x+x+.25*t*size*Math.cos(angle),origin.y+(hanging?-y:y)+x*.21,origin.z+z);
       const vein = .89+.11*Math.cos(a*25 + 3.4*t)+.08*lobes*t;
       tone.copy(heart).lerp(throat,THREE.MathUtils.smoothstep(t,.04,.40))
         .lerp(rim,THREE.MathUtils.smoothstep(t,.31,.84)).multiplyScalar(vein);
@@ -463,7 +479,8 @@ function buildPollinators(count: number, clock: {value:number}) {
 export function prepareAlienVegetation(height: HeightAt): PreparedVegetation {
   let state = 0x8b2921;
   const random = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
-  const route = TRAIL_ROUTES.flatMap(section => trailCurve(section).getSpacedPoints(100));
+  // The largest trail exclusion radius is 3.5 m, inside one 4 m cell.
+  const route = createTrailNeighborhood(TRAIL_ROUTES.flatMap(section => trailCurve(section).getSpacedPoints(100)), 4);
   const feet = ARCH_PLACEMENTS.flatMap(architecturalFootPositions);
   const openGround = (x: number, z: number, margin: number) =>
     Math.hypot(x,z-20) > 3.2 + margin &&
@@ -471,7 +488,7 @@ export function prepareAlienVegetation(height: HeightAt): PreparedVegetation {
     riverBankDistance(x,z)>margin+.6 &&
     PLACES.every(place => Math.hypot(x-place.x,z-place.z) > place.radius + margin) &&
     feet.every(foot => Math.hypot(x-foot.x,z-foot.z) > 2 + margin) &&
-    route.every(point => Math.hypot(x-point.x,z-point.z) > 1.45 + margin);
+    route.nearestSquared(x,z) > (1.45 + margin) ** 2;
   const patches = new Map<string, CanopyPatch>();
   function vegetationAt(x: number, z: number) {
     const key = `${Math.floor(x / 12)},${Math.floor(z / 12)}`;
@@ -767,22 +784,7 @@ export function prepareAlienVegetation(height: HeightAt): PreparedVegetation {
       const geometry = surface.geometry();
       // Include the leaf shader's maximum wind displacement in visibility checks.
       if (layer === 'crowns') geometry.boundingSphere!.radius += .18;
-      const distant = surface.distantIndices;
-      const fullIndexCount = distant && distant.length < surface.indices.length
-        ? surface.indices.length : undefined;
-      if (fullIndexCount !== undefined && distant) {
-        // Upload one index buffer. Keep the authored vertex attributes,
-        // and switch only the section of indices drawn for each view.
-        const source = geometry.getIndex()!.array;
-        const indices = source instanceof Uint32Array
-          ? new Uint32Array(fullIndexCount+distant.length)
-          : new Uint16Array(fullIndexCount+distant.length);
-        indices.set(source);
-        indices.set(distant,fullIndexCount);
-        geometry.setIndex(new THREE.BufferAttribute(indices,1));
-        geometry.setDrawRange(0,fullIndexCount);
-        geometry.computeBoundingBox();
-      }
+      const fullIndexCount = geometry.drawRange.count < geometry.index!.count ? geometry.drawRange.count : undefined;
       surfaces.push({key, layer, geometry, fullIndexCount});
     }
   }

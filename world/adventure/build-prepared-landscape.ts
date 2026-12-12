@@ -12,7 +12,7 @@ import {prepareGroundMasks} from './ground-masks';
 import {prepareSkyGardens} from './sky-gardens';
 import {buildFoothillTreeGeometry} from './mountain-water';
 
-export function buildPreparedLandscape(compact: boolean) {
+export function buildPreparedLandscape(compact: boolean, includeVegetation = true) {
   const basin = buildBasinGeometry();
   const mountain = buildMountainGeometry();
   const skyGardens = prepareSkyGardens();
@@ -20,7 +20,7 @@ export function buildPreparedLandscape(compact: boolean) {
   const grass = prepareGrass();
   const groundMasks = prepareGroundMasks(grass.patches);
   const height = createBasinHeightSampler(basin);
-  const vegetation = prepareAlienVegetation(height);
+  const vegetation = includeVegetation ? prepareAlienVegetation(height) : undefined;
   const ferns = prepareGlassFanFerns(height);
   const drawStrips = {
     basin:prepareTerrainDrawStrips(basin,basin.parameters.widthSegments,basin.parameters.heightSegments),

@@ -5,11 +5,20 @@ const RECOVERY_DOWNLOAD_LIMIT_MS = 12_000;
 
 /** Generate scenery alongside the engine download. */
 export async function prepareLandscape(compact: boolean, signal: AbortSignal) {
+  // Share the entry abort signal. A missing forest takes the existing
+  // in-scene path, while a failed survey still uses the full snapshot.
+  const parallel = !compact && typeof window !== 'undefined' && window.navigator.hardwareConcurrency >= 4;
+  const forest = parallel ? requestSceneWorker<LandscapeBuffers['vegetation']>(
+    () => new Worker(new URL('./vegetation.worker.ts', import.meta.url), {type: 'module', name: 'valley-forest'}),
+    null, signal,
+  ) : undefined;
   const prepared = await requestSceneWorker<LandscapeBuffers>(
     () => new Worker(new URL('./landscape.worker.ts', import.meta.url), {type: 'module', name: 'basin-survey'}),
-    compact, signal,
+    parallel ? 'terrain' : compact, signal,
   );
-  if (prepared || signal.aborted || typeof DecompressionStream !== 'function') return prepared;
+  if (prepared && forest) prepared.vegetation = await forest;
+  if (signal.aborted) return undefined;
+  if (prepared || typeof DecompressionStream !== 'function') return prepared;
   let recoveryWorkerAvailable = false;
   const recovery = await requestSceneWorker<LandscapeBuffers | null>(() => {
     const worker = new Worker(new URL('./landscape-recovery.worker.ts', import.meta.url),

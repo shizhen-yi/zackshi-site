@@ -55,13 +55,13 @@ function nearLandmark(x: number, z: number) {
 
 const ARCH_FEET = ARCH_PLACEMENTS.flatMap(architecturalFootPositions);
 function architectureWeight(x: number, z: number) {
-  let nearest = Infinity;
+  let nearestSquared = Infinity;
   for (const foot of ARCH_FEET) {
     const dx = (x - foot.x) / 2.25, dz = (z - foot.z) / 1.9;
-    nearest = Math.min(nearest, Math.hypot(dx, dz));
+    nearestSquared = Math.min(nearestSquared, dx * dx + dz * dz);
   }
   // Clear the 2.25 x 1.9m foot and feather sparse dressing beyond it.
-  return THREE.MathUtils.smoothstep(nearest, 1, 1.36);
+  return THREE.MathUtils.smoothstep(Math.sqrt(nearestSquared), 1, 1.36);
 }
 
 const trailSamples = TRAIL_ROUTES.flatMap(route => trailCurve(route).getSpacedPoints(180));

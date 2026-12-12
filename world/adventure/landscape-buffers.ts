@@ -62,12 +62,24 @@ function packSurface(geometry: BufferGeometry): SurfaceBuffers {
   return {attributes, index: geometry.getIndex()!.array, sphere: {center: center.toArray(), radius}, bounds};
 }
 
-export function packLandscape({basin, mountain, targets, summit, surfaceLight, grass, groundMasks, vegetation, skyGardens, foothill, rocks, ferns, drawStrips, drawTileBounds}: PreparedLandscape) {
-  const data: LandscapeBuffers = {basin: packSurface(basin), basinParameters: basin.parameters, mountain: packSurface(mountain), targets, summit, surfaceLight, grass, groundMasks, drawStrips, drawTileBounds};
-  if (vegetation) data.vegetation = {
+export function packVegetation(vegetation: PreparedVegetation) {
+  return {
     ...vegetation,
     patches: vegetation.patches.map(patch => ({...patch, geometry: packSurface(patch.geometry)})),
   };
+}
+
+export function collectSurfaceBuffers(surfaces: SurfaceBuffers[], transfer: Set<ArrayBuffer>) {
+  for (const surface of surfaces) {
+    for (const array of [surface.index, ...Object.values(surface.attributes).map(a => a.array)]) {
+      if (array.buffer instanceof ArrayBuffer) transfer.add(array.buffer);
+    }
+  }
+}
+
+export function packLandscape({basin, mountain, targets, summit, surfaceLight, grass, groundMasks, vegetation, skyGardens, foothill, rocks, ferns, drawStrips, drawTileBounds}: PreparedLandscape) {
+  const data: LandscapeBuffers = {basin: packSurface(basin), basinParameters: basin.parameters, mountain: packSurface(mountain), targets, summit, surfaceLight, grass, groundMasks, drawStrips, drawTileBounds};
+  if (vegetation) data.vegetation = packVegetation(vegetation);
   const transfer = new Set<ArrayBuffer>();
   const surfaces = [data.basin, data.mountain, ...(data.vegetation?.patches.map(patch => patch.geometry) ?? [])];
   if (skyGardens) {
@@ -88,11 +100,7 @@ export function packLandscape({basin, mountain, targets, summit, surfaceLight, g
     data.rocks = {hero:packSurface(rocks.hero), companions:packSurface(rocks.companions)};
     surfaces.push(data.rocks.hero, data.rocks.companions);
   }
-  for (const surface of surfaces) {
-    for (const array of [surface.index, ...Object.values(surface.attributes).map(a => a.array)]) {
-      if (array.buffer instanceof ArrayBuffer) transfer.add(array.buffer);
-    }
-  }
+  collectSurfaceBuffers(surfaces, transfer);
   if (targets.buffer instanceof ArrayBuffer) transfer.add(targets.buffer);
   if (surfaceLight?.buffer instanceof ArrayBuffer) transfer.add(surfaceLight.buffer);
   for (const batch of grass?.batches ?? []) {

@@ -3,9 +3,18 @@ import {ImprovedNoise} from 'three/addons/math/ImprovedNoise.js';
 import {BASIN_INSET} from './basin-height';
 import {terrainHeight} from './terrain';
 
-export function buildBasinGeometry() {
+export function buildBasinGrid() {
   const geometry = new THREE.PlaneGeometry(180, 180, 240, 240);
   geometry.rotateX(-Math.PI / 2);
+  const pos = geometry.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    pos.setY(i, terrainHeight(pos.getX(i), pos.getZ(i)) - BASIN_INSET);
+  }
+  return geometry;
+}
+
+export function buildBasinGeometry() {
+  const geometry = buildBasinGrid();
   const pos = geometry.getAttribute('position');
   const uv = geometry.getAttribute('uv');
   const colors = new Float32Array(pos.count * 3);
@@ -15,9 +24,6 @@ export function buildBasinGeometry() {
   const shale = new THREE.Color('#526474'), ochre = new THREE.Color('#b4a683');
   const geologyNoise = new ImprovedNoise();
   const stride = geometry.parameters.widthSegments + 1;
-  for (let i = 0; i < pos.count; i++) {
-    pos.setY(i, terrainHeight(pos.getX(i), pos.getZ(i)) - BASIN_INSET);
-  }
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     const geology = geologyNoise.noise(x * 0.026, z * 0.026, 11.7) * 0.56

@@ -127,6 +127,7 @@ export function buildMountainGeometry() {
   // rather than a repeated noise texture. Each massif gets one broad fold and
   // one offset weathered cut, both enclosed by that massif's existing falloff.
   const ridgeAngles = [-.38, .52, -.12, .71, -.64, .27, .46, -.55];
+  const cosines = ridgeAngles.map(Math.cos), sines = ridgeAngles.map(Math.sin);
   const spurLengths = [38, 25, 49, 31, 42, 35, 26, 36];
   const spurOffsets = [-9, -6, 13, 8, -10, 12, -7, 8];
   // The sunlit rib runs downslope from the northern summit. A narrow gully
@@ -146,20 +147,43 @@ export function buildMountainGeometry() {
       const x = (i / GRID - .5) * WORLD_SIZE;
       const z = (j / GRID - .5) * WORLD_SIZE;
       const radius = Math.hypot(x, z);
-      let massif = 1.5;
+      let massif = 1.5, structuralRidge = 0, faultCut = 0;
       for (let peakIndex = 0; peakIndex < peaks.length; peakIndex += 1) {
         const [px, pz, ph, pw] = peaks[peakIndex];
         const dx = x - px, dz = z - pz;
         const broadMassif = Math.exp(-(dx * dx + dz * dz) / (pw * pw));
-        const angle = ridgeAngles[peakIndex];
-        const axis = dx * Math.cos(angle) + dz * Math.sin(angle);
-        const cross = -dx * Math.sin(angle) + dz * Math.cos(angle);
+        const axis = dx * cosines[peakIndex] + dz * sines[peakIndex];
+        const cross = -dx * sines[peakIndex] + dz * cosines[peakIndex];
         // A broad asymmetric summit gives the massif a readable crown while
         // the offset spur keeps it from becoming a repeated cone silhouette.
         const summitRadius = Math.sqrt(axis * axis / (pw * pw * .28) + (cross - pw * .04) ** 2 / (pw * pw * .12));
         const summit = Math.exp(-summitRadius * 1.2) * ph * .42;
         const spur = Math.exp(-((axis + pw * .34) ** 2 / (pw * pw * .62) + (cross + pw * .18) ** 2 / (pw * pw * .075))) * ph * .14;
         massif += ph * .64 * broadMassif + summit + spur;
+        const massifEnvelope = Math.exp(-(dx * dx + dz * dz) / (pw * pw * 1.7));
+        if (massifEnvelope < .025) continue;
+        const crossWarp = noise.noise(dx * .018, dz * .018, 401 + peakIndex * 13.7) * pw * .13;
+        const warpedCross = cross + crossWarp;
+        const ridgeWidth = pw * .115;
+        const ridgeLine = Math.exp(-((warpedCross - pw * .05) ** 2) / (ridgeWidth * ridgeWidth))
+          * Math.exp(-(axis * axis) / (pw * pw * 1.15));
+        const faultWidth = pw * .038;
+        const faultLine = Math.exp(-((warpedCross + pw * .24) ** 2) / (faultWidth * faultWidth))
+          * Math.exp(-(axis * axis) / (pw * pw * 1.35));
+        structuralRidge += ridgeLine * massifEnvelope * (3.3 + ph * .075);
+        faultCut += faultLine * massifEnvelope * (1.6 + ph * .034);
+
+        // A spur forks away from the main fold and narrows into its shoulder.
+        // Cut the adjacent drainage channel on the same curve.
+        const branchT = THREE.MathUtils.clamp((axis+pw*.08)/spurLengths[peakIndex],0,1);
+        const branchShape = Math.sin(Math.PI*branchT);
+        if(branchShape<.01)continue;
+        const spurCross = warpedCross-pw*.05-spurOffsets[peakIndex]*branchT**.8;
+        const spurWidth = pw*(.16-.09*branchT);
+        const tributary = spurCross-Math.sign(spurOffsets[peakIndex])*spurWidth*.89;
+        structuralRidge += Math.exp(-((spurCross/spurWidth)**2))*branchShape*massifEnvelope*ph*.105;
+        faultCut += Math.exp(-((tributary/(pw*.059))**2))*branchShape*massifEnvelope*ph*.068;
+
       }
       // Low-frequency domain warp breaks the repeated diagonal ridge field;
       // the mid-frequency term then cuts real erosion channels into it.
@@ -182,37 +206,6 @@ export function buildMountainGeometry() {
       const leeGully = Math.exp(-((crossRib - 5.8) ** 2) / (2.8 ** 2))
         * Math.exp(-((ribT - .46) ** 2) / .42) * taper;
       const ribHeight = sunlitRib * 8.5 - leeGully * 5.2;
-      let structuralRidge = 0;
-      let faultCut = 0;
-      peaks.forEach(([px, pz, ph, pw], peakIndex) => {
-        const dx = x - px, dz = z - pz;
-        const massifEnvelope = Math.exp(-(dx * dx + dz * dz) / (pw * pw * 1.7));
-        if (massifEnvelope < .025) return;
-        const angle = ridgeAngles[peakIndex];
-        const axis = dx * Math.cos(angle) + dz * Math.sin(angle);
-        const cross = -dx * Math.sin(angle) + dz * Math.cos(angle);
-        const crossWarp = noise.noise(dx * .018, dz * .018, 401 + peakIndex * 13.7) * pw * .13;
-        const warpedCross = cross + crossWarp;
-        const ridgeWidth = pw * .115;
-        const ridgeLine = Math.exp(-((warpedCross - pw * .05) ** 2) / (ridgeWidth * ridgeWidth))
-          * Math.exp(-(axis * axis) / (pw * pw * 1.15));
-        const faultWidth = pw * .038;
-        const faultLine = Math.exp(-((warpedCross + pw * .24) ** 2) / (faultWidth * faultWidth))
-          * Math.exp(-(axis * axis) / (pw * pw * 1.35));
-        structuralRidge += ridgeLine * massifEnvelope * (3.3 + ph * .075);
-        faultCut += faultLine * massifEnvelope * (1.6 + ph * .034);
-
-        // A spur forks away from the main fold and narrows into its shoulder.
-        // Cut the adjacent drainage channel on the same curve.
-        const branchT = THREE.MathUtils.clamp((axis+pw*.08)/spurLengths[peakIndex],0,1);
-        const branchShape = Math.sin(Math.PI*branchT);
-        if(branchShape<.01)return;
-        const spurCross = warpedCross-pw*.05-spurOffsets[peakIndex]*branchT**.8;
-        const spurWidth = pw*(.16-.09*branchT);
-        const tributary = spurCross-Math.sign(spurOffsets[peakIndex])*spurWidth*.89;
-        structuralRidge += Math.exp(-((spurCross/spurWidth)**2))*branchShape*massifEnvelope*ph*.105;
-        faultCut += Math.exp(-((tributary/(pw*.059))**2))*branchShape*massifEnvelope*ph*.068;
-      });
       const erosion = noise.noise(wx * .047, wz * .061, 211.4) * 4.2
         + noise.noise(wx * .11, wz * .13, 223.1) * 1.5;
       const gullies = fbm(noise, wx, wz, 41.5) * 2.8 + erosion;
@@ -245,8 +238,9 @@ export function buildMountainGeometry() {
   const deepRock = new THREE.Color('#43545c');
   const weathered = new THREE.Color('#7d827b');
   const moss = new THREE.Color('#658354');
-  for (let i = 0; i <= GRID; i += 1) {
-    for (let j = 0; j <= GRID; j += 1) {
+  const tone = new THREE.Color();
+  for (let j = 0; j <= GRID; j += 1) {
+    for (let i = 0; i <= GRID; i += 1) {
       const index = j * (GRID + 1) + i;
       const slope = THREE.MathUtils.smoothstep(1 - normals.getY(index), .12, .72);
       const altitude = THREE.MathUtils.smoothstep(heights[index], 8, 40);
@@ -265,7 +259,7 @@ export function buildMountainGeometry() {
         * THREE.MathUtils.smoothstep(1 - normals.getY(index), .10, .62)
         * (.55 + geology * .45);
       snowCoverage[index] = THREE.MathUtils.clamp(localAltitude * (shelteredGully * .72 + brokenShelf * .28), 0, .86);
-      const tone = deepRock.clone().lerp(rock, .22 + geology * .36 + altitude * .2 + ridge*.2);
+      tone.copy(deepRock).lerp(rock, .22 + geology * .36 + altitude * .2 + ridge*.2);
       tone.lerp(deepRock,slope*.26);
       tone.lerp(weathered,(1-slope)*cavity*.28).multiplyScalar(1-cavity*.18);
       const x = positions[index * 3], z = positions[index * 3 + 2];
