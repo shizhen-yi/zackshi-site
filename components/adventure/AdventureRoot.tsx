@@ -653,9 +653,8 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       <div className="adv-gravity__top"><span>{t("起源 / 01","GENESIS / 01")}</span><div><button className="adv-intro-sound" aria-label={muted?t("开启声音","Enable sound"):t("关闭声音","Mute sound")} onClick={toggleMute}><AdventureIcon name={muted?"sound-off":"sound-on"}/><span>{muted?t("开启声音","SOUND ON"):t("关闭声音","SOUND OFF")}</span></button><button disabled={pendingEntry==="land"} onClick={closePrologue}>{pendingEntry==="land"?t("山谷载入中","LOADING THE LAND"):t("直接探索","SKIP TO THE LAND")} <AdventureIcon name="external"/></button></div></div>
       <div className="adv-gravity__caption" aria-live="polite">
         <PrologueCharge amount={prologueAmount} />
-        <strong>{prologuePhase==="transit"?t("让光落成山。","LET THE LIGHT BECOME LAND."):prologuePhase==="charged"?t("松开，绘出大陆。","RELEASE. LET THE WORLD FORM."):t("按住名字，打开图册。","HOLD THE NAME. OPEN THE ATLAS.")}</strong>
+        <strong>{prologuePhase==="transit"?t("让光落成山。","LET THE LIGHT BECOME LAND."):prologuePhase==="charged"?t("松开，让星光落成山。","Release to shape the land."):t("长按名字或空格，唤醒星谷","Hold the name or Space to awaken the valley")}</strong>
         <span id="adv-name-input">{prologuePhase==="transit"?`${t("名字 · 星海","NAME · STARFIELD")} · ${worldHeading}`:t("按住 SPACE 蓄力 · 轻触留下回声","HOLD SPACE TO CHARGE · TAP TO LEAVE AN ECHO")}</span>
-        <kbd aria-hidden="true">SPACE</kbd>
       </div>
       <p className="adv-gravity__burst adv-sr-only" role="status" aria-live="polite">{shortBurstMessage}</p>
     </section>}
@@ -668,8 +667,12 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         {(desktopLive||quality==="smooth")&&<option value="smooth">{t("高（流畅）","High (Smooth)")}</option>}
         <option value="low">{t("低","Low")}</option>
       </select>
-    </label><button onClick={event=>openAbout(true,event.currentTarget)}>{t("关于","ABOUT")}</button><button onClick={event=>openMap(true,event.currentTarget)}>{t("作品","WORKS")}</button><button onClick={toggleMute}><AdventureIcon name={muted?"sound-off":"sound-on"}/>{muted?t("声音关","SOUND OFF"):t("声音开","SOUND ON")}</button><a href={`/${locale}?text=1`} data-visit-text>{t("文字版","TEXT")}</a><a href={locale==="en"?"/zh":"/en"}>{locale==="en"?"中":"EN"}</a></div>}
-    {(mode==="title" || (mode==="prologue" && prologuePhase!=="transit"))&&<LoadingRitual departing={mode!=="title"} locale={isZh?"zh":"en"} loading={loading} ready={ready} requested={worldRequested} hydrated={hydrated} pendingEntry={pendingEntry} returning={returning} openingReady={openingReady} onRetryOpening={openingStatus==="failed"?()=>showPrologue():undefined} onSkip={keyboard=>{recordVisit("continue-exploring");start(keyboard);}} onGateEntry={openThroughGate} onWarmEntry={warmAdventureEngine}/> }
+    </label><a href={`/${locale}?text=1`} data-visit-text>{t("文字版","TEXT")}</a><a href={locale==="en"?"/zh":"/en"}>{locale==="en"?"中":"EN"}</a></div>}
+    {(mode==="title" || (mode==="prologue" && prologuePhase!=="transit"))&&<LoadingRitual departing={mode!=="title"} locale={isZh?"zh":"en"} loading={loading} ready={ready} requested={worldRequested} hydrated={hydrated} pendingEntry={pendingEntry} returning={returning} openingReady={openingReady} onRetryOpening={openingStatus==="failed"?()=>showPrologue():undefined} onSkip={keyboard=>{recordVisit("continue-exploring");start(keyboard);}} onGateEntry={openThroughGate} onWarmEntry={warmAdventureEngine}
+      directory={<>
+        <button type="button" onClick={event=>openMap(true,event.currentTarget)}>{t("查看作品","Projects")}</button>
+        <button type="button" onClick={event=>openAbout(true,event.currentTarget)}>{t("关于与联系","About & contact")}</button>
+      </>}/> }
     {mode==="text"&&<section className="adv-text-fallback">
       <TextParallaxHero
         locale={locale}

@@ -42,7 +42,8 @@ test("a slow world engine leaves the gate in its loading state until the opening
     await expect(loading.getByRole("progressbar", {name: "场景加载"})).toBeVisible();
     await expect(loading.locator("[data-loading-percent]")).toContainText(/\d+%/);
     await expect(page.locator(".adventure-canvas canvas")).toHaveCount(0);
-    await expect(page.locator(".adv-title-tools")).toHaveCSS("opacity", "0");
+    await expect(page.locator(".adv-title-tools").getByRole("link", {name: "文字版"})).toBeVisible();
+    await expect(loading.getByRole("button", {name: "查看作品"})).toBeEnabled();
     await expect(loading.getByRole("button",{name:"点击进入 · 开启声音",exact:true})).toHaveCount(0);
     await page.keyboard.press("Space");
     await expect(loading).toHaveAttribute("data-enter-gate", "true");
