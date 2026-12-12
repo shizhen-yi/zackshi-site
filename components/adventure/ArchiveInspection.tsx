@@ -1,5 +1,6 @@
 import {useEffect, useRef} from "react";
 import Image from "next/image";
+import type {AdventureControls} from "@/world/adventure/types";
 import {AdventureIcon, StarwingMark} from "./AdventureIcons";
 import {ProjectSample} from "./ProjectSample";
 import {BeaconStoryFragment} from "./BeaconStoryFragment";
@@ -26,14 +27,15 @@ type Props = {
   place: ArchiveInspectionPlace;
   locale: string;
   recovered: boolean;
+  onSample?: AdventureControls["previewInstrument"];
   onContact: (button: HTMLButtonElement) => void;
   onClose: () => void;
   onRotate: (radians: number) => void;
   onStageFraction: (fraction: number) => void;
 };
 
-export function ProjectRecord({project, place, locale, recovered, onContact}:
-  Pick<Props, "project" | "place" | "locale" | "recovered" | "onContact">
+export function ProjectRecord({project, place, locale, recovered, onContact, onSample}:
+  Pick<Props, "project" | "place" | "locale" | "recovered" | "onContact" | "onSample">
 ) {
   const isZh = locale !== "en";
   return <div className="adv-inspection__record">
@@ -54,7 +56,7 @@ export function ProjectRecord({project, place, locale, recovered, onContact}:
     <div className="adv-project-info">
       <p className="adv-byline"><StarwingMark/> Zack Shi <span>{isZh ? "独立设计与开发" : "Solo design & code"}</span></p>
       <p className="adv-inspection__summary">{project.summary}</p>
-      <ProjectSample id={place.id} locale={locale}/>
+      <ProjectSample id={place.id} locale={locale} onSample={onSample}/>
       <div className="adv-project-actions">
         <a className="adv-button adv-button--primary" href={project.href} data-visit-project={place.id}
           target="_blank" rel="noreferrer">
@@ -69,7 +71,7 @@ export function ProjectRecord({project, place, locale, recovered, onContact}:
   </div>;
 }
 
-export function ArchiveInspection({project, place, locale, recovered, onContact, onClose, onRotate, onStageFraction}: Props) {
+export function ArchiveInspection({project, place, locale, recovered, onContact, onSample, onClose, onRotate, onStageFraction}: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const isZh = locale !== "en";
 
@@ -102,11 +104,12 @@ export function ArchiveInspection({project, place, locale, recovered, onContact,
   };
   const rotate = (direction: 1|-1) => onRotate(direction * Math.PI / 6);
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey || event.target instanceof HTMLInputElement) return;
     if (event.key === "ArrowLeft") { event.preventDefault(); rotate(-1); }
     if (event.key === "ArrowRight") { event.preventDefault(); rotate(1); }
   };
 
-  return <div className="adv-inspection" tabIndex={-1} onKeyDown={onKeyDown} onKeyDownCapture={event=>{if(["w","a","s","d","q","e"].includes(event.key.toLowerCase()))event.stopPropagation();}}>
+  return <div className="adv-inspection" tabIndex={-1} onKeyDown={onKeyDown}>
     <div ref={stageRef} className="adv-inspection__stage" role="img" aria-label={isZh?`${place.label}实景检视，可拖动旋转`:`Live inspection of ${place.en}; drag to rotate`} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}/>
     <div className="adv-inspection__rotation" role="group" aria-label={isZh?"旋转实景":"Rotate live view"}>
       <button type="button" aria-label={isZh?"向左旋转":"Rotate left"} onClick={()=>rotate(-1)}>↶</button>
@@ -122,7 +125,7 @@ export function ArchiveInspection({project, place, locale, recovered, onContact,
         {place.number}　/　{isZh ? place.label : place.en}
       </div>
       <div className="adv-dialog__scroll">
-        <ProjectRecord onContact={onContact} project={project} place={place} locale={locale} recovered={recovered}/>
+        <ProjectRecord onSample={onSample} onContact={onContact} project={project} place={place} locale={locale} recovered={recovered}/>
       </div>
     </aside>
   </div>;

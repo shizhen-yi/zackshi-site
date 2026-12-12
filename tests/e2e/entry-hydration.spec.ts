@@ -93,6 +93,9 @@ for (const locale of ["zh", "en"] as const) {
     await expect(work.getByRole("heading",{name:/Zhiji/})).toBeVisible();
     await work.getByRole("button",{name:zh?"拆成日程":"Make a schedule"}).click();
     await expect(work.getByRole("status")).toContainText(/09:00.*15:00/);
+    const afternoon=work.getByRole("button",{name:/15:00/});
+    await afternoon.press("Enter");
+    await expect(work.locator(".adv-note [data-active=true]")).toContainText(zh?"下午三点":"3 pm");
     const contact=work.getByRole("button",{name:zh?"联系 Zack":"Contact Zack"});
     await contact.press("Enter");
     const card=page.locator(".adv-dialog--about");
@@ -100,6 +103,7 @@ for (const locale of ["zh", "en"] as const) {
     if(zh)await page.keyboard.press("Escape");
     else await card.getByRole("button",{name:"Back to Zhiji"}).click();
     await expect(contact).toBeFocused();
+    await expect(afternoon).toHaveAttribute("aria-pressed","true");
     await expect(work.getByRole("status")).toContainText(/09:00.*15:00/);
     await expect(page).toHaveURL(/project=zhiji/);
     await work.getByRole("button",{name:"VirtualPad"}).click();
@@ -153,3 +157,38 @@ for (const locale of ["zh", "en"] as const) {
     }
   });
 }
+
+test("a private reminder and two rounds of co-op work from a project link without entering the valley", async ({page})=>{
+  const task="Sketch the falls at dusk";
+  const leaks:string[]=[];
+  page.on("request",r=>{
+    if(decodeURI(r.url()).includes(task) || r.postData()?.includes(task))leaks.push(r.method());
+  });
+  await page.goto("/en?project=painbomber");
+  const work=page.locator(".adv-dialog--project");
+  const input=work.getByRole("textbox",{name:"Your task"});
+  await input.fill(task);
+  await input.press("Enter");
+  const cancel=work.getByRole("button",{name:"Cancel"});
+  await expect(cancel).toBeFocused();
+  await cancel.press("Enter");
+  await expect(input).toHaveValue(task);
+  await input.press("Enter");
+  await expect(work.getByRole("button",{name:"Back to work"})).toBeVisible();
+  await expect(work.getByRole("status")).toContainText(task);
+  await work.getByRole("button",{name:"VirtualPad"}).click();
+  const track=work.locator(".adv-sample-track");
+  await page.keyboard.press("ArrowRight");
+  await expect(track).toHaveAccessibleName(/position 4 .*ray at 1/);
+  await page.keyboard.press("a");
+  await page.keyboard.press("a");
+  const next=work.getByRole("button",{name:/Next gate/});
+  await next.press("Enter");
+  await expect(work.locator(".adv-duet")).toBeFocused();
+  for(const key of ["a","ArrowLeft","a","ArrowLeft"])await page.keyboard.press(key);
+  await expect(next).toBeVisible();
+  await expect(track).toHaveAccessibleName(/position 2 .*ray at 2, gate at 2/);
+  await expect(page.locator(".adventure-canvas canvas")).toHaveCount(0);
+  expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain(task);
+  expect(leaks).toEqual([]);
+});

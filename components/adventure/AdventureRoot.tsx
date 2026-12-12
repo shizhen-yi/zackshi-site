@@ -18,7 +18,7 @@ import {PLACES, stationInRange, type PlaceId} from "@/world/adventure/terrain";
 import {createTrailNavigation, travelCourse, type TrailPoint} from "@/world/adventure/trail-navigation";
 import {FLIGHT,LOOKOUT,nextObjective,objectiveBearing} from "@/world/adventure/navigation";
 import {isQualityMode,type QualityMode} from "@/world/adventure/quality";
-import type {AdventureControls, AdventureFrame, FlightStatus} from "@/world/adventure/types";
+import type {AdventureControls, AdventureFrame, FlightStatus, InstrumentReading} from "@/world/adventure/types";
 import {AdventureIcon, StarwingMark} from "./AdventureIcons";
 import {ArchiveInspection, ProjectRecord} from "./ArchiveInspection";
 import {BeaconCallLog, BeaconFieldTransmission, BeaconRelay} from "./BeaconStoryFragment";
@@ -573,6 +573,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       if(e.key.toLowerCase()==="h"&&!e.repeat&&!target?.closest("input,textarea,select,[contenteditable=true]")){e.preventDefault();setCleanView(current=>!current);}
     }};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[cleanView,mapOpen,atlasArchive,returnFromAtlasArchive,aboutOpen,projectOpen,pauseOpen,mode,openMap,openDialog,closeDialog,closePrologue,start,recordVisit,openingReady,muted,openThroughGate]);
   useEffect(()=>{const media=window.matchMedia("(min-width: 801px) and (pointer: fine)");const sync=()=>setDesktopLive(media.matches);sync();media.addEventListener("change",sync);return()=>media.removeEventListener("change",sync);},[]);
+  const previewInstrument=useCallback((input:InstrumentReading)=>controls.current?.previewInstrument(input),[]);
   const inspectStation=useCallback((fraction:number)=>{const id=projectOpen as Exclude<PlaceId,"beacon">|null;controls.current?.inspectStation(liveInspection&&desktopLive&&id?id:null,liveInspection&&desktopLive?fraction:undefined);},[desktopLive,liveInspection,projectOpen]);
   useEffect(()=>{if(!projectOpen||!liveInspection||!desktopLive)controls.current?.inspectStation(null);},[desktopLive,liveInspection,projectOpen]);
   useEffect(()=>{if(projectOpen&&liveInspection&&desktopLive)inspectStation(inspectionFraction);},[inspectStation,inspectionFraction,projectOpen,liveInspection,desktopLive]);
@@ -986,11 +987,11 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       </TabletContents>
     </dialog>
     <dialog ref={projectDialog} className={`adv-dialog adv-dialog--project${liveInspection&&desktopLive?" adv-dialog--inspection":""}`}
-      aria-labelledby="adv-project-heading" onCancel={()=>closeDialog("project")} onKeyDownCapture={event=>{
-        if(liveInspection&&["w","a","s","d","q","e"].includes(event.key.toLowerCase()))event.stopPropagation();
+      aria-labelledby="adv-project-heading" onCancel={()=>closeDialog("project")} onKeyDown={event=>{
+        if(event.nativeEvent.isComposing || (liveInspection && ["w","a","s","d","q","e"].includes(event.key.toLowerCase())))event.stopPropagation();
       }}>
       {project && projectPlace && (liveInspection && desktopLive
-        ? <ArchiveInspection onContact={contactAuthor} project={project} place={projectPlace} locale={locale} recovered={found.includes(project.id)} onClose={()=>closeDialog("project")}
+        ? <ArchiveInspection onSample={previewInstrument} onContact={contactAuthor} project={project} place={projectPlace} locale={locale} recovered={found.includes(project.id)} onClose={()=>closeDialog("project")}
             onRotate={radians=>controls.current?.rotateInspection(radians)} onStageFraction={setInspectionFraction}/>
         : <TabletContents closeLabel={t("关闭作品","Close project")} onClose={()=>closeDialog("project")} heading={
             <nav className="adv-works" aria-label={t("选择作品","Select a project")}>
