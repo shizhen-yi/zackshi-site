@@ -54,11 +54,10 @@
 .dial-archive h3 { position:relative; margin:0 0 14px; color:#eee3cf; font:400 clamp(18px,2.7vw,23px)/1.2 var(--font-atlas-serif);letter-spacing:.12em; }
 .dial-archive>p:not(.dial-archive-kicker) { position:relative; max-width:30ch; margin:0; color:#b9b9b2;font-size:clamp(12px,1.1vw,14px);line-height:1.8; }
 .dial-archive .contact-links { position:relative; flex-direction:column; justify-content:center; gap:5px; margin-top:18px; color:#e4d7c2;font-size:11px;line-height:1.5; }
-.dial-archive .wechat-contact>div { z-index:8;bottom:28px;right:50%;transform:translateX(50%); }
 .dial-archive-back { position:relative;z-index:2;margin-top:12px;min-height:36px;color:#b6a183;font-size:10px;letter-spacing:.1em; }
 .dial-archive-back:hover,.dial-archive-back:focus-visible { color:#fff0d0; }
 @keyframes archive-iris-in { from { opacity:0; transform:translate(-50%,-50%) scale(.12) rotate(-24deg); } to { opacity:1;transform:translate(-50%,-50%) scale(1) rotate(0); } }
 @media(max-aspect-ratio:6/5) { .archive-open .dial-destinations { bottom:7%; } }
 @media(max-width:560px) { .dial-archive { width:84vw;padding:30px; } .dial-archive-kicker { margin-bottom:8px; } .dial-archive h3 { margin-bottom:10px;font-size:16px;letter-spacing:.10em; } .dial-archive>p:not(.dial-archive-kicker) { font-size:12px;line-height:1.65; } .dial-archive .contact-links { margin-top:10px;font-size:10px;gap:4px; } .dial-archive-back { margin-top:6px; } }
-@media(max-width:560px) { .dial-archive { width:min(84vw,84dvh); height:min(84vw,84dvh); padding:24px 22px; } .dial-archive .contact-links { width:100%; } .dial-archive .wechat-contact { width:min(100%,220px); grid-template-columns:auto auto; justify-content:center; } }
+@media(max-width:560px) { .dial-archive { width:min(84vw,84dvh); height:min(84vw,84dvh); padding:24px 22px; } .dial-archive .contact-links { width:100%; } .dial-archive .wechat-contact { justify-content:center; } }
 @media(prefers-reduced-motion:reduce) { .dial-archive,.meridian-overlay,.meridian-overlay[open] :is(.dial-heading,.dial-close,.dial-destinations,.dial-readout,.dial-index) { animation:none;transition:none; } }

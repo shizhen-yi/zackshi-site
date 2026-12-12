@@ -22,7 +22,6 @@ import {AdventureIcon, StarwingMark} from "./AdventureIcons";
 import {ArchiveInspection, ProjectRecord} from "./ArchiveInspection";
 import {BeaconCallLog, BeaconFieldTransmission, BeaconLetter, BeaconRelay} from "./BeaconStoryFragment";
 import {TextParallaxHero} from "./TextParallaxHero";
-import {TravelerSeal} from "./TravelerSeal";
 import {ShrineDivider, ShrineFrame} from "./ShrineFrame";
 import {recordedSound} from "@/world/adventure/sound-assets";
 import {prepareEntryAudioOutput} from "@/world/adventure/entry-audio-output";
@@ -982,7 +981,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
           {atlasArchive?<section className="adv-atlas-archive" aria-label={t("个人档案","Personal archive")}>
             <div className="adv-atlas-archive__head">
               <div className="adv-atlas-archive__title">
-                <TravelerSeal locale={locale} size="sm" />
+                <Image className="adv-traveler-seal" src="/images/adventure/traveler-seal.webp" alt="" width={48} height={48}/>
                 <h3 ref={archiveHeading} tabIndex={-1}>{t("旅人手记","TRAVELER'S NOTES")}</h3>
               </div>
               <button onClick={returnFromAtlasArchive}>{t("返回信标","BACK TO BEACONS")}</button>
@@ -1029,6 +1028,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     <dialog ref={aboutDialog} className="adv-dialog adv-dialog--about" aria-labelledby="adv-about-heading" onCancel={()=>closeDialog("about")}>
       <TabletContents closeLabel={t("关闭关于","Close about")} onClose={()=>closeDialog("about")} heading={
         <div className="adv-about-header">
+          {aboutOpen && <Image className="adv-about-panorama" src="/images/adventure/starwing-valley.webp" alt="" fill sizes="(min-width: 940px) 880px, 94vw"/>}
           <StarwingMark/>
           <div>
             <span className="adv-kicker">{t("ZACK SHI　/　AI 产品经理","AI PRODUCT MANAGER")}</span>
@@ -1048,7 +1048,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
             </div>
             <div className="adv-qr">
               <ContactLinks/>
-              <Image src="/images/generated-ui/wechat-qr.png" width={144} height={144} unoptimized alt={t("微信二维码","WeChat QR code")}/>
+              <Image src="/images/generated-ui/wechat-qr.png" width={135} height={135} unoptimized alt={t("微信二维码","WeChat QR code")}/>
             </div>
           </div>
           <details className="adv-credits">

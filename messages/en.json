@@ -4,10 +4,10 @@
     "skipIntro": "Skip to the land",
     "works": "Works",
     "wechat": "WeChat",
+    "copyEmail": "Copy email address",
     "copyWechat": "Copy WeChat ID",
     "copied": "Copied",
-    "copyFailed": "Select the ID to copy",
-    "wechatId": "WeChat ID",
+    "copyFailed": "Selected. Press {shortcut} to copy.",
     "breaks": {
       "1": "It finds its way back.",
       "3": "That’s the third time you’ve broken my name.",

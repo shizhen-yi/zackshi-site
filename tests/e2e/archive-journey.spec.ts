@@ -136,6 +136,7 @@ test("desktop no-JavaScript text links serve the complete zh/en archive without 
       await expect(opening).toHaveAttribute("href", `/${locale}?replay=1`);
       await assertJourney(fallback, locale);
       await assertWorksAndContact(fallback, locale);
+      await expect(fallback.locator(".contact-copy:visible")).toHaveCount(0);
       await expect(staticPage.locator(".adventure-canvas canvas")).toHaveCount(0);
       await expect(staticPage.locator(".arrival-ritual, .adv-ritual")).toHaveCount(0);
       expect(glbRequests, `${locale} text edition requested a GLB`).toEqual([]);
@@ -227,3 +228,45 @@ for (const locale of ["zh", "en"]) {
     expect(await page.evaluate(()=>localStorage.getItem("unknown-land:progress:v1"))).toBeNull();
   });
 }
+
+test("shared works keep the demo and contacts usable before the world loads",async({page})=>{
+  await page.addInitScript(()=>{
+    Object.defineProperty(navigator,"clipboard",{configurable:true,value:{
+      writeText:async(text:string)=>{sessionStorage.setItem("test-copy",text);}
+    }});
+  });
+  const assets:string[]=[];
+  page.on("request", r=>{if(/\.(glb|ktx2|hdr|mp3|ogg|wav)(\?|$)/i.test(r.url()))assets.push(r.url());});
+  await page.goto("/zh?project=zhiji");
+  const project=page.locator(".adv-dialog--project"), about=page.locator(".adv-dialog--about");
+  await project.locator(".adv-split").click();
+  const afternoon=project.locator(".adv-schedule button").last();
+  await afternoon.click();
+  const contact=project.getByRole("button",{name:"联系 Zack"});
+  await contact.click();
+  const email=about.getByRole("button",{name:"复制邮箱"});
+  const wechat=about.getByRole("button",{name:"复制微信号"});
+  await expect(email).toBeVisible();
+  await page.evaluate(()=>document.fonts.ready);
+  const before=await email.boundingBox();
+  await wechat.press("Enter");
+  await expect(about.getByRole("status")).toHaveText("已复制");
+  expect(await page.evaluate(()=>sessionStorage.getItem("test-copy"))).toBe("Jay_sz1");
+  await email.press("Enter");
+  expect(await page.evaluate(()=>sessionStorage.getItem("test-copy"))).toBe("zackshizhenyi@gmail.com");
+  await page.evaluate(()=>Object.defineProperty(navigator,"clipboard",{value:undefined}));
+  for(const [button,value] of [[wechat,"Jay_sz1"],[email,"zackshizhenyi@gmail.com"]] as const){
+    await button.click();
+    await expect(button.locator("kbd")).toHaveText(/⌘C|Ctrl\+C/);
+    expect(await page.evaluate(()=>getSelection()?.toString())).toBe(value);
+    expect(await email.boundingBox()).toEqual(before);
+  }
+  await page.keyboard.press("Escape");
+  await expect(contact).toBeFocused();
+  await expect(afternoon).toHaveAttribute("aria-pressed","true");
+  expect(await page.evaluate(()=>"__THREE__" in window)).toBe(false);
+  expect(assets).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL("/zh");
+  await expect(page.locator(".adventure-canvas canvas")).toBeAttached({timeout:30_000});
+});

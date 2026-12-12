@@ -1,14 +1,11 @@
-.contact-links { flex-wrap:wrap; align-items:center; justify-content:inherit; font:normal 13px/1.8 var(--font-atlas-sans); }
-.contact-links.contact-links--copy { display:grid; gap:.65rem; }
-.contact-links>a,.wechat-id { color:inherit; letter-spacing:.02em; }
-.contact-links>a { display:inline-flex; align-items:center; overflow-wrap:anywhere; gap:.35rem; width:fit-content; }
-.contact-icon { display:inline-block; width:1rem; height:1rem; flex:0 0 auto; }
-.wechat-contact span { text-align:center; font-style:normal; }
-.wechat-contact { position:relative; display:grid; grid-template-columns:auto 1fr; align-items:center; gap:.45rem .7rem; margin-top:.15rem; }
-.wechat-label { color:color-mix(in srgb,currentColor 68%,transparent); font-size:.78em; letter-spacing:.08em; text-transform:uppercase; }
-.wechat-id { -webkit-user-select:text; user-select:text; min-width:5.2rem; }
-.wechat-copy { grid-column:1/-1; display:inline-flex; align-items:center; justify-content:center; gap:.45rem; min-height:40px; min-width:40px; width:fit-content; padding:.45rem .7rem; border:1px solid color-mix(in srgb,currentColor 35%,transparent); border-radius:999px; color:inherit; background:transparent; font:inherit; font-size:.78em; cursor:pointer; transition:border-color 160ms ease,color 160ms ease,background-color 160ms ease; }
-.wechat-copy:hover,.wechat-copy:focus-visible { border-color:#c8ae7c; color:#c8ae7c; outline:none; }
-.wechat-copy:active { background:color-mix(in srgb,#c8ae7c 14%,transparent); }
-.wechat-copy-feedback { grid-column:1/-1; min-height:1.1em; color:#c8ae7c; font-size:.72em; }
-.wechat-copy-feedback.is-failed { color:inherit; }
+.contact-links { display:grid; gap:.65rem; flex-wrap:wrap; align-items:center; justify-content:inherit; font:normal 13px/1.8 var(--font-atlas-sans); }
+.contact-links a,.wechat-id { color:inherit; letter-spacing:.02em; -webkit-user-select:text; user-select:text; }
+.contact-links a,.wechat-contact,.email-contact { display:inline-flex; align-items:center; gap:.4rem; width:fit-content; overflow-wrap:anywhere; }
+.contact-icon { display:inline-block; width:1rem; height:1rem; flex:none; }
+.wechat-label { color:color-mix(in srgb,currentColor 78%,transparent); font-size:.85em; letter-spacing:.06em; }
+.contact-copy {
+  display:grid; place-items:center; flex:none; width:40px; height:34px; cursor:pointer;
+  color:var(--shrine-gold,#c8ae7c); padding:0; border:1px solid color-mix(in srgb,currentColor 32%,transparent);
+}
+.contact-copy:is(:hover,:focus-visible,[data-active]) { background:#92e6ce14; border-color:currentColor; color:var(--shrine-light,#f1d493); }
+.contact-copy kbd { font:600 10px/1 var(--font-ui); }

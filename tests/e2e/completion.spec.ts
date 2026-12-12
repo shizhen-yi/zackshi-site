@@ -171,7 +171,8 @@ test.describe("portrait finale",()=>{
       await expect(contact.locator(".wechat-id")).toHaveText("Jay_sz1");
       await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {configurable:true, value:undefined}));
       await copy.click();
-      await expect(contact.getByRole("status")).toHaveText(/可长按微信号复制|Select the ID to copy/);
+      await expect(contact.getByRole("status")).toHaveText(/⌘C|Ctrl\+C/);
+      expect(await page.evaluate(()=>getSelection()?.toString())).toBe("Jay_sz1");
       await expect(contact.locator(".wechat-id")).toHaveText("Jay_sz1");
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     }

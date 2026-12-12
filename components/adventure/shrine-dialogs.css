@@ -16,7 +16,7 @@
   --font-display:"Source Han Serif SC","Songti SC","SimSun","Noto Serif CJK SC","Noto Serif SC",serif;
 }
 .adv-dialog { inset: 0; margin: auto; }
-:where(.adv-dialog[open]:not(.adv-dialog--inspection):not(.adv-dialog--prologue)) {
+:where(.adv-dialog[open]:not(.adv-dialog--inspection)) {
   display: flex;
   flex-direction: column;
   width: min(680px, calc(100vw - 56px));
@@ -61,17 +61,18 @@
 .adventure-root .adv-button:hover, .adventure-root .adv-button:focus-visible, .adv-dialog--map button:hover, .adv-dialog--map button:focus-visible, .adv-atlas-archive__head button:hover, .adv-atlas-archive__head button:focus-visible { border-color: var(--shrine-light); color: var(--shrine-light); background: #92e6ce12; }
 .adventure-root .adv-button--primary:hover, .adventure-root .adv-button--primary:focus-visible { background: #f6f2df; color: #081b21; border-color: #f6f2df; }
 .adventure-root .adv-button:active { transform: translateY(1px); }
-:is(.adv-dialog, .adv-finale) :is(a, button, input, summary, .wechat-id):focus-visible { outline: 1px solid var(--shrine-light); outline-offset: 3px; }
+:is(.adv-dialog, .adv-finale) :is(a, button, input, summary):focus-visible { outline: 1px solid var(--shrine-light); outline-offset: 3px; }
 
 /* The route and the address book share one page. */
 .adv-dialog--about {width:min(882px,calc(100vw - 56px));background:#0a242a}
-.adv-dialog--about[open] .adv-dialog__masthead {
-  padding:0;
-  background:linear-gradient(90deg,#071d23 4%,#0b2227d4 28%,transparent 74%),
-    linear-gradient(0deg,#0a242a 0%,transparent 46%),url(/images/adventure/text-hero-far.webp) right 33% / 85% auto no-repeat;
+.adv-dialog--about[open] .adv-dialog__masthead {padding:0;isolation:isolate}
+.adv-about-panorama {
+  z-index:-1;object-fit:cover;object-position:60% 34%;
+  mask-image:linear-gradient(90deg,transparent 3%,#000 68%),linear-gradient(0deg,transparent 0%,#000 30%);
+  mask-composite:intersect;
 }
-.adv-about-header {display:flex;align-items:center;gap:20px;padding:40px 46px;min-height:clamp(122px,20vh,188px)}
-.adv-about-header .adv-wing {color:var(--gold);width:58px}
+.adv-about-header {display:flex;align-items:center;gap:20px;padding:40px 46px;min-height:clamp(136px,22vh,208px)}
+.adv-about-header .adv-wing {color:var(--gold);width:52px}
 .adv-dialog--about .adv-dialog__scroll {padding-top:16px}
 .adv-profile {display:grid;grid-template-columns:minmax(0,1fr) 256px;gap:clamp(24px,4vw,60px)}
 .adv-route {list-style:none;margin:0;padding:0}
@@ -80,12 +81,16 @@
 .adv-route li::after {content:"";position:absolute;top:10px;left:0;width:9px;height:9px;rotate:45deg;border:1px solid var(--jade);background:#103234}
 .adv-route li:first-child::after {background:var(--jade);box-shadow:0 0 12px #76ffcc90}
 .adv-route h3 {font:500 21px/1.35 var(--font-display);color:var(--ivory)}
-.adv-route p {margin:7px 0 0;color:var(--shrine-copy);font:16px/1.68 var(--font-ui);text-wrap:pretty}
+.adv-route p {margin:7px 0 0;color:var(--shrine-copy);font:16px/1.68 var(--font-ui);text-wrap:balance}
 .adv-about-journey {margin-left:24px}
-.adv-qr {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;padding-left:24px;border-left:1px solid #90c7bc36}
-.adv-qr img {order:-1;width:144px;aspect-ratio:1}
-.adv-qr .contact-links {display:grid;justify-content:center;justify-items:center;gap:2px;font:14px/1.6 var(--font-ui)}
-.adv-qr .wechat-contact {order:-1;justify-content:center}
+.adv-qr {display:grid;place-items:center;align-content:center;gap:17px;padding-left:24px;border-left:1px solid #90c7bc36}
+.adv-qr img {order:-1;width:135px;aspect-ratio:1;outline:1px solid #e9c78888;outline-offset:5px}
+.adv-qr .contact-links {width:min(100%,232px);gap:0;font:14px/1.6 var(--font-ui)}
+.adv-qr :is(.email-contact,.wechat-contact),.adv-qr .contact-links > a {width:100%;min-height:36px;color:var(--shrine-gold)}
+.adv-qr :is(.email-contact,.wechat-contact) {border-bottom:1px solid #92e6ce26}
+.adv-qr .wechat-label {color:var(--shrine-copy);font-size:inherit}
+.adv-qr .contact-copy,.adv-qr .contact-links > a .contact-icon {margin-left:auto;width:40px}
+.adv-qr .contact-copy:not(:hover,:focus-visible,[data-active]) {border-color:transparent}
 .adv-credits {border-top:1px solid #90c7bc36;margin-top:21px;padding:12px 0 0;color:#abc1bc;font:13px/1.7 var(--font-ui)}
 .adv-credits summary, .adv-finale summary {cursor:pointer;width:fit-content}
 .adv-credits summary:hover, .adv-credits a,.adv-finale summary:hover {color:var(--gold)}
@@ -99,10 +104,7 @@
   .adv-qr {border:none;padding:0}
   .adv-about-header {padding:28px 24px;gap:10px}
 }
-.adv-traveler-seal { display: inline-grid; place-items: center; flex: none; }
-.adv-traveler-seal img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.adv-traveler-seal--md { width: 64px; height: 64px; }
-.adv-traveler-seal--sm { width: 48px; height: 48px; }
+.adv-traveler-seal { flex:none; width:48px; height:48px; }
 .adv-dialog .field-index { width: 100%; padding: 0; }
 .adv-dialog .field-index .index-heading h1 { margin: 0 0 8px; color: var(--shrine-ivory); font: 500 27px/1.2 var(--font-display), serif; }
 .adv-dialog .field-index h2 { margin: 20px 0 9px; color: var(--shrine-gold); font: 500 12px/1.4 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; }
@@ -118,15 +120,6 @@
 .adv-dialog .field-index .contact-links, .adv-finale .contact-links { display: flex; flex-wrap: wrap; gap: 8px 17px; color: var(--shrine-copy); font: normal 13px/1.7 var(--font-ui); }
 :is(.adv-dialog, .adv-finale) .contact-links a { color: var(--shrine-gold); min-height: 28px; }
 :is(.adv-dialog, .adv-finale) .contact-links a:hover { color: var(--shrine-light); }
-:is(.adv-dialog, .adv-finale) .wechat-contact { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-:is(.adv-dialog, .adv-finale) .wechat-label { color: var(--shrine-copy); }
-:is(.adv-dialog, .adv-finale) .wechat-copy { padding:0; min-height:30px; border:0; border-radius:0; background: transparent; color: var(--shrine-gold); cursor: pointer; font: inherit; }
-
-:is(.adv-dialog,.adv-finale) .wechat-id {min-width:0}
-:is(.adv-dialog,.adv-finale) .wechat-copy-feedback:empty {display:none}
-:is(.adv-dialog,.adv-finale) .wechat-copy-feedback {font-size:12px}
-
-
 /* Map, dial and call log */
 .adv-dialog--map { width: min(1050px, calc(100vw - 56px)) !important; }
 .adv-dialog--map .adv-shrine-vine {display:none}
@@ -319,7 +312,7 @@
   .adv-finale__content:has(details[open]) :is(header p,.adv-shrine-divider,.adv-letter) {display:none}
 }
 @media (max-width: 800px) {
-  .adv-dialog[open]:not(.adv-dialog--inspection):not(.adv-dialog--prologue) { width: calc(100vw - 20px); max-height: calc(100svh - 24px); }
+  .adv-dialog[open]:not(.adv-dialog--inspection) { width: calc(100vw - 20px); max-height: calc(100svh - 24px); }
   .adv-dialog__masthead { min-height: 68px; padding: 23px 58px 0 24px; }
   .adv-dialog__scroll { padding: 17px 20px 24px; }
   .adv-atlas-layout { grid-template-columns: 1fr; gap: 20px; }
