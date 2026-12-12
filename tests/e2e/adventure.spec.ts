@@ -926,7 +926,7 @@ test("Starwing W plus Shift crosses the falls, lands on the lookout and returns 
   await expect(page.locator(".adv-progress small")).toHaveText(/0 \/ 3/);
 });
 
-test("Starwing can guide the rider from a different starting heading to Twin Falls", async ({page}) => {
+test("Starwing guides the rider from a different heading to Twin Falls and on to an undiscovered project", async ({page}) => {
   await beginAdventure(page);
   await travelToMarker(page,2,/双界控制台/);
   await page.keyboard.press("f");
@@ -943,7 +943,14 @@ test("Starwing can guide the rider from a different starting heading to Twin Fal
   await expect(page.locator("[data-lookout]")).toBeVisible({timeout:20_000});
   await page.keyboard.press("f");
   await expect(panel).toHaveAttribute("data-phase","perched",{timeout:30_000});
-  await expect(page.locator(".adv-guided")).toHaveCount(0);
+  await expect(page.locator(".adv-guided")).toContainText("智记");
+  await page.keyboard.press("q");
+  await expect(panel).toHaveAttribute("data-guided");
+  await expect(panel).toContainText("记忆档案馆");
+  await expect(panel).toHaveAttribute("data-phase","landing",{timeout:45_000});
+  await expect(page.locator(".adv-nearby strong")).toContainText("智记",{timeout:20_000});
+  await page.keyboard.press("e");
+  await expect(page.locator(".adv-inspection__stage")).toBeVisible();
 });
 
 test("a single steering tap takes over Starwing's guided flight after a pause", async ({page}) => {

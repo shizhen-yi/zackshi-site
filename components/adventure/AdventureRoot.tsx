@@ -60,8 +60,8 @@ function awaitingRider(flight:FlightStatus){
   return flight && flight!=="loading" && (flight.phase==="calling" || flight.phase==="perched");
 }
 
-function TravelControls({flight, station, atLookout, launchHint, returnLabel, t}: {
-  atLookout: boolean; launchHint: string; returnLabel: string;
+function TravelControls({flight, station, atLookout, launchHint, returnLabel, guidedLabel, t}: {
+  atLookout: boolean; launchHint: string; returnLabel: string; guidedLabel: string;
   flight: FlightStatus; station: string | undefined; t: (zh:string, en:string)=>string;
 }) {
   const ride = flight === "loading" ? null : flight;
@@ -70,7 +70,7 @@ function TravelControls({flight, station, atLookout, launchHint, returnLabel, t}
   const waiting = awaitingRider(flight);
   const keys = descending ? [] : waiting ? [
     ["F", ride?.phase==="perched"?t("上鞍起飞","Mount and fly"):t("取消呼唤","Cancel call")],
-    ...ride?.phase==="perched"&&!ride.fromLookout ? [["Q", t("飞往双瀑","Fly to Twin Falls")]] : [],
+    ...ride?.phase==="perched" ? [["Q", guidedLabel]] : [],
     ["W A S D", t("走开","Walk away")],
   ] : ride?.guided ? [
     ["W A S D",t("接手飞行","Take control")], [t("拖动","Drag"),t("环顾","Look around")],
@@ -88,7 +88,7 @@ function TravelControls({flight, station, atLookout, launchHint, returnLabel, t}
     : landing && station ? t(`正在飞向${station}，落地后按 E 交互。`,`Landing at ${station}. Press E after touchdown to interact.`)
     : descending ? t("星翎正带你返回谷底的出发点。","Starwing is returning to your starting point in the valley.")
     : waiting ? t("上鞍后才开始计时。","The clock starts when you mount. ") + launchHint
-    : !ride && atLookout ? t("按 F 呼唤星翎，再按 F 上鞍。起飞后按 F 返回谷底。","Press F to call Starwing, then F again to mount. Press F in flight to return to the valley.")
+    : !ride && atLookout ? t("按 F 呼唤星翎。按 Q 前往金针所指的站点，或按 F 自由飞行。空中按 F 返回谷底。","Press F to call Starwing. Press Q to follow the gold needle or F to fly freely. Press F in flight to return to the valley.")
     : !ride ? t(`单击扫描，拖动环顾，滚轮缩放。星翎每次可飞 ${FLIGHT.duration} 秒。`,`Click to scan, drag to look and scroll to zoom. Flights last ${FLIGHT.duration} seconds.`)
     : ride.canLandOnBridge ? t("按 E 落在观景台。离开时呼唤星翎，起飞后按 F 返回谷底。","Press E to land on the overlook. Call Starwing to take off and press F in flight to go home.")
     : ride.toStation ? t("抵达后自动降落，超时返航。按方向键接手，按 M 改换目的地。","Land on arrival or return when time runs out. Steer to take control or press M to reroute.")
@@ -673,6 +673,8 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     (Math.cos(frame.heading)>.3 || frame.z<LOOKOUT.z-LOOKOUT.range)));
   const bridgeDistance=Math.round(Math.hypot(frame.x-LOOKOUT.x,frame.z-LOOKOUT.z));
   const atLookout=!ride&&bridgeDistance<=LOOKOUT.rx+1;
+  const destination=targetWork?.name??t("归途灯塔","Beacon");
+  const guidedLabel=ride?.fromLookout?t(`飞往${destination}`,`Fly to ${destination}`):t("飞往双瀑","Fly to Twin Falls");
   const launchHint=ride?.fromLookout ? t("向南飞入山谷 · 空中按 F 返航","Fly south · Press F in flight to return")
     : t("自由飞行，或让星翎带路","Fly freely or let Starwing lead");
   const returnLabel=ride?.fromLookout ? t("返回谷底","Return to valley") : t("返回起点","Return home");
@@ -761,7 +763,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
           {!waiting&&!descending&&<span><i style={{transform:`scaleX(${ride.seconds / FLIGHT.duration})`}}/></span>}
         </div> : atLookout?<div className="adv-hud__mission" data-lookout>
           <span className="adv-kicker">{lookoutName}　·　{LOOKOUT.y} m</span>
-          <p className="adv-storyline">{t("拖动环顾。重新起飞后，按 F 返回谷底。","Drag to look around. Once airborne, press F to fly home.")}</p>
+          <p className="adv-storyline">{t(`金针指向${destination}。呼唤星翎后按 Q 出发。`,`The gold needle points to ${destination}. Call Starwing, then press Q.`)}</p>
         </div>:<div className="adv-hud__mission">
           <div className="adv-progress" role="status" aria-live="polite" aria-atomic="true">
             <button className="adv-call-trigger" type="button" onClick={event=>openCallLog(event.currentTarget)}
@@ -797,8 +799,8 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         <button type="button" className="adv-summon" aria-keyshortcuts="F" onClick={e=>{e.currentTarget.blur();controls.current?.toggleFlight();}}>
           <StarwingMark/>{flight==="loading"||ride?.phase==="calling"?t("正在呼唤…","Calling…"):waiting?t("上鞍起飞","Mount and fly"):ride?returnLabel:t("呼唤星翎","Call Starwing")} <kbd>F</kbd>
         </button>
-        {ride?.phase==="perched"&&!ride.fromLookout&&<button className="adv-guided" aria-keyshortcuts="Q" onClick={()=>controls.current?.toggleFlight(true)}>
-          {t("飞往双瀑","Fly to Twin Falls")} <kbd>Q</kbd>
+        {ride?.phase==="perched"&&<button className="adv-guided" aria-keyshortcuts="Q" onClick={()=>controls.current?.toggleFlight(true)}>
+          {guidedLabel} <kbd>Q</kbd>
         </button>}
       </div>}
       {waiting?<div className="adv-controls"><span><kbd>W A S D</kbd> {t("走开","Walk away")}</span></div>:ride?(!descending&&!below&&!bridgeLanding&&<div className="adv-controls adv-flight-keys">
@@ -868,7 +870,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         </div>
         <div className="adv-settings">
         {desktopLive ? pauseOpen && <TravelControls flight={flight} station={below ? region : undefined}
-          atLookout={atLookout} launchHint={launchHint} returnLabel={returnLabel} t={t}/> : <div className="adv-help">
+          atLookout={atLookout} launchHint={launchHint} returnLabel={returnLabel} guidedLabel={guidedLabel} t={t}/> : <div className="adv-help">
           <strong>{t("操作说明","CONTROLS")}</strong>
           <p><kbd>W A S D</kbd> {t("移动","move")} · <kbd>SHIFT</kbd> {t("奔跑","run")} · <kbd>SPACE</kbd> {t("跳跃","jump")} · <kbd>Q</kbd> {t("扫描","scan")} · <kbd>E</kbd> {t("交互","interact")} · <kbd>M</kbd> {t("地图","map")}</p>
           <p>{t("移动鼠标照亮地形与装置，单击落点扫描。拖动环顾，滚轮调整镜头距离。","Point to illuminate terrain and instruments. Click to scan that spot, drag to look around, and scroll to adjust camera distance.")}</p>

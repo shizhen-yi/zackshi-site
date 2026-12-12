@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {Vector3} from 'three';
 import {flightBoundaryAt, FLIGHT, STATION_HEADING, TAKEOFF, ValleyFlight} from '../../world/adventure/flight';
 import {LOOKOUT} from '../../world/adventure/navigation';
+import {createSkyLookout} from '../../world/adventure/sky-lookout';
 import {PLACES, terrainHeight} from '../../world/adventure/terrain';
 
 const empty = new Set<string>();
@@ -94,6 +95,43 @@ describe('ValleyFlight', () => {
     found.add('painbomber');found.add('zhiji');
     expect(flight.readout().objective.id).toBe('painbomber');
     expect(new ValleyFlight(start,0,found).readout().objective.id).toBe('beacon');
+  });
+
+  const order=['zhiji','painbomber','virtualpad','beacon'];
+  it.each(order)('guides the next trip from the dial to %s',id=>{
+    const start=new Vector3(LOOKOUT.x,LOOKOUT.y,LOOKOUT.z);
+    const found=new Set(order.slice(0,order.indexOf(id)));
+    const ride=new ValleyFlight(start,Math.PI,found,new Vector3(0,0,20));
+    ride.summon();advance(ride,1.6);
+    expect(ride.mount(true)).toBe(true);
+    expect(ride.readout()).toMatchObject({guided:true,toStation:true,fromLookout:true,objective:{id}});
+    const deck=createSkyLookout(),target=ride.readout().objective;
+    deck.aim(target);
+    const needle=deck.group.getObjectByName('LookoutNeedle')!;
+    const centre=needle.getWorldPosition(new Vector3());
+    const bearing=new Vector3(target.x-centre.x,0,target.z-centre.z).normalize();
+    expect(needle.getWorldDirection(new Vector3()).dot(bearing)).toBeCloseTo(1,6);
+    let landed=false;
+    while(ride.time<FLIGHT.duration&&!landed)landed=ride.step(1/30,empty,false);
+    expect(landed).toBe(true);
+    expect(ride.landingAt).toBe(id);
+    expect(ride.position).toEqual(ride.touchdown);
+  });
+
+  it('keeps the valley return point when taking over from the lookout guide',()=>{
+    const home=new Vector3(0,0,20);
+    const ride=new ValleyFlight(new Vector3(LOOKOUT.x,LOOKOUT.y,LOOKOUT.z),Math.PI,empty,home);
+    ride.summon();advance(ride,1.6);ride.mount(true);
+    advance(ride,FLIGHT.lift+.5);
+    expect(ride.readout().toStation).toBe(true);
+    advance(ride,.05,hold('KeyD'));
+    expect(ride.guided).toBe(false);
+    ride.returnHome();
+    let landed=false;
+    while(ride.time<FLIGHT.duration&&!landed)landed=ride.step(1/30,empty,false);
+    expect(landed).toBe(true);
+    expect(ride.position).toEqual(home);
+    expect(ride.landingAt).toBeUndefined();
   });
 
   it.each(PLACES)('redirects a lookout tour to $id without losing altitude or passing through home', place => {

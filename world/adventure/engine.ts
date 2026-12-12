@@ -1073,7 +1073,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  }
  async function toggleFlight(guided=false){
   if(disposed||fatal||mode!=='explore'||paused||journey||mobile||!model)return;
-  if(guided&&(!flight?.waiting||valley||flight.approach<1))return;
+  if(guided&&(!flight?.waiting||flight.approach<1))return;
   if(flight){
    if(!flight.waiting)flight.returnHome();
    else if(!flight.mount(guided)){endFlight();return;}

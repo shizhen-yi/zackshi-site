@@ -29,9 +29,9 @@
 
 飞行中按 **F** 可以提前返航，**Esc** 会暂停飞行和计时。
 
-飞到双瀑悬桥的观景台附近，看到提示后按 **E** 降落。可以在 72 米高的台上步行、跳跃和环顾，沿原来的方式再次呼唤星翎。上鞍后按 **F** 可返回谷底的出发点。观景台不计入作品进度。
+飞到双瀑悬桥的观景台附近，看到提示后按 **E** 降落。站在 72 米高的星盘上，金针指向下一件未探索的作品。集齐三件后，金针改指归途灯塔。按 **F** 呼唤星翎，等它停稳后按 **Q** 跟随金针飞往目的地，抵达时自动降落。也可以按 **F** 自由起飞，在空中再按 **F** 回到谷底的出发点。观景台不计入作品进度。
 
-自由飞行时，左上角的指针会锁定下一站，显示方向和水平距离。点击指针可以暂停飞行，在地图上查看目的地。途中也可以改道，在其他站点降落。
+飞行时按 **M** 打开地图，选择「飞往」改换目的地，不重置计时。按 **W、A、S、D** 可随时接手。
 
 飞行高度为 26 至 92 米。低空半径 46 米，爬升后向东西两侧和南面扩展至 88 米，向北最远可飞到距谷心 155 米处。靠近谷边时星翎会自行转向，42 秒后自动返回起点。飞到站点水平距离 15 米以内，按 **E** 降落，再按 **E** 查看作品或操作灯塔。飞过不会解锁作品，落地才会记录。飞行坐骑仅在首次召唤时加载。
 
@@ -84,6 +84,6 @@
 
 ## English
 
-This development branch of Zack Shi’s bilingual 3D portfolio lets you browse projects from the title screen or explore the rainforest. Press **F** to ride Starwing or return home, **M** for the map and **H** to toggle the interface. At takeoff, the compass sets a course for the next station. Click it to pause and see the destination on the map. You can land at any station with **E**, then press **E** again to interact. A discovery counts on touchdown. Flights last up to 42 seconds before automatic recall.
+This development branch of Zack Shi’s bilingual 3D portfolio lets you browse projects from the title screen or explore the rainforest. Press **F** to ride Starwing or return home, **M** for the map and **H** to toggle the interface. After calling Starwing with **F**, press **Q** to fly to Twin Falls and **E** to land. From the lookout, call Starwing again and press **Q** to follow the gold needle to the next undiscovered project or the beacon. You can change course on the map or take over with **WASD**. You can land at any station with **E**, then press **E** again to interact. A discovery counts on touchdown. Flights last up to 42 seconds before automatic recall.
 
 Run npm ci, copy .env.example to .env.local, then start with npm run dev. Visit /en or /zh. Visit analytics is disabled by default. The repository is source-available for personal study and attributed non-commercial reference. Publishing this site as your own portfolio, commercial use, template resale, and redistribution are prohibited without written permission. Third-party assets keep their original licenses. See [LICENSE](LICENSE).

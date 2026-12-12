@@ -81,7 +81,7 @@ export class ValleyFlight {
 
   mount(guided=false) {
     if(!this.waiting||this.approach<1)return false;
-    this.guide=guided&&!this.home?'lookout':undefined;
+    this.guide=guided?(this.home?'station':'lookout'):undefined;
     this.waiting=false;
     return true;
   }
