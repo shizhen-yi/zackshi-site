@@ -214,21 +214,21 @@
         {
           "name": "PainBomber",
           "type": "iOS / SwiftUI",
-          "summary": "Type a task like a chat message and set a deadline. If you get sidetracked, a personal reminder appears on your lock screen.",
+          "summary": "I built a to-do list that works like a chat. Send a task and set a timer. If it runs out, a personal reminder appears on your lock screen.",
           "image": "/images/projects/painbomber-icon.png",
           "href": "https://github.com/shizhen-yi/PainBomber"
         },
         {
           "name": "Zhiji",
           "type": "AI Notes / Web",
-          "summary": "Write several plans in one sentence. Zhiji uses AI to put each task on your calendar and keeps the original note a tap away.",
+          "summary": "I designed Zhiji to turn one note into several calendar entries with AI. Tap any entry to check it against the original note.",
           "image": "/images/projects/zhiji-icon.png",
           "href": "https://github.com/shizhen-yi/zhiji-public"
         },
         {
           "name": "VirtualPad",
           "type": "WebRTC / Socket.IO",
-          "summary": "Scan a QR code on a computer to turn your phone into a controller. Two players can share one screen, each using their own phone.",
+          "summary": "I built VirtualPad so two players can share a screen without sharing a keyboard. Scan the QR code to turn each phone into a controller.",
           "image": "/images/projects/virtualpad-icon.png",
           "href": "https://github.com/shizhen-yi/VirtualPad"
         }

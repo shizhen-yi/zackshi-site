@@ -93,6 +93,15 @@ for (const locale of ["zh", "en"] as const) {
     await expect(work.getByRole("heading",{name:/Zhiji/})).toBeVisible();
     await work.getByRole("button",{name:zh?"拆成日程":"Make a schedule"}).click();
     await expect(work.getByRole("status")).toContainText(/09:00.*15:00/);
+    const contact=work.getByRole("button",{name:zh?"联系 Zack":"Contact Zack"});
+    await contact.press("Enter");
+    const card=page.locator(".adv-dialog--about");
+    await expect(card.locator('a[href^="mailto:"]')).toHaveAttribute("href","mailto:zackshizhenyi@gmail.com");
+    if(zh)await page.keyboard.press("Escape");
+    else await card.getByRole("button",{name:"Back to Zhiji"}).click();
+    await expect(contact).toBeFocused();
+    await expect(work.getByRole("status")).toContainText(/09:00.*15:00/);
+    await expect(page).toHaveURL(/project=zhiji/);
     await work.getByRole("button",{name:"VirtualPad"}).click();
     await expect(page).toHaveURL(/project=virtualpad/);
     await expect(work.locator("a[data-visit-project]")).toHaveAttribute("href",/\/VirtualPad$/);

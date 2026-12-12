@@ -163,7 +163,7 @@ test("text readers can try each project in place and return from the rainforest"
     await open.focus();
     const before=await page.evaluate(()=>scrollY);
     await open.press("Enter");
-    await expect(dialog.getByRole("link",{name:"打开项目"})).toHaveAttribute("href",href);
+    await expect(dialog.getByRole("link",{name:"查看源码"})).toHaveAttribute("href",href);
     if (index===1) {
       await dialog.getByRole("button",{name:"拆成日程"}).click();
       await expect(dialog.getByRole("status")).toContainText("09:00");
@@ -181,4 +181,8 @@ test("text readers can try each project in place and return from the rainforest"
   await page.goBack();
   await expect(page.locator(".adv-text-fallback")).toBeVisible();
   await expect(page).toHaveURL(/text=1#projects$/);
+  await page.getByRole("link",{name:"English",exact:true}).click();
+  await expect(page).toHaveURL("/en?text=1#projects");
+  await expect(page.locator("#projects")).toBeInViewport();
+  await expect(page.locator(".adventure-canvas canvas")).toHaveCount(0);
 });

@@ -81,6 +81,8 @@ export function TextParallaxHero({
       <a href="#journey">{isZh ? "经历" : "EXPERIENCE"}</a>
       <a href="#projects">{isZh ? "作品" : "WORKS"}</a>
       <a href="#contact">{isZh ? "联系" : "CONTACT"}</a>
+      <a href={isZh ? "/en?text=1" : "/zh?text=1"} lang={isZh ? "en" : "zh"}
+        onClick={event=>{event.currentTarget.hash=location.hash;}}>{isZh ? "English" : "中文"}</a>
       <a href="#valley"><StarwingMark/>{isZh ? "返回页首" : "BACK TO TOP"} ↑</a>
     </nav>
   </>;

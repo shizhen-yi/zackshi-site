@@ -1,6 +1,6 @@
 import {useEffect, useRef} from "react";
 import Image from "next/image";
-import {AdventureIcon} from "./AdventureIcons";
+import {AdventureIcon, StarwingMark} from "./AdventureIcons";
 import {ProjectSample} from "./ProjectSample";
 import {BeaconStoryFragment} from "./BeaconStoryFragment";
 import {ShrineFrame} from "./ShrineFrame";
@@ -26,13 +26,14 @@ type Props = {
   place: ArchiveInspectionPlace;
   locale: string;
   recovered: boolean;
+  onContact: (button: HTMLButtonElement) => void;
   onClose: () => void;
   onRotate: (radians: number) => void;
   onStageFraction: (fraction: number) => void;
 };
 
-export function ProjectRecord({project, place, locale, recovered}:
-  Pick<Props, "project" | "place" | "locale" | "recovered">
+export function ProjectRecord({project, place, locale, recovered, onContact}:
+  Pick<Props, "project" | "place" | "locale" | "recovered" | "onContact">
 ) {
   const isZh = locale !== "en";
   return <div className="adv-inspection__record">
@@ -40,31 +41,35 @@ export function ProjectRecord({project, place, locale, recovered}:
       <Image src={`/images/projects/${place.id}-relic.webp`}
         alt={isZh ? `${place.label}遗迹概念图` : `${place.en} relic archive illustration`}
         width={1280} height={720} unoptimized/>
-      <figcaption>{place.number}　/　{isZh ? place.label : place.en}</figcaption>
-    </figure>
-    <div className="adv-project-info">
-      <div className="adv-project-head">
+      <span>{place.number}　/　{isZh ? place.label : place.en}</span>
+      <figcaption className="adv-project-head">
         <Image className="adv-project-icon adv-project-icon--hero"
           src={project.image ?? `/images/projects/${place.id}-icon.png`} alt="" width={64} height={64}/>
         <div>
           <h2 id="adv-project-heading">{project.name}</h2>
           <p className="adv-project-type">{project.type}</p>
         </div>
-      </div>
+      </figcaption>
+    </figure>
+    <div className="adv-project-info">
+      <p className="adv-byline"><StarwingMark/> Zack Shi <span>{isZh ? "独立设计与开发" : "Solo design & code"}</span></p>
       <p className="adv-inspection__summary">{project.summary}</p>
       <ProjectSample id={place.id} locale={locale}/>
-      {recovered && <BeaconStoryFragment id={place.id} locale={locale}/>}
       <div className="adv-project-actions">
         <a className="adv-button adv-button--primary" href={project.href} data-visit-project={place.id}
           target="_blank" rel="noreferrer">
-          {isZh ? "打开项目" : "OPEN PROJECT"} <AdventureIcon name="external"/>
+          {isZh ? "查看源码" : "View source"} <AdventureIcon name="external"/>
         </a>
+        <button type="button" className="adv-button" aria-haspopup="dialog" onClick={event=>onContact(event.currentTarget)}>
+          {isZh ? "联系 Zack" : "Contact Zack"}
+        </button>
       </div>
+      {recovered && <BeaconStoryFragment id={place.id} locale={locale}/>}
     </div>
   </div>;
 }
 
-export function ArchiveInspection({project, place, locale, recovered, onClose, onRotate, onStageFraction}: Props) {
+export function ArchiveInspection({project, place, locale, recovered, onContact, onClose, onRotate, onStageFraction}: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const isZh = locale !== "en";
 
@@ -114,10 +119,10 @@ export function ArchiveInspection({project, place, locale, recovered, onClose, o
         <AdventureIcon name="close" />
       </button>
       <div className="adv-dialog__masthead adv-inspection__index">
-        {isZh?`${place.label} / ${place.en} · 信标 ${place.number}`:`${place.en} / ${place.label} · BEACON ${place.number}`}
+        {place.number}　/　{isZh ? place.label : place.en}
       </div>
       <div className="adv-dialog__scroll">
-        <ProjectRecord project={project} place={place} locale={locale} recovered={recovered}/>
+        <ProjectRecord onContact={onContact} project={project} place={place} locale={locale} recovered={recovered}/>
       </div>
     </aside>
   </div>;

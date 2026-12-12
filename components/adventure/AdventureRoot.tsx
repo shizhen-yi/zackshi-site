@@ -289,6 +289,12 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     setWorldRequested(true);
     openDialog("map",opener);
   },[closeDialog,openDialog]); const openAbout=useCallback((open:boolean,opener?:HTMLElement)=>open?openDialog("about",opener):closeDialog("about"),[closeDialog,openDialog]);
+  // The native dialog returns to the same demo, even above an open atlas.
+  const contactAuthor = (button: HTMLButtonElement) => {
+    button.focus({preventScroll:true});
+    recordVisit("about-open");
+    setAboutOpen(true);
+  };
   const openCallLog = (opener: HTMLElement) => {
     recordVisit("journal-open");
     callLogRequested.current = true;
@@ -546,7 +552,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     if(process.env.NODE_ENV==="development"&&(e.defaultPrevented||canvas.current?.hasAttribute("data-intro-preview")))return;
     const target=e.target instanceof Element?e.target:null;if(e.key==="Escape"){
       if(mode==="finale"&&cleanView){e.preventDefault();setCleanView(false);return;}
-      if(mode==="title"&&!projectOpen&&!aboutOpen&&!mapOpen){e.preventDefault();recordVisit("skip-opening");start(true);return;}if(mode==="prologue"){e.preventDefault();closePrologue();return;}if(projectOpen){e.preventDefault();closeDialog("project");return;}if(aboutOpen){e.preventDefault();closeDialog("about");return;}if(mapOpen){e.preventDefault();if(atlasArchive)returnFromAtlasArchive();else closeDialog("map");return;}if(pauseOpen){e.preventDefault();closeDialog("pause");return;}if(mode==="explore"){e.preventDefault();openDialog("pause");return;}}
+      if(mode==="title"&&!projectOpen&&!aboutOpen&&!mapOpen){e.preventDefault();recordVisit("skip-opening");start(true);return;}if(mode==="prologue"){e.preventDefault();closePrologue();return;}if(aboutOpen){e.preventDefault();closeDialog("about");return;}if(projectOpen){e.preventDefault();closeDialog("project");return;}if(mapOpen){e.preventDefault();if(atlasArchive)returnFromAtlasArchive();else closeDialog("map");return;}if(pauseOpen){e.preventDefault();closeDialog("pause");return;}if(mode==="explore"){e.preventDefault();openDialog("pause");return;}}
     const hudButton=target?.closest(".adv-hud button");
     if(mode!=="finale"&&!hudButton&&target?.closest("input,textarea,select,[contenteditable=true],iframe,a,button"))return;
     if(mode==="title"&&!entryRequest.current&&!projectOpen&&!aboutOpen&&!mapOpen&&!e.repeat&&(e.code==="Enter"||e.code==="Space")){
@@ -951,9 +957,11 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
           <div className="adv-profile">
             <div>
               {children}
-              <button className="adv-button adv-about-journey" onClick={event=>{
+              {project ? <button className="adv-button adv-about-journey" onClick={()=>closeDialog("about")}>
+                ← {t("回到","Back to")} {project.name}
+              </button> : <button className="adv-button adv-about-journey" onClick={event=>{
                 recordVisit("archive-open");setAtlasArchive(true);openMap(true,event.currentTarget);
-              }}>{t("查看个人经历与项目","View experience & projects")} <AdventureIcon name="external"/></button>
+              }}>{t("查看个人经历与项目","View experience & projects")} <AdventureIcon name="external"/></button>}
             </div>
             <div className="adv-qr">
               <ContactLinks/>
@@ -973,7 +981,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         if(liveInspection&&["w","a","s","d","q","e"].includes(event.key.toLowerCase()))event.stopPropagation();
       }}>
       {project && projectPlace && (liveInspection && desktopLive
-        ? <ArchiveInspection project={project} place={projectPlace} locale={locale} recovered={found.includes(project.id)} onClose={()=>closeDialog("project")}
+        ? <ArchiveInspection onContact={contactAuthor} project={project} place={projectPlace} locale={locale} recovered={found.includes(project.id)} onClose={()=>closeDialog("project")}
             onRotate={radians=>controls.current?.rotateInspection(radians)} onStageFraction={setInspectionFraction}/>
         : <TabletContents closeLabel={t("关闭作品","Close project")} onClose={()=>closeDialog("project")} heading={
             <nav className="adv-works" aria-label={t("选择作品","Select a project")}>
@@ -983,7 +991,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
               </button>)}
             </nav>
           }>
-            <ProjectRecord key={project.id} project={project} place={projectPlace} locale={locale} recovered={found.includes(project.id)} />
+            <ProjectRecord onContact={contactAuthor} key={project.id} project={project} place={projectPlace} locale={locale} recovered={found.includes(project.id)} />
           </TabletContents>
       )}
     </dialog>

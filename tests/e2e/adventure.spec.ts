@@ -55,7 +55,7 @@ async function discoverProject(page: Page, markerIndex: number, destination: Reg
     await expect(dialog.locator(".adv-story-fragment__label")).toHaveText(storyClue);
     await expect(dialog.locator(".adv-story-fragment p")).toHaveText(storyCall);
   }
-  await expect(dialog.getByRole("link", {name: /打开项目|OPEN PROJECT/})).toHaveAttribute("href", href);
+  await expect(dialog.getByRole("link", {name: /查看源码|View source/})).toHaveAttribute("href", href);
   await dialog.getByRole("button", {name: /关闭作品|Close project/}).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator(".adv-progress small")).toHaveText(new RegExp(`${expectedProgress} \/ 3`));
@@ -140,7 +140,12 @@ test("looking up a project in the atlas and inspecting it at its station have di
   const viewButton=entry.getByRole("button",{name:"查看作品"});
   await viewButton.click();
   const archive=page.locator("dialog.adv-dialog--project");
-  await expect(archive.getByRole("link",{name:"打开项目"})).toHaveAttribute("href",/VirtualPad$/);
+  await expect(archive.getByRole("link",{name:"查看源码"})).toHaveAttribute("href",/VirtualPad$/);
+  const author=archive.getByRole("button",{name:"联系 Zack"});
+  await author.click();
+  await expect(page.locator(".adv-dialog--about")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(author).toBeFocused();
   await expect(archive.locator(".adv-inspection__stage")).toHaveCount(0);
   await expect(archive.locator(".adv-story-fragment")).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -939,7 +944,7 @@ test("the title offers work and contact before play, and H clears the scene with
   await work.getByRole("button", {name:"开始 3 秒倒计时"}).click();
   await work.getByRole("button", {name:"我去干活了"}).click();
   await expect(work.getByRole("button", {name:"开始 3 秒倒计时"})).toBeVisible();
-  await expect(page.locator(".adv-dialog--project").getByRole("link",{name:"打开项目"})).toBeVisible();
+  await expect(page.locator(".adv-dialog--project").getByRole("link",{name:"查看源码"})).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(gate.getByRole("button",{name:"查看作品"})).toBeFocused();
   await gate.getByRole("button",{name:"跳过序章"}).click();
