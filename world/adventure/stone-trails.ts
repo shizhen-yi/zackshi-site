@@ -20,6 +20,8 @@ export function trailCurve(points:readonly (readonly [number,number])[]) {
 
 export type TrailMountPose = {position:THREE.Vector3;quaternion:THREE.Quaternion;scale:THREE.Vector3};
 
+const SLAB_DEPTH=.065, BEVEL_DEPTH=.012;
+const SLAB_TOP=SLAB_DEPTH+BEVEL_DEPTH;
 const SLAB_OUTLINE = [
   [-.51,-.27],[-.34,-.49],[-.02,-.43],[.16,-.50],[.49,-.26],
   [.39,.02],[.52,.31],[.17,.47],[-.15,.42],[-.47,.18],
@@ -35,7 +37,7 @@ export function createPavingSurface() {
       const m = matrix.elements;
       const inverse = 1 / (m[0] * m[10] - m[8] * m[2]);
       footprints.push({
-        x: m[12] + m[4] * .065, z: m[14] + m[6] * .065,
+        x: m[12] + m[4] * SLAB_TOP, z: m[14] + m[6] * SLAB_TOP,
         halfX: .55 * (Math.abs(m[0]) + Math.abs(m[8])),
         halfZ: .55 * (Math.abs(m[2]) + Math.abs(m[10])),
         xx: m[10] * inverse, xz: -m[8] * inverse,
@@ -112,7 +114,7 @@ export function buildStoneTrail(parent:THREE.Group,points:THREE.Vector3[],width=
  // without duplicating geometry or adding draw calls.
  const outline=new THREE.Shape(SLAB_OUTLINE.map(([x,y])=>new THREE.Vector2(x,y)));
  outline.closePath();
- const slabGeometry=new THREE.ExtrudeGeometry(outline,{depth:.065,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.024,bevelThickness:.012});
+ const slabGeometry=new THREE.ExtrudeGeometry(outline,{depth:SLAB_DEPTH,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.024,bevelThickness:BEVEL_DEPTH});
  slabGeometry.rotateX(-Math.PI/2);
  const slabMaterial=new THREE.MeshStandardMaterial({color:'#d8dcd1',map:maps[0],normalMap:maps[1],roughnessMap:maps[2],normalScale:new THREE.Vector2(.42,.42),roughness:1,metalness:0,envMapIntensity:.4});
  slabMaterial.onBeforeCompile=shader=>{
@@ -153,13 +155,16 @@ export function buildStoneTrail(parent:THREE.Group,points:THREE.Vector3[],width=
   dummy.position.set(x,terrainHeight(x,z)+.008-embed,z);
   dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(-slopeX,1,-slopeZ).normalize());
   dummy.rotateY(Math.atan2(tangent.x,tangent.z)+(random()-.5)*.32);
-  dummy.scale.set(width*(.25+random()*.09),.62+random()*.45,.72+random()*.30);dummy.updateMatrix();slabs.setMatrixAt(used,dummy.matrix);
+  dummy.scale.set(width*(.25+random()*.09),.62+random()*.45,.72+random()*.30);
+  const marked=column===1&&row%3===0;
+  // Keep the full relief above the gravel by thickening the marked stone
+  // from its buried base. The bevel and the mark share the same tilted plane.
+  if(marked)dummy.scale.y=Math.max(dummy.scale.y,(embed+.056)*Math.hypot(1,slopeX,slopeZ)/SLAB_TOP);
+  dummy.updateMatrix();slabs.setMatrixAt(used,dummy.matrix);
   registerSlab?.(dummy.matrix);
-  if(column===1&&row%3===0){
-   // The extrude top varies with the retained slab scale; keep the inset
-   // face just above that crest and never let it sink into the terrain.
-   const slabTop=Math.max(dummy.position.y+.065*dummy.scale.z+.006,terrainHeight(x,z)+.082);
-   mounts.push({position:new THREE.Vector3(x,slabTop,z),quaternion:dummy.quaternion.clone(),scale:dummy.scale.clone()});
+  if(marked){
+   const position=new THREE.Vector3(0,SLAB_TOP,0).applyMatrix4(dummy.matrix);
+   mounts.push({position,quaternion:dummy.quaternion.clone(),scale:dummy.scale.clone()});
   }
   variant[used]=Math.floor(random()*4);
   // Consume the authored tint draws in the original order so the added

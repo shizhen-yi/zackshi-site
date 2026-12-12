@@ -38,16 +38,24 @@ describe('tactile trail inlays',()=>{
 
   it('emits mounts from retained centre slabs above the actual trail surface',()=>{
     const parent=new THREE.Group();parent.userData.extraTextures=[];parent.userData.stoneMap=new THREE.Texture();parent.userData.stoneNormal=new THREE.Texture();parent.userData.stoneArm=new THREE.Texture();
-    const mounts=buildStoneTrail(parent,trailCurve(TRAIL_ROUTES[0]).points,2.35);
+    const slabs:THREE.Matrix4[]=[];
+    const mounts=buildStoneTrail(parent,trailCurve(TRAIL_ROUTES[0]).points,2.35,undefined,m=>slabs.push(m.clone()));
     expect(mounts.length).toBeGreaterThan(4);
     expect(mounts.every(point=>point.position.y>terrainHeight(point.position.x,point.position.z)+.06)).toBe(true);
+    const paving=parent.children.find(child=>child instanceof THREE.InstancedMesh) as THREE.InstancedMesh;
+    paving.geometry.computeBoundingBox();
+    const crest=paving.geometry.boundingBox!.max.y;
+    for(const mount of mounts){
+      const top=new THREE.Vector3(0,crest,0);
+      expect(slabs.some(matrix=>top.clone().applyMatrix4(matrix).distanceTo(mount.position)<1e-6)).toBe(true);
+    }
     const pulseData=Array.from({length:SONAR_MAX_PULSES},()=>new THREE.Vector4(0,0,-1,0));
     const mesh=createTrailInlays(parent,mounts,pulseData);
     expect(mesh.count).toBe(mounts.length);
     expect(mesh.geometry.getAttribute('aSelectedTrail').count).toBe(mounts.length);
     expect(mesh.userData.trailAnchorCenters).toHaveLength(mounts.length);
     const normals=mesh.geometry.getAttribute('normal');
-    expect(normals.getY(0)).toBeGreaterThan(.9);
+    for(let i=0;i<normals.count;i++)expect(normals.getY(i)).toBeGreaterThan(.9);
     parent.updateMatrixWorld(true);
     const first=mounts[0].position;
     const raycaster=new THREE.Raycaster(new THREE.Vector3(first.x,first.y+1,first.z),new THREE.Vector3(0,-1,0));
@@ -77,6 +85,9 @@ describe('tactile trail inlays',()=>{
     const guide=createTrailGuidance(mounts,selected,distance,root.position);
     const lit=()=>mounts.filter((_,i)=>distance.getX(i)>=0);
     guide({x:0,z:20},new Set());
+    const selectedAt=(x:number,z:number)=>mounts.some((m,i)=>Math.hypot(m.position.x-x,m.position.z-z)<1&&selected.getX(i)===1);
+    expect(selectedAt(7.6,7.2)).toBe(true);
+    expect(selectedAt(3.9,6)).toBe(false);
     const westOfFork=(m:typeof mounts[number])=>m.position.z<3 && m.position.x<3;
     const eastOfFork=(m:typeof mounts[number])=>m.position.x>9;
     expect(lit().some(eastOfFork)).toBe(true);
@@ -91,6 +102,8 @@ describe('tactile trail inlays',()=>{
     guide({x:0,z:18},new Set());
     expect(distance.version).toBe(version);
     guide({x:0,z:20},new Set(['virtualpad']));
+    expect(selectedAt(7.6,7.2)).toBe(false);
+    expect(selectedAt(3.9,6)).toBe(true);
     expect(lit().some(eastOfFork)).toBe(false);
     expect(lit().some(westOfFork)).toBe(true);
     expect(Array.from(reply.array)).toEqual(replyMarks);

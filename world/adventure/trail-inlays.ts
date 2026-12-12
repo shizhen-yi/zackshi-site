@@ -10,20 +10,22 @@ export type TrailPulseData = readonly THREE.Vector4[];
 export const TRAIL_SELECTED_ATTRIBUTE='aSelectedTrail';
 
 function makeInsetGeometry() {
-  // One dark, low relief bed plus two champagne bars on its face. `aFaceKind`
-  // is semantic rather than a texture/material split, so all anchors remain
-  // one draw call and the pulse only brightens the fine marking.
-  const positions:number[]=[]; const kinds:number[]=[];
-  const quad=(x0:number,z0:number,x1:number,z1:number,y:number,kind:number)=>{
-    // Counter-clockwise in the XZ plane when viewed from above: all retained
-    // faces therefore have an upward (+Y) normal and can use FrontSide.
-    positions.push(x0,y,z0,x0,y,z1,x1,y,z1,x0,y,z0,x1,y,z1,x1,y,z0);
-    kinds.push(kind,kind,kind,kind,kind,kind);
-  };
-  quad(-.25,-.17,.25,.17,.004,0);
-  const bar=(x:number)=>quad(x-.025,-.12,x+.025,.13,.014,1);
-  // Split chevron points along local +Z, exposing the bed through the gap.
-  bar(-.13);bar(.13);
+  // A split wing set in jade. The stamp reads from either end of the path.
+  // Mirror a quarter of the metalwork, reversing winding on the odd mirrors.
+  const positions:number[]=[], kinds:number[]=[];
+  type Point = [number,number];
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+    const facet=(kind:number,a:Point,b:Point,c:Point)=>{
+      for(const [x,z] of sx===sz?[a,b,c]:[a,c,b]){
+        positions.push(sx*x,.003+kind*.004,sz*z);
+        kinds.push(kind);
+      }
+    };
+    facet(0,[0,0],[0,.245],[.128,0]);
+    facet(1,[0,0],[0,.185],[.078,0]);
+    facet(0,[.08,.143],[.24,.108],[.143,0]);
+    facet(1,[.112,.112],[.217,.101],[.15,.036]);
+  }
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geometry.setAttribute('aFaceKind',new THREE.Float32BufferAttribute(kinds,1));
@@ -54,8 +56,8 @@ varying float vFaceKind; varying float vSelectedTrail; varying float vTrailGuide
 varying float vTrailReplyDistance;
 uniform vec4 uTrailSonar[${SONAR_MAX_PULSES}]; uniform vec2 uWayfinderPosition; uniform float uGuideEnabled; uniform vec2 uTrailReply;`)
       .replace('#include <color_fragment>',`#include <color_fragment>
-        vec3 bedColor=vec3(.125,.128,.118);
-        vec3 brassColor=vec3(.73,.55,.30)+vSelectedTrail*vec3(.10,.07,.025);
+        vec3 bedColor=vec3(.014,.031,.027);
+        vec3 brassColor=mix(vec3(.055,.115,.092),vec3(.64,.285,.038),vSelectedTrail);
         diffuseColor.rgb=mix(bedColor,brassColor,step(.5,vFaceKind));`)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
         float trailFlash=0.;
@@ -88,7 +90,7 @@ uniform vec4 uTrailSonar[${SONAR_MAX_PULSES}]; uniform vec2 uWayfinderPosition; 
           }
         }
         // A lasting amber glint identifies the selected fork between pulses.
-        totalEmissiveRadiance+=vec3(.64,.27,.045)*vSelectedTrail*step(.5,vFaceKind);
+        totalEmissiveRadiance+=vec3(1.12,.41,.038)*vSelectedTrail*step(.5,vFaceKind);
         totalEmissiveRadiance+=vec3(.95,.58,.20)*trailFlash*step(.5,vFaceKind)*.85;
         totalEmissiveRadiance+=vec3(.78,.91,1.)*guideFlash*step(.5,vFaceKind)*.72;
         if (uTrailReply.y>0. && vTrailReplyDistance>=0.) {
@@ -99,7 +101,7 @@ uniform vec4 uTrailSonar[${SONAR_MAX_PULSES}]; uniform vec2 uWayfinderPosition; 
           totalEmissiveRadiance+=light*uTrailReply.y*mix(.18,1.,step(.5,vFaceKind));
         }`);
   };
-  material.customProgramCacheKey=()=> 'trail-inlay-mounted-sonar-v4';
+  material.customProgramCacheKey=()=> 'trail-inlay-mounted-sonar-v5';
   const mesh=new THREE.InstancedMesh(geometry,material,anchors.length);
   geometry.setAttribute(TRAIL_SELECTED_ATTRIBUTE,new THREE.InstancedBufferAttribute(new Float32Array(anchors.length),1));
   geometry.setAttribute(TRAIL_GUIDE_DISTANCE_ATTRIBUTE,new THREE.InstancedBufferAttribute(new Float32Array(anchors.length).fill(-1),1));
