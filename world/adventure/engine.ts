@@ -129,6 +129,9 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  const requestedProfileStage=debug?new URLSearchParams(location.search).get('profile'):null;
  const profileStage=requestedProfileStage==='scene'||requestedProfileStage==='bloom'||requestedProfileStage==='output'?requestedProfileStage:null;
  const mobile=matchMedia('(pointer: coarse)').matches||host.clientWidth<700;
+ // Reading shader logs on the first draw forces a GPU round trip, even
+ // after parallel compilation. Keep those checks in development and QA.
+ renderer.debug.checkShaderErrors=development||debug||mobile;
  const maxDpr=mobile && host.clientWidth <= 480 ? 1.75 : 1.5;
  let qualityMode:QualityMode=options.initialQuality??'auto';
  if(!options.initialQuality){
@@ -1013,6 +1016,26 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   options.onFlight?.(null);
   if(arrival)announceArrival(arrival);
  }
+ async function prepareFlight(dragon:THREE.Group){
+  // Start the colour and shadow passes together. Three's shadow pass uses
+  // the same lights and skin attributes, but renders without scene fog.
+  const links=[linkInRenderTarget(dragon,camera,composer.readBuffer,350,scene)];
+  const body=dragon.getObjectByProperty('isSkinnedMesh',true);
+  if(renderer.shadowMap.enabled&&body instanceof THREE.SkinnedMesh&&!Array.isArray(body.material)){
+   const depth=new THREE.MeshDepthMaterial({side:THREE.DoubleSide});
+   body.material.addEventListener('dispose',()=>depth.dispose());
+   const caster=new THREE.SkinnedMesh(body.geometry,depth);
+   const fog=scene.fog;
+   scene.fog=null;
+   try{links.push(linkInRenderTarget(caster,sun.shadow.camera,composer.readBuffer,350,scene));}
+   finally{scene.fog=fog;}
+  }
+  dragon.traverse(node=>{
+   if(node instanceof THREE.SkinnedMesh&&node.material.map)renderer.initTexture(node.material.map);
+  });
+  // A timeout can fall back to normal first-use compilation.
+  await Promise.allSettled(links);
+ }
  async function toggleFlight(){
   if(disposed||fatal||mode!=='explore'||paused||journey||mobile||!model)return;
   if(flight){flight.returnHome();return;}
@@ -1030,7 +1053,10 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    try{
     const {scene:dragon}=await new GLTFLoader().loadAsync('/models/adventure/starwing.glb');
     if(disposed||request!==summonId){disposeObject(dragon);return;}
-    mount=rigStarwing(dragon);player.add(dragon);shadowCache.registerDynamic(dragon);
+    const rig=rigStarwing(dragon);
+    await prepareFlight(dragon);
+    if(disposed||request!==summonId){disposeObject(dragon);return;}
+    mount=rig;player.add(dragon);shadowCache.registerDynamic(dragon);
    }catch{
     if(!disposed&&request===summonId){
      endFlight();options.onSecret(options.locale==='zh'?'星翎暂时没有回应，请再试一次。':'Starwing is out of reach. Try again.');
