@@ -95,20 +95,20 @@ void main(){
   c+=vec3(.28,.129,.030)*horizon*sunward;
   // The cloud veil thins above the forest, exposing the same ringed planet
   // from the opening. Its position remains fixed throughout the climb.
-  c=mix(c,c*vec3(.54,.81,1.12)+vec3(.32,.11,.018)*horizon,uCanopyFlight);
+  c=mix(c,c*vec3(.49,.75,.96)+vec3(.72,.21,.024)*horizon*(.66+.74*sunward),uCanopyFlight);
   c=orbitingWorld(c,d,normalize(vec3(.23,.38,-1.)),.166,1.);
   c=orbitingWorld(c,d,normalize(vec3(-.38,.34,-1.)),.033,0.);
   if(d.y>.018 && d.y<.96){
     vec2 uv=d.xz/max(.12,d.y)*1.2+uTime*.002;
     vec2 cloudShape=uv*vec2(.68,1.27)+vec2(.44*sin(uv.y*.61),.19*sin(uv.x*.77));
     float cloud=n(cloudShape)*.55+n(cloudShape*2.15)*.29+n(cloudShape*4.2)*.15;
-    float mask=(1.-.69*uCanopyFlight)*smoothstep(.39,.65,cloud)*smoothstep(.020,.13,d.y)*(1.-smoothstep(.72,.96,d.y));
+    float mask=(1.-.35*uCanopyFlight)*smoothstep(.39,.65,cloud)*smoothstep(.020,.13,d.y)*(1.-smoothstep(.72,.96,d.y));
     float exposed=smoothstep(.46,.72,cloud+.085*sunward);
     vec3 cloudShade=mix(vec3(.31,.53,.70),vec3(.68,.64,.60),sunward);
     vec3 cloudLight=mix(vec3(.94,1.10,1.18),vec3(1.32,1.11,.86),sunward*(.52+.36*horizon));
     c=mix(c,mix(cloudShade,cloudLight,exposed),mask*.73);
     float cloudEdge=smoothstep(.39,.55,cloud)*(1.-smoothstep(.55,.69,cloud));
-    c+=mix(vec3(.047,.072,.086),vec3(.158,.107,.059),sunward)*cloudEdge*mask;
+    c+=mix(vec3(.047,.072,.086),vec3(.158,.107,.059),sunward)*cloudEdge*mask*(1.+1.4*uCanopyFlight);
     float highWind=d.x*5.4+d.z*3.3+uTime*.008;
     float ribbon=d.y-.456-.12*sin(highWind);
     float iceFilaments=pow(.5+.5*sin(49.*ribbon+cloud*4.2),5.);

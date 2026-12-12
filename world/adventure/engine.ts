@@ -176,7 +176,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  host.appendChild(renderer.domElement);
  const scene=new THREE.Scene();scene.background=new THREE.Color('#647f95');
  // Keep the inner shelves clear and let the far peaks merge into blue air.
- const mist=new THREE.FogExp2('#9ed0dd',.00465);scene.fog=mist;
+ const basinHaze=new THREE.Color('#9ed0dd'), sunlitHaze=new THREE.Color('#f1d8b5');
+ const mist=new THREE.FogExp2(basinHaze,.00465);scene.fog=mist;
  const camera=new THREE.PerspectiveCamera(52,host.clientWidth/host.clientHeight,.12,1300);
  const hemi=new THREE.HemisphereLight('#e4f8ff','#718257',1.86);scene.add(hemi);
  // Raking light separates the faces of the distant ridges. The front of the
@@ -1077,13 +1078,15 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   mount!.pose(ride,dt);ridingPose?.apply(ride.spread);
   // The boom rises with the rider. Interpolate the offset, never the altitude twice.
   const reveal=THREE.MathUtils.smootherstep(ride.time,2.9,6.7);
-  const azimuth=orbit-.77*(1-reveal);
-  const view=ride.yaw+azimuth,back=Math.max(11.75,15.2/camera.aspect);
+  // First clear the trees in profile, then leave room for the tail in the chase view.
+  const azimuth=orbit+1.09*(1-reveal);
+  const view=ride.yaw+azimuth;
+  const back=Math.max(11.28,15.2/camera.aspect)-1.35*(1-reveal)+Math.max(0,ride.pitch)*3.2;
   const shoulderLift=Math.sin(azimuth)**2*2.25;
-  desiredCamera.set(Math.sin(view)*back,2.94+reveal*2.48+tilt+shoulderLift,Math.cos(view)*back);
+  desiredCamera.set(Math.sin(view)*back,2.52+reveal*2.46+tilt+shoulderLift,Math.cos(view)*back);
   walkAim.subVectors(landingEye,ride.touchdown);
   camera.position.lerpVectors(walkAim,desiredCamera,height).add(p);
-  lookTarget.copy(p);lookTarget.y+=1.14+.41*(1-reveal);
+  lookTarget.copy(p);lookTarget.y+=1.23+.41*(1-reveal);
   walkAim.subVectors(landingAim,ride.touchdown).add(p);
   smoothLook.lerpVectors(walkAim,lookTarget,height);
   camera.fov=THREE.MathUtils.damp(camera.fov,60+ride.speed*.48,4,dt);camera.updateProjectionMatrix();
@@ -1815,7 +1818,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    const daylight=mode==='explore'?camBlend:0;
    const altitude=flight?.height??0;
    skyMat.uniforms.uCanopyFlight.value=altitude;
-   mist.density=.00465+.0004*daylight+.00197*altitude;
+   mist.color.lerpColors(basinHaze,sunlitHaze,altitude*.22);
+   mist.density=.00465+.0004*daylight+.00175*altitude;
    sun.intensity=5.18+daylight*.92;
    hemi.intensity=1.86-daylight*.27;
    grade.strength=1+daylight*.37;
