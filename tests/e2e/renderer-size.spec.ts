@@ -48,7 +48,10 @@ function expectCanvasMatchesLayout(state: CanvasState) {
 async function setQuality(page: import("@playwright/test").Page, value: "high" | "smooth" | "low") {
   await page.getByRole("button", {name: "打开暂停菜单"}).click();
   await page.getByRole("radio", {name: {high:"高 High", smooth:"高（流畅）", low:"低 Low"}[value]}).check();
-  await page.getByRole("button", {name: "继续探索", exact: true}).click();
+  const resume = page.getByRole("button", {name: "继续探索", exact: true});
+  await expect(resume).toBeInViewport({ratio: 1});
+  await resume.click();
+  await expect(resume).toBeHidden();
   await expect(page.locator(".adventure-canvas canvas")).toHaveAttribute("data-quality", value, {timeout: 10_000});
 }
 
@@ -151,8 +154,18 @@ test("the title selects graphics before WebGL even when the browser cannot save 
   await expect(page.locator(".adventure-canvas canvas")).toHaveAttribute("width","960");
 });
 
+function watchGraphicsErrors(page: import("@playwright/test").Page) {
+  const graphicsErrors: string[] = [];
+  page.on("console", message => {
+    if (/GL_INVALID_|THREE\.WebGLProgram.*Error/i.test(message.text())) graphicsErrors.push(message.text());
+  });
+  page.on("pageerror", error => graphicsErrors.push(error.message));
+  return graphicsErrors;
+}
+
 test("Smooth High keeps the native canvas through arrival and restores the selected render path on reload", async ({page}) => {
   test.setTimeout(120_000);
+  const graphicsErrors = watchGraphicsErrors(page);
   await page.addInitScript(() => {
     localStorage.setItem("zackshi.muted", "1");
     if (!localStorage.getItem("zackshi.quality")) localStorage.setItem("zackshi.quality", "smooth");
@@ -173,10 +186,10 @@ test("Smooth High keeps the native canvas through arrival and restores the selec
     await page.keyboard.up("Space");
   }
   await expect(page.locator(".adv-gravity")).toHaveAttribute("data-phase", "transit");
-  await expectScene("smooth");
+  await expectScene("smooth", false);
   await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout:30_000});
 
-  async function expectScene(mode: "high" | "smooth") {
+  async function expectScene(mode: "high" | "smooth", inValley = true) {
     const canvas = page.locator(".adventure-canvas canvas");
     await expect(canvas).toHaveAttribute("data-quality", mode);
     await expect.poll(async () => canvas.evaluate(node => {
@@ -186,6 +199,19 @@ test("Smooth High keeps the native canvas through arrival and restores the selec
       return [element.width, element.height, pipeline.width - Math.floor(element.width * scale),
         pipeline.height - Math.floor(element.height * scale)];
     }), {timeout:10_000}).toEqual([1920, 1200, 0, 0]);
+
+    // A valid canvas size can hide a broken swap chain. In the valley the
+    // previous raw frame must actually reach the resolve on supported GPUs.
+    if (!inValley) return;
+    const history = () => canvas.evaluate(node =>
+      JSON.parse((node as HTMLCanvasElement).dataset.postprocess ?? "{}").temporal);
+    const first = await history();
+    if (first.available) {
+      await expect.poll(async () => {
+        const next = await history();
+        return next.active ? next.resolvedFrames : 0;
+      }, {timeout:15_000}).toBeGreaterThan(first.resolvedFrames);
+    }
   }
 
   await expectScene("smooth");
@@ -207,15 +233,12 @@ test("Smooth High keeps the native canvas through arrival and restores the selec
   await skipMetalOpening(page);
   await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout:60_000});
   await expectScene("smooth");
+  expect(graphicsErrors).toEqual([]);
 });
 
 test("desktop Auto keeps its native canvas through flight and forest handoff", async ({page}) => {
   test.setTimeout(90_000);
-  const graphicsErrors: string[] = [];
-  page.on("console", message => {
-    if (/GL_INVALID_|THREE\.WebGLProgram.*Error/i.test(message.text())) graphicsErrors.push(message.text());
-  });
-  page.on("pageerror", error => graphicsErrors.push(error.message));
+  const graphicsErrors = watchGraphicsErrors(page);
   await page.addInitScript(() => {
     localStorage.setItem("zackshi.muted", "1");
     const connect = AudioNode.prototype.connect;
@@ -265,10 +288,13 @@ test("desktop Auto keeps its native canvas through flight and forest handoff", a
     ratio: 1.25,
   });
 
+  // The forest uses a fixed 0.82x raster, then reconstructs onto the same
+  // 1.25x display surface as the star flight and the first playable frames.
+  const forest = {width: Math.floor(960 * .82), height: Math.floor(600 * .82)};
   await expect.poll(() => readCanvas(page), {timeout:15_000}).toMatchObject({
     antiAliasing: "cubic-reconstruction",
     drawingBuffer: {width:1200, height:750},
-    post: {width:960, height:600},
+    post: forest,
     ratio: 1.25,
   });
   await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout:30_000});
@@ -282,7 +308,7 @@ test("desktop Auto keeps its native canvas through flight and forest handoff", a
   }).toEqual({
     antiAliasing: "cubic-reconstruction", post: {width:1080, height:675}, fitsHost:true, nativeOutput:true,
   });
-  expect(await rasterHistory.jsonValue()).toEqual({canvasChanges: [], arrivalSizes: ["960x600"]});
+  expect(await rasterHistory.jsonValue()).toEqual({canvasChanges: [], arrivalSizes: [`${forest.width}x${forest.height}`]});
   await rasterHistory.dispose();
   expect(graphicsErrors).toEqual([]);
 });

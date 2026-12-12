@@ -14,7 +14,7 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {FXAAShader} from 'three/addons/shaders/FXAAShader.js';
 import {installValleyAtmosphere} from './atmosphere';
-import {GradeShader} from './grade-pass';
+import {installDisplayGrade} from './grade-pass';
 import {attachExpeditionGear} from './explorer-gear';
 import {ADVENTURE_SKY_FRAGMENT,VALLEY_SUN_POSITION} from './prologue-sky';
 import {createPrologue, type PrologueController} from './prologue';
@@ -430,15 +430,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  }
  const bloom=new AdventureBloomPass(new THREE.Vector2(host.clientWidth,host.clientHeight),.22,.5,1.14,{ridgeLayer:ridgeHandoff.layer}),outputPass=new OutputPass(),bloomOutput=new AdventureBloomOutputPass(ridgeHandoff.layer);composer.addPass(bloom);composer.addPass(outputPass);composer.addPass(bloomOutput);
  const fxaa=new ShaderPass(FXAAShader);composer.addPass(fxaa);
- // Final look: split toning, a restrained curve, vignette and fine grain on the
- // display-referred image. Runs before the intro impact pass, which stays last.
- const grade=new ShaderPass(GradeShader),gradeSize=new THREE.Vector2();composer.addPass(grade);
- const gradeRender=grade.render.bind(grade);
- grade.render=(...args:Parameters<typeof gradeRender>)=>{
-  grade.uniforms.uResolution.value=args[0].getDrawingBufferSize(gradeSize);
-  grade.uniforms.uTime.value=performance.now()/1000;
-  gradeRender(...args);
- };
+ const grade=installDisplayGrade(fxaa,outputPass,bloomOutput);
  const impactPass=createIntroImpactPass();composer.addPass(impactPass);
  const linkInRenderTarget=(object:THREE.Object3D,view:THREE.Camera,target:THREE.WebGLRenderTarget|null,
   timeoutMs:number,targetScene?:THREE.Scene)=>{
@@ -584,6 +576,10 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   return historyActive&&qualityMode==='smooth'
    ?Math.min(displayRatio,Math.max(1,displayRatio*SMOOTH_SCENE_SCALE)):displayRatio;
  }
+ function resetHistory(){
+  temporal.reset();
+  bloomOutput.setTemporalFrame(null,null,null,null);
+ }
  function updateScenePixelRatio(){
   const displayRatio=renderer.getPixelRatio();
   const effectsRatio=effectPixelRatio();
@@ -602,8 +598,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   scenePixelRatio=ratio;
   composer.setPixelRatio(ratio);
   updateFXAA();
-  temporal.reset();
-  bloomOutput.setTemporalFrame(null,null,null,null);
+  resetHistory();
  }
  function updateOpeningCoverage(){
   // The name and flying stars use analytic point falloff. Maintain sampled
@@ -630,8 +625,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   }
   temporalAvailable=directHigh&&combinedOutput&&!mobile&&packedSceneSupported===true;
   historyActive=temporalAvailable&&wantsTemporal();
-  temporal.reset();
-  bloomOutput.setTemporalFrame(null,null,null,null);
+  resetHistory();
   ridgeHandoff.setDeferredComposite(combinedOutput&&useDeferredRidge);
   ridgeHandoff.setParticleScale(desktopAuto() ? .50 : 1);
   ridgeHandoff.setOverlapBudget(desktopAuto()&&useOverlapBudget);
@@ -966,6 +960,9 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   }
   if(disposed||fatal||!ready||mode!=='explore')return;
   if(inspection?.id===id){inspection.resize(viewFraction);return;}
+  // Inspections draw a different camera directly into the same buffers.
+  // Neither view can use the other camera's colour or depth as history.
+  resetHistory();
   inspection=createStationInspection(id,camera,viewFraction,matchMedia('(prefers-reduced-motion: reduce)').matches);
   syncWorldAudio();
   stationLabel=scene.getObjectByName('Landmark_'+id)?.children.find((child):child is THREE.Sprite=>child instanceof THREE.Sprite);
@@ -1475,7 +1472,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   introPreview?.dispose();
   introPreview=undefined;
   previewing=false;
-  temporal.reset();
+  resetHistory();
   showTitle();
   options.onIntroPreviewExit?.();
   syncWorldAudio();
@@ -1491,8 +1488,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    previewing=true;
    audio.endIntro(false);
    introPreview=createIntroPreview(host,opening,{
-    reset(){temporal.reset();startPrologue();},
-    seek(){temporal.reset();},
+    reset(){resetHistory();startPrologue();},
+    seek(){resetHistory();},
     close:closeIntroPreview,
    },matchMedia('(prefers-reduced-motion: reduce)').matches);
   }).catch(error=>{
@@ -1821,7 +1818,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    mist.density=.00465+.0004*daylight+.00197*altitude;
    sun.intensity=5.18+daylight*.92;
    hemi.intensity=1.86-daylight*.27;
-   grade.uniforms.uStrength.value=1+daylight*.37;
+   grade.strength=1+daylight*.37;
   }
   if(mode==='explore'||mode==='finale')camera.lookAt(smoothLook);
   if(flight)camera.rotateZ(flight.bank*.14);

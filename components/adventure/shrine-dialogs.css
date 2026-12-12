@@ -168,6 +168,12 @@
 .adv-restart-confirm { display: flex; flex-wrap: wrap; }
 .adv-restart-confirm p { width: 100%; color: var(--shrine-ivory); }
 .adv-pause-sound { width: 100%; }
+@media (min-width: 801px) and (max-height: 640px) {
+  /* Keep the presets and Resume together in a short desktop window. */
+  .adv-settings { display: flex; flex-direction: column; }
+  .adv-quality { margin-top: 0; }
+  .adv-help { order: 1; margin-top: 18px; }
+}
 
 /* The finale sits in the camera's lower-right negative space. It never owns
    an internal scrollport, keeping the end card readable over the painting. */
