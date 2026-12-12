@@ -716,7 +716,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  let flight:ValleyFlight|undefined, mount:ReturnType<typeof rigStarwing>|undefined;
  let ridingPose:ReturnType<typeof createRidingPose>|undefined;
  let summoning=false, summonId=0;
- let overlook:THREE.Group|undefined;
+ let overlook:ReturnType<typeof import('./sky-lookout').createSkyLookout>|undefined;
  const reducedFlight=matchMedia('(prefers-reduced-motion: reduce)');
  let lookoutPan=0;
  let valley:{point:THREE.Vector3;eye:THREE.Vector3;aim:THREE.Vector3;yaw:number;pitch:number}|undefined;
@@ -1035,6 +1035,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   if(flight){
    player.position.copy(landed?flight.touchdown:flight.origin);player.rotation.set(0,0,0);
    if(landed&&flight.landingOnBridge){
+    overlook?.aim(nextObjective(LOOKOUT,found));
     yaw=avatarYaw=Math.PI;pitch=overlookPitch;
    }else if(landed&&valley){
     if(!arrival){yaw=avatarYaw=valley.yaw;pitch=valley.pitch;landingEye.copy(valley.eye);landingAim.copy(valley.aim);}
@@ -1100,7 +1101,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
     await prepareFlight(dragon);
     if(disposed||request!==summonId){disposeObject(dragon);return;}
     overlook=createSkyLookout(scene.getObjectByName('AdventureEnvironment')?.userData.shrineRelief);
-    scene.add(overlook);
+    scene.add(overlook.group);
     mount=rig;player.add(dragon,rig.shade);shadowCache.registerDynamic(dragon);
    }catch{
     if(!disposed&&request===summonId){
@@ -1114,7 +1115,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   clearSonar();clearInput();
   landingEye.copy(camera.position);landingAim.copy(smoothLook);
   flight=new ValleyFlight(player.position,valley?Math.PI:yaw,found,valley?.point);flight.summon();
-  mount.settle(flight.origin,flight.yaw,playerGround);
+  overlook?.aim(nextObjective(LOOKOUT,found));
+  mount.settle(flight,playerGround);
   options.onFlight?.(flight.readout());audio.play('scan');
  }
  function updateFlight(ride:ValleyFlight,dt:number){
@@ -1129,8 +1131,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   const greeting=face*(1-THREE.MathUtils.smootherstep(ride.time,.42,1.55));
   if(model){
    // Start at the last walking heading, even after looking back over a shoulder.
-   const turn=avatarYaw-ride.yaw+1;
-   model.rotation.y=ride.dismount?0:(Math.atan2(Math.sin(turn),Math.cos(turn))*(1-face)-1)*(1-ride.seated);
+   const facing=mount!.greeting, turn=avatarYaw-ride.yaw-facing;
+   model.rotation.y=ride.dismount?0:(Math.atan2(Math.sin(turn),Math.cos(turn))*(1-face)+facing)*(1-ride.seated);
   }
   const boom=height+(1-height)*greeting*.68;
   const high=THREE.MathUtils.smootherstep(p.y,41,86);
@@ -1156,7 +1158,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    lookTarget.z-=lookoutPan*3.2*Math.sin(view);
    lookTarget.y+=lookoutPan*1.4;
   }
-  lookTarget.x+=greeting*2.8*Math.cos(ride.yaw);lookTarget.z-=greeting*2.8*Math.sin(ride.yaw);
+  const lead=greeting*mount!.perch.x*.66;
+  lookTarget.x+=lead*Math.cos(ride.yaw);lookTarget.z-=lead*Math.sin(ride.yaw);
   walkAim.subVectors(home?.aim??landingAim,base).add(p);
   smoothLook.lerpVectors(walkAim,lookTarget,boom);
   camera.fov=THREE.MathUtils.damp(camera.fov,60+ride.speed*.48,4,dt);camera.updateProjectionMatrix();
@@ -1951,10 +1954,10 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    // let the far ridges recede into blue air above the canopy.
    const daylight=mode==='explore'?camBlend:0;
    const altitude=flight?.height??0;
-   skyMat.uniforms.uCanopyFlight.value=altitude;
    // The lookout stays clear as the rider dismounts. Only the air above
    // the terrace thickens again to separate the furthest rows of islands.
    const highAir=THREE.MathUtils.smootherstep(player.position.y,FLIGHT.cruise,LOOKOUT.y);
+   skyMat.uniforms.uCanopyFlight.value=mode==='explore'?Math.max(altitude,highAir):0;
    const haze=.0028+.0007*THREE.MathUtils.smoothstep(player.position.y,LOOKOUT.y,FLIGHT.ceiling);
    mist.color.lerpColors(basinHaze,sunlitHaze,altitude*.22*(1-highAir));
    mist.density=THREE.MathUtils.lerp(.00465+.0004*daylight+.00175*altitude,haze,highAir);
@@ -2036,7 +2039,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    scan.visible=sonarPulses.length>0||sonarEcho.pendingSeconds>=0||u.echoOpacity.value>0;
   }
   const temporalViewportHeight=grassCoverage&&temporalAvailable&&wantsTemporal()?Math.floor(visibleSize.y*sceneRatio(renderer.getPixelRatio())):0;
-  if(overlook)overlook.visible=mode==='explore';
+  if(overlook)overlook.group.visible=mode==='explore';
   const replyArrival=world?.update(presentationTime,presentationStep,found,camera.position,(mode==='explore'||mode==='prologue')?player.position:undefined,returnLit,temporalViewportHeight);
   if(replyArrival&&mode==='explore'&&!found.has(replyArrival.id)){
    camera.updateWorldMatrix(true,false);
@@ -2144,6 +2147,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  const api:AdventureControls={setDiscoveries(ids,finaleSeen,firstReplyReceived){
   found.clear();
   for(const station of PLACES)if(station.id!=='beacon'&&ids.includes(station.id))found.add(station.id);
+  if(overlook&&!flight)overlook.aim(nextObjective(LOOKOUT,found));
   if(firstReplyReceived!==undefined){
    firstSignalHeard=firstReplyReceived;
    if(firstSignalHeard)firstSignalAt=Infinity;

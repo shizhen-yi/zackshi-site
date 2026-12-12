@@ -56,6 +56,7 @@ export class ValleyFlight {
   tilt=0;
   turning=false;
   private overlook?:Vector3;
+  get fromLookout(){return !!this.home;}
   get landingOnBridge(){return !!this.overlook;}
   private returning?:{point:Vector3; yaw:number; time:number; approach:number};
   private destination?:{id:PlaceId; point:Vector3};
@@ -133,7 +134,7 @@ export class ValleyFlight {
   readout():FlightReadout {
     return {
       guided:this.guided, toStation:this.guide==='station', objective:this.objective, station:this.landingAt??this.stationInReach()?.id,
-      canLandOnBridge:this.canLandOnBridge, fromLookout:!!this.home,
+      canLandOnBridge:this.canLandOnBridge, fromLookout:this.fromLookout,
       phase:this.waiting?(this.approach<1?'calling':'perched'):this.destination||this.landingOnBridge?'landing':this.recall?'returning':this.time<FLIGHT.lift?'rising':this.turning?'turning':'flying',
       seconds:Math.max(0, Math.ceil(FLIGHT.duration-this.time)), altitude:Math.round(this.position.y)
     };

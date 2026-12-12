@@ -15,9 +15,8 @@ export const LOOKOUT_PILLARS = [-1,1].flatMap(side=>[-1,1].map(facing=>({
   x:LOOKOUT.x+side*LOOKOUT.rx*.77,
   z:LOOKOUT.z+facing*LOOKOUT.rz*.61,
   r:.52,
-  // The cap is an octahedron of radius .26 scaled 1.9 on Y and centred at
-  // 1.98, so its visible top is just under 2.48m above the terrace.
-  height:LOOKOUT.y+2.48,
+  // Keep the inlaid caps below the sweep of a folded tail.
+  height:LOOKOUT.y+.35,
 })));
 
 /** The return beacon becomes the objective only after every project is found. */

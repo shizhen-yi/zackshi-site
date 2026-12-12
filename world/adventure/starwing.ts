@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {LOOKOUT} from './navigation';
 import {FLIGHT, TAKEOFF, type ValleyFlight} from './flight';
 
 /** Pose the Blender rig in local space. The wing fingers follow the wrist
@@ -27,15 +28,27 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
   // Reuse the explorer's soft shadow for the torso and all four paws in one draw.
   const shade=new THREE.InstancedMesh(contact.geometry,contact.material.clone(),5);
   shade.visible=false;
-  shade.rotation.y=facing;
-  shade.position.set(offset,0,forward);
+  const perch=shade.position.set(offset,0,forward);
+  let turnToRider=facing;
   let floor=0;
-  return {root,shade,
+  return {root,shade,perch,
+   get greeting(){return -turnToRider/facing;},
    // Sample once per summon. Each ankle follows its own patch of ground.
-   settle(origin:THREE.Vector3,yaw:number,ground:(x:number,z:number)=>number){
-    const x=origin.x+offset*Math.cos(yaw)+forward*Math.sin(yaw);
-    const z=origin.z-offset*Math.sin(yaw)+forward*Math.cos(yaw);
-    const c=Math.cos(yaw+facing),s=Math.sin(yaw+facing);
+   settle({origin,yaw,fromLookout}:ValleyFlight,ground:(x:number,z:number)=>number){
+    // On the lookout the rider launches south. Settle on the inward
+    // side of the oval, keeping the same reach to the saddle at every edge.
+    perch.set(offset,0,forward);
+    turnToRider=facing;
+    if(fromLookout){
+      perch.z=THREE.MathUtils.clamp(.78*(origin.z-LOOKOUT.z)+forward,-3.2,3.2);
+      perch.x=Math.sqrt(offset*offset+forward*forward-perch.z*perch.z)*(origin.x<LOOKOUT.x?-1:1);
+      const turn=facing+Math.atan2(forward,offset)-Math.atan2(perch.z,perch.x);
+      turnToRider=Math.atan2(Math.sin(turn),Math.cos(turn));
+    }
+    shade.rotation.y=turnToRider;
+    const x=origin.x+perch.x*Math.cos(yaw)+perch.z*Math.sin(yaw);
+    const z=origin.z-perch.x*Math.sin(yaw)+perch.z*Math.cos(yaw);
+    const c=Math.cos(yaw+turnToRider),s=Math.sin(yaw+turnToRider);
     const height=(dx:number,dz:number)=>ground(x+c*dx+s*dz,z-s*dx+c*dz)-origin.y;
     const stamp=new THREE.Matrix4().makeRotationX(-Math.PI/2);
     floor=0;
@@ -66,9 +79,12 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     const planted=(1-smootherstep(time,0,.32))*(1-smootherstep(inbound,0,.08));
     const rest=TAKEOFF.saddleY+.4;
     const leap=smootherstep(time,0,.19)*(1-smootherstep(time,.19,.46));
-    root.position.set((offset-1.4)*beside+1.4*perched+6*inbound,
-      TAKEOFF.saddleY+.4*perched+(1.082+floor-rest)*(1-smootherstep(time,.24,.59))+.39*leap+8*inbound,
-      (forward+2)*(1-smootherstep(time,0,.29))-2*reach-5*inbound);
+    // Clear the four corner caps until the rider starts to climb.
+    const clearance=flight.fromLookout?.44*smootherstep(time,.16,.45)*(1-smootherstep(time,.82,1.25)):0;
+    const flank=Math.sign(perch.x);
+    root.position.set(perch.x*beside+flank*(1.4*(perched-beside)+6*inbound),
+      TAKEOFF.saddleY+.4*perched+(1.082+floor-rest)*(1-smootherstep(time,.24,.59))+.39*leap+8*inbound+clearance,
+      (perch.z+2)*(1-smootherstep(time,0,.29))-2*reach-5*inbound);
     for(const {leg,paw,ground} of legs){
       leg.scale.y=1+THREE.MathUtils.clamp((floor-ground)/.95,-.32,.32)*planted;
       leg.rotation.x=-1.13*(1-planted);
@@ -79,7 +95,7 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
       const peel=dismount*dismount, sweep=Math.sin(dismount*1.45);
       root.position.set(18*peel,TAKEOFF.saddleY+13*peel+3.5*smootherstep(dismount,.37,.74)-.8*Math.sin(dismount*Math.PI),-4.6*sweep);
       root.rotation.set(.56*sweep,-1.52*sweep,-.58*sweep,'YXZ');
-    }else root.rotation.set(-.26*inbound,facing*turn+.62*inbound,.26*inbound,'XYZ');
+    }else root.rotation.set(-.26*inbound,turnToRider*turn+flank*.62*inbound,flank*.26*inbound,'XYZ');
     phase+=dt*(1.9+effort*3.05);
     const fold=(1-spread)*(1-inbound);
     // Lower the near wing as the rider crosses the shoulder in either direction.
@@ -89,7 +105,9 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     for(const [index,[arm,wrist,tip]] of arms.entries()){
       const side=index===0?-1:1;
       arm.rotation.z=side*(beat*Math.sin(phase)+1.09*fold)-bank*.14;
-      if(index===0){arm.rotation.z+=.85*bow;arm.rotation.y=-.86*bow;}
+      const dip=side===(dismount?-1:-flank)?bow:0;
+      arm.rotation.z-=side*.85*dip;
+      arm.rotation.y=side*.86*dip;
       wrist.rotation.z=side*(beat*.69*Math.sin(phase-.94)-.09);
       tip.rotation.z=side*(beat*.41*Math.sin(phase-1.62)+.16);
       wrist.rotation.y=side*(-.14*effort*Math.cos(phase)-.62*fold-.09*planted-.52*Math.max(0,-flight.pitch));

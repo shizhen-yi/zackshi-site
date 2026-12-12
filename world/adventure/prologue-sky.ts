@@ -95,7 +95,20 @@ void main(){
   c+=vec3(.28,.129,.030)*horizon*sunward;
   // The cloud veil thins above the forest, exposing the same ringed planet
   // from the opening. Its position remains fixed throughout the climb.
-  c=mix(c,c*vec3(.49,.75,.96)+vec3(.72,.21,.024)*horizon*(.66+.74*sunward),uCanopyFlight);
+  if(uCanopyFlight>0.){
+    vec3 air=c*vec3(.215,.55,.88)+vec3(.62,.29,.086)*horizon*(.23+.85*sunward);
+    if(d.y<.42){
+      // Project a broken bank of cloud around the dome without a seam.
+      vec2 p=d.xz*(5.6+6.*d.y)+vec2(.005,-.002)*uTime;
+      float bank=.46*n(p)+.28*n(p*2.32)+.155*n(p*5.2)+.07*n(p*12.)+.035*n(p*27.);
+      float edge=bank-.15-3.15*d.y;
+      float glow=1.-smoothstep(.0,.22,abs(edge-.028));
+      vec3 shadow=mix(vec3(.48,.70,.84),vec3(.93,.71,.54),sunward);
+      vec3 cloud=mix(shadow,vec3(1.38,1.20,.97),glow*(.54+.33*sunward));
+      air=mix(air,cloud,smoothstep(-.05,.023,edge)*smoothstep(-.095,.095,d.y));
+    }
+    c=mix(c,air,uCanopyFlight);
+  }
   c=orbitingWorld(c,d,normalize(vec3(.23,.38,-1.)),.166,1.);
   c=orbitingWorld(c,d,normalize(vec3(-.38,.34,-1.)),.033,0.);
   if(d.y>.018 && d.y<.96){
