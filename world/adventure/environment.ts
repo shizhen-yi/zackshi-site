@@ -20,6 +20,7 @@ import {buildArchDetails} from './arch-details';
 import {addArchitecturalGrounding} from './architectural-grounding';
 import {ARCH_GROUP_SCALE, ARCH_INLAY, ARCH_PLACEMENTS, architecturalBaseY, architecturalFootPositions, architecturalPillarColliders, architecturalFoundationColliders} from './architectural-layout';
 import {makeDistantMountains, MOUNTAIN_GRID} from './distant-mountains';
+import {mountainSampler} from './mountain-water';
 import {createTerrainDrawRange} from './terrain-draw-range';
 import {createTerrainTileDraw} from './terrain-draw-tiles';
 import {buildSkyGardenSurfaces} from './sky-gardens';
@@ -64,6 +65,7 @@ type Environment = {
   prepareGroundChannels(renderer:THREE.WebGLRenderer, packer:TextureAlphaPacker): TextureAlphaProgress;
   formationTargets(count: number): FormationTargets;
   surfaceHeight(x:number,z:number):number;
+  mountainHeight(x:number,z:number):number;
   stoneUnderfoot(x:number,z:number):boolean;
   waterFootfall(foot: THREE.Vector3, time: number): 'spring' | 'river' | undefined;
   basinGeometry:THREE.PlaneGeometry;
@@ -839,7 +841,7 @@ export function buildEnvironment(scene: THREE.Scene,onProgress?:(value:number)=>
   }
   const loadShrineRelief=()=>shrineRelief.load(()=>Boolean(root.userData.disposed));
   return {ready,surfaceHeight,stoneUnderfoot:paving.stoneAt,basinGeometry,prepareGroundChannels,registerExplorerMaterial:material=>registerRevealMaterial(material,true),
-    loadShrineRelief,
+    loadShrineRelief,mountainHeight:mountainSampler(mountain.geometry),
     startFullQuality:()=>ready.then(()=>textureStream.start(textures)).then(snapshot=>{loadShrineRelief();return snapshot;}),
     setReveal,setSurveyLight(point,amount,focus){survey.set(point,amount);surveyFocus=point&&amount>.12?focus:undefined;},surveySurfaces,formationTargets,degraded:()=>degraded,
     drawVisibleTerrain(camera,draw,view){

@@ -3,10 +3,11 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {applyArchitecturalStone,dressedPillarGeometry} from './architectural-stone';
 import {applyShrineStoneRelief,type ShrineStoneRelief} from './shrine-stone-relief';
 import {LOOKOUT,LOOKOUT_PILLARS} from './navigation';
+import {createCloudSea} from './cloud-sea';
 import type {Point} from './terrain';
 
 /** The only moving piece is the needle, sighted from the centre of the dial. */
-export function createSkyLookout(relief?:ShrineStoneRelief){
+export function createSkyLookout(relief?:ShrineStoneRelief,mountainHeight?:(x:number,z:number)=>number){
   const {rx,rz}=LOOKOUT, stone:THREE.BufferGeometry[]=[], metal:THREE.BufferGeometry[]=[], hand:THREE.BufferGeometry[]=[];
   // Leave the rider a clear touchdown at the centre of the bridge.
   const dialX=-1.95;
@@ -103,5 +104,8 @@ export function createSkyLookout(relief?:ShrineStoneRelief){
   needle.name='LookoutNeedle';
   needle.position.x=dialX;
   group.add(new THREE.Mesh(mergeGeometries(stone),masonry),new THREE.Mesh(mergeGeometries(metal),alloy),needle);
-  return {group, aim(target:Point){needle.rotation.y=Math.atan2(target.x-LOOKOUT.x-dialX,target.z-LOOKOUT.z);}};
+  const clouds=createCloudSea(mountainHeight);
+  clouds.position.copy(group.position).negate();
+  group.add(clouds);
+  return {group,clouds,aim(target:Point){needle.rotation.y=Math.atan2(target.x-LOOKOUT.x-dialX,target.z-LOOKOUT.z);}};
 }

@@ -13,7 +13,7 @@ const RIVER_RIPPLE_COUNT = 4;
 const RIVER_RIPPLE_LIFE = 1.45;
 type RiverRipples = { drops: {value: THREE.Vector4[]}; until: Clock };
 
-function mountainSampler(geometry: THREE.BufferGeometry): SampleHeight {
+export function mountainSampler(geometry: THREE.BufferGeometry): SampleHeight {
   const vertices = geometry.getAttribute('position');
   const rows = Math.round(Math.sqrt(vertices.count));
   const initial = vertices.getX(0);

@@ -1051,10 +1051,12 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   options.onFlight?.(null);
   if(arrival)announceArrival(arrival);
  }
- async function prepareFlight(dragon:THREE.Group){
+ async function prepareFlight(dragon:THREE.Group,clouds:THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>){
   // Start the colour and shadow passes together. Three's shadow pass uses
   // the same lights and skin attributes, but renders without scene fog.
-  const links=[linkInRenderTarget(dragon,camera,composer.readBuffer,350,scene)];
+  // Warm the first high-altitude draw during the summon, before the climb.
+  const links=[dragon,clouds].map(object=>linkInRenderTarget(object,camera,composer.readBuffer,350,scene));
+  renderer.initTexture(clouds.material.uniforms.field.value);
   const body=dragon.getObjectByProperty('isSkinnedMesh',true);
   if(renderer.shadowMap.enabled&&body instanceof THREE.SkinnedMesh&&!Array.isArray(body.material)){
    const depth=new THREE.MeshDepthMaterial({side:THREE.DoubleSide});
@@ -1098,9 +1100,10 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
     ]);
     if(disposed||request!==summonId){disposeObject(dragon);return;}
     const rig=rigStarwing(dragon,contact);
-    await prepareFlight(dragon);
-    if(disposed||request!==summonId){disposeObject(dragon);return;}
-    overlook=createSkyLookout(scene.getObjectByName('AdventureEnvironment')?.userData.shrineRelief);
+    const terrace=createSkyLookout(scene.getObjectByName('AdventureEnvironment')?.userData.shrineRelief,world?.mountainHeight);
+    await prepareFlight(dragon,terrace.clouds);
+    if(disposed||request!==summonId){disposeObject(dragon);disposeObject(terrace.group);return;}
+    overlook=terrace;
     scene.add(overlook.group);
     mount=rig;player.add(dragon,rig.shade);shadowCache.registerDynamic(dragon);
    }catch{
@@ -2039,7 +2042,13 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    scan.visible=sonarPulses.length>0||sonarEcho.pendingSeconds>=0||u.echoOpacity.value>0;
   }
   const temporalViewportHeight=grassCoverage&&temporalAvailable&&wantsTemporal()?Math.floor(visibleSize.y*sceneRatio(renderer.getPixelRatio())):0;
-  if(overlook)overlook.group.visible=mode==='explore';
+  if(overlook){
+   overlook.group.visible=mode==='explore';
+   const {clouds}=overlook;
+   clouds.visible=player.position.y>42;
+   clouds.material.uniforms.air.value=THREE.MathUtils.smoothstep(player.position.y,42,68);
+   clouds.material.uniforms.time.value=presentationTime;
+  }
   const replyArrival=world?.update(presentationTime,presentationStep,found,camera.position,(mode==='explore'||mode==='prologue')?player.position:undefined,returnLit,temporalViewportHeight);
   if(replyArrival&&mode==='explore'&&!found.has(replyArrival.id)){
    camera.updateWorldMatrix(true,false);
