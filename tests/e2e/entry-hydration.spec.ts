@@ -58,6 +58,30 @@ test("a slow world engine leaves the gate in its loading state until the opening
 });
 
 for (const locale of ["zh", "en"] as const) {
+  test(`shared projects work without loading the valley or claiming a beacon (${locale})`, async ({page}) => {
+    const zh = locale === "zh";
+    const models: string[] = [];
+    page.on("request", r=>{ if (/\.(glb|hdr|ktx2)(\?|$)/.test(r.url())) models.push(r.url()); });
+    await page.goto(`/${locale}?project=zhiji&debug=1`, {waitUntil:"domcontentloaded"});
+    const work = page.locator("dialog.adv-dialog--project");
+    await expect(work.getByRole("heading",{name:/Zhiji/})).toBeVisible();
+    await work.getByRole("button",{name:zh?"拆成日程":"Make a schedule"}).click();
+    await expect(work.getByRole("status")).toContainText(/09:00.*15:00/);
+    await work.getByRole("button",{name:"VirtualPad"}).click();
+    await expect(page).toHaveURL(/project=virtualpad/);
+    await expect(work.locator("a[data-visit-project]")).toHaveAttribute("href",/\/VirtualPad$/);
+    await page.reload({waitUntil:"domcontentloaded"});
+    await expect(work.getByRole("heading",{name:"VirtualPad"})).toBeVisible();
+    await expect(work.locator(".adv-story-fragment")).toHaveCount(0);
+    await expect(page.locator(".adventure-canvas canvas")).toHaveCount(0);
+    expect(models).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(`/${locale}?debug=1`);
+    await expect(page.locator(".adv-ritual [data-work]")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".adv-progress small")).toContainText("0 / 3",{timeout:45_000});
+  });
+
   test(`offline desktop entry keeps the projects readable and retries after reconnecting (${locale})`, async ({context, page}) => {
     const gate = await holdEngineDownload(page);
     await page.goto(`/${locale}?debug=1&replay=1`, {waitUntil: "domcontentloaded"});

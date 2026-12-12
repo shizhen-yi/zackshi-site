@@ -237,7 +237,16 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     setProjectOpen(name==="project"?projectId??null:null);
     setPauseOpen(name==="pause");
   },[recordVisit,selectEntry]);
-  const closeDialog=useCallback((name:DialogName)=>{if(name==="map"){setMapOpen(false);setAtlasArchive(false);}if(name==="about")setAboutOpen(false);if(name==="project"){setLiveInspection(false);setProjectOpen(null);}if(name==="pause"){setPauseOpen(false);setRestartConfirm(false);}},[]);
+  const prepareValley=useCallback(()=>{
+    setWorldRequested(true);
+    void recordedSound("cues").catch(() => {});
+    void recordedSound("wind").catch(() => {});
+    void preloadIntroRecordings();
+  },[]);
+  const closeDialog=useCallback((name:DialogName)=>{
+    if(name==="project"&&!worldRequested)prepareValley();
+    if(name==="map"){setMapOpen(false);setAtlasArchive(false);}if(name==="about")setAboutOpen(false);if(name==="project"){setLiveInspection(false);setProjectOpen(null);}if(name==="pause"){setPauseOpen(false);setRestartConfirm(false);}
+  },[prepareValley,worldRequested]);
   const closeAllDialogs=useCallback((restore=false)=>{setMapOpen(false);setAboutOpen(false);setProjectOpen(null);setLiveInspection(false);setPauseOpen(false);setRestartConfirm(false);setAtlasArchive(false);if(restore)restoreModalFocus();else modalOpener.current=null;},[restoreModalFocus]);
   const openMap=useCallback((open:boolean,opener?:HTMLElement)=>{
     if (!open) { closeDialog("map"); return; }
@@ -314,7 +323,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     else selectEntry("land");
   }, [ready, clearShortBurst, recordVisit, selectEntry]);
   useEffect(() => {
-    if (!hydrated || reduced || worldRequested) return;
+    if (!hydrated || reduced || worldRequested || projectOpen) return;
     const prepareTitle = () => {
       if (document.hidden || controls.current || entryRequest.current || preparedTitle.current ||
           (progress.introSeen() && !replayOpening.current) ||
@@ -340,7 +349,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       preparedTitle.current = null;
       releaseWarmRenderer();
     };
-  }, [hydrated, progress, reduced, releaseWarmRenderer, worldRequested]);
+  }, [hydrated, progress, reduced, releaseWarmRenderer, worldRequested, projectOpen]);
   useEffect(()=>{
     if(!canvas.current)return;
     let disposed=false;
@@ -497,14 +506,25 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       if(fallback){
         selectEntry(null);closeAllDialogs();setReady(false);setMode("text");
       }else {
-        setWorldRequested(true);
-        void recordedSound("cues").catch(() => {});
-        void recordedSound("wind").catch(() => {});
-        void preloadIntroRecordings();
+        // A shared work can be read before downloading the 3D valley.
+        const direct = productIds.find(id=>id===query.get("project"));
+        if(direct){
+          openDialog("project",document.querySelector<HTMLButtonElement>(".adv-ritual [data-work]")??undefined,direct);
+          return;
+        }
+        prepareValley();
       }
     });
     return()=>cancelAnimationFrame(restore);
-  },[closeAllDialogs,progress,selectEntry]);
+  },[closeAllDialogs,progress,selectEntry,openDialog,prepareValley]);
+  useEffect(()=>{
+    if(!hydrated || mode!=="title")return;
+    const url=new URL(location.href);
+    if(url.searchParams.get("project")===projectOpen)return;
+    if(projectOpen)url.searchParams.set("project",projectOpen);
+    else url.searchParams.delete("project");
+    history.replaceState(history.state,"",url);
+  },[hydrated,mode,projectOpen]);
   useEffect(() => progress.observe(newExpedition => {
     const ids = [...progress.found()].filter(id => productIds.includes(id as PlaceId));
     setFound(ids);
@@ -656,7 +676,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     </label><a href={`/${locale}?text=1`} data-visit-text>{t("文字版","TEXT")}</a><a href={locale==="en"?"/zh":"/en"}>{locale==="en"?"中":"EN"}</a></div>}
     {(mode==="title" || (mode==="prologue" && prologuePhase!=="transit"))&&<LoadingRitual departing={mode!=="title"} locale={isZh?"zh":"en"} loading={loading} ready={ready} requested={worldRequested} hydrated={hydrated} pendingEntry={pendingEntry} returning={returning} openingReady={openingReady} onRetryOpening={openingStatus==="failed"?()=>showPrologue():undefined} onSkip={keyboard=>{recordVisit(returning?"continue-exploring":"skip-opening");start(keyboard);}} onGateEntry={openThroughGate} onWarmEntry={warmAdventureEngine}
       directory={<>
-        <button type="button" onClick={event=>openMap(true,event.currentTarget)}>{t("查看作品","Projects")}</button>
+        <button type="button" data-work onClick={event=>openDialog("project",event.currentTarget,projects[0].id)}>{t("查看作品","Projects")}</button>
         <button type="button" onClick={event=>openAbout(true,event.currentTarget)}>{t("关于与联系","About & contact")}</button>
       </>}/> }
     {mode==="text"&&<section className="adv-text-fallback">
@@ -886,12 +906,17 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         if(liveInspection&&["w","a","s","d","q","e"].includes(event.key.toLowerCase()))event.stopPropagation();
       }}>
       {project && projectPlace && (liveInspection && desktopLive
-        ? <ArchiveInspection project={project} place={projectPlace} locale={locale} onClose={()=>closeDialog("project")}
+        ? <ArchiveInspection project={project} place={projectPlace} locale={locale} recovered={found.includes(project.id)} onClose={()=>closeDialog("project")}
             onRotate={radians=>controls.current?.rotateInspection(radians)} onStageFraction={setInspectionFraction}/>
         : <TabletContents closeLabel={t("关闭作品","Close project")} onClose={()=>closeDialog("project")} heading={
-            <span className="adv-kicker">{projectPlace.number}　/　{isZh?projectPlace.label:projectPlace.en}</span>
+            <nav className="adv-works" aria-label={t("选择作品","Select a project")}>
+              {projects.map((work,i)=><button type="button" key={work.id} aria-pressed={work.id===project.id}
+                onClick={event=>{if(work.id!==project.id)openDialog("project",event.currentTarget,work.id);}}>
+                <small aria-hidden="true">0{i+1}</small>{work.name}
+              </button>)}
+            </nav>
           }>
-            <ProjectRecord project={project} place={projectPlace} locale={locale} recovered={found.includes(project.id)} />
+            <ProjectRecord key={project.id} project={project} place={projectPlace} locale={locale} recovered={found.includes(project.id)} />
           </TabletContents>
       )}
     </dialog>

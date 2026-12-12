@@ -120,6 +120,9 @@ test("looking up a project in the atlas and inspecting it at its station have di
   await expect(page.locator(".adv-hud")).toBeHidden();
   const marker=page.locator(".adventure-canvas canvas");
   const position=await marker.getAttribute("data-position");
+  await archive.getByRole("button",{name:"向右移动"}).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(archive.locator(".adv-sample-track")).toHaveAccessibleName(/第 5 格/);
   await archive.getByRole("button",{name:"向右旋转"}).click();
   await page.keyboard.press("ArrowLeft");
   // Keep the next animation frame pending long enough to place focus as a
@@ -687,9 +690,15 @@ test("the title offers work and contact before play, and H clears the scene with
   await expect(page.locator(".adv-dialog--about a[href^='mailto:']")).toBeVisible();
   await page.keyboard.press("Escape");
   await gate.getByRole("button",{name:"查看作品"}).click();
-  await page.locator(".adv-map-list__view").first().click();
+  await expect(page.locator(".adv-dialog--map")).toBeHidden();
+  const work = page.locator(".adv-dialog--project");
+  await expect(work.getByRole("heading", {name:"PainBomber"})).toBeVisible();
+  await work.getByRole("button", {name:"开始 3 秒倒计时"}).click();
+  await work.getByRole("button", {name:"我去干活了"}).click();
+  await expect(work.getByRole("button", {name:"开始 3 秒倒计时"})).toBeVisible();
   await expect(page.locator(".adv-dialog--project").getByRole("link",{name:"打开项目"})).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(gate.getByRole("button",{name:"查看作品"})).toBeFocused();
   await gate.getByRole("button",{name:"跳过序章"}).click();
   await expect(page.locator(".adv-summon")).toBeVisible({timeout:45_000});
   await page.keyboard.press("h");

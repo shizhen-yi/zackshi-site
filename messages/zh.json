@@ -155,21 +155,21 @@
         {
           "name": "PainBomber",
           "type": "iOS / SwiftUI",
-          "summary": "伪装成聊天框的自我监督工具，用通知、震动、Live Activity 和 AI 文案把人拉回待办。",
+          "summary": "像发消息一样写下待办，给自己定个截止时间。到点还没动手，锁屏上就会出现一句为你写的提醒。",
           "image": "/images/projects/painbomber-icon.png",
           "href": "https://github.com/shizhen-yi/PainBomber"
         },
         {
           "name": "智记 Zhiji",
           "type": "AI Notes / Web",
-          "summary": "把随手一句话解析成结构化日程的个人备忘录，支持 AI 解析、月历视图和 Supabase 同步。",
+          "summary": "一句话里可以有好几件事。智记用 AI 拆出时间和任务，排进日历，点开事项还能找回原话。",
           "image": "/images/projects/zhiji-icon.png",
           "href": "https://github.com/shizhen-yi/zhiji-public"
         },
         {
           "name": "VirtualPad",
-          "type": "iOS + WebSocket",
-          "summary": "手机扫码连接 PC 大屏，把手机变成网页游戏手柄，支持 P1/P2 加入和经典游戏同屏操作。",
+          "type": "WebRTC / Socket.IO",
+          "summary": "用手机扫电脑上的二维码，手机就变成游戏手柄。两个人可以各用一部手机，在同一块屏幕上玩。",
           "image": "/images/projects/virtualpad-icon.png",
           "href": "https://github.com/shizhen-yi/VirtualPad"
         }

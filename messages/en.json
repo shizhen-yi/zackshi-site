@@ -205,21 +205,21 @@
         {
           "name": "PainBomber",
           "type": "iOS / SwiftUI",
-          "summary": "A self-accountability iOS app disguised as a chat UI, using notifications, haptics, Live Activity, and AI copy to pull the user back to tasks.",
+          "summary": "Type a task like a chat message and set a deadline. If you get sidetracked, a personal reminder appears on your lock screen.",
           "image": "/images/projects/painbomber-icon.png",
           "href": "https://github.com/shizhen-yi/PainBomber"
         },
         {
           "name": "Zhiji",
           "type": "AI Notes / Web",
-          "summary": "A lightweight personal memo app that turns one casual sentence into structured schedules with AI parsing, calendar views, and Supabase sync.",
+          "summary": "Write several plans in one sentence. Zhiji uses AI to put each task on your calendar and keeps the original note a tap away.",
           "image": "/images/projects/zhiji-icon.png",
           "href": "https://github.com/shizhen-yi/zhiji-public"
         },
         {
           "name": "VirtualPad",
-          "type": "iOS + WebSocket",
-          "summary": "A phone-as-controller web project where users scan a QR code to join a PC game hub as P1/P2 and play classic games together.",
+          "type": "WebRTC / Socket.IO",
+          "summary": "Scan a QR code on a computer to turn your phone into a controller. Two players can share one screen, each using their own phone.",
           "image": "/images/projects/virtualpad-icon.png",
           "href": "https://github.com/shizhen-yi/VirtualPad"
         }
