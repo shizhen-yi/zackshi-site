@@ -4,6 +4,7 @@ import {RGBA_ASTC_6x6_Format, RGBA_ASTC_8x8_Format, RGBA_ASTC_10x10_Format} from
 import {loadCompressedWorldMap} from '../../world/adventure/compressed-world-textures';
 
 const supported = {ground:true, rockScans:true};
+const compactSupported = {...supported, compact:true};
 const boulder = '/models/adventure/rock-scans/boulder_01/textures/boulder_01';
 const escarpment = '/models/adventure/rock-scans/rock_face_01/textures/rock_face_01';
 
@@ -43,6 +44,67 @@ describe('native world texture formats', () => {
     const bytes = vi.fn();
 
     expect(await loadCompressedWorldMap(boulder + '_diff_2k_runtime.webp', new AbortController().signal, bytes, supported)).toBeUndefined();
+    expect(bytes).not.toHaveBeenCalled();
+  });
+
+  it('requests and parses only the existing 1024-and-smaller mips', async () => {
+    const url = '/textures/ground-gpu/stone-color.ktx';
+    const asset = readFileSync(new URL('../../public' + url, import.meta.url));
+    const blockSize = 6;
+    let suffixBytes = 0;
+    for (let width = 1024; width >= 1; width /= 2) suffixBytes += 4 + Math.ceil(width / blockSize) ** 2 * 16;
+    const suffix = asset.subarray(asset.length - suffixBytes);
+    const request = vi.fn(() => Promise.resolve(new Response(suffix, {
+      status:206,
+      headers:{'Content-Range':`bytes ${asset.length - suffixBytes}-${asset.length - 1}/${asset.length}`},
+    })));
+    const bytes = vi.fn();
+    vi.stubGlobal('fetch', request);
+
+    const texture = await loadCompressedWorldMap('/textures/rock-01/rock_01_diff_2k.jpg', new AbortController().signal, bytes, compactSupported);
+
+    expect(request).toHaveBeenCalledWith(url, {signal:expect.any(AbortSignal), cache:'force-cache', headers:{Range:`bytes=-${suffixBytes}`}});
+    expect(texture?.width).toBe(1024);
+    expect(texture?.mipmaps.map(mip => mip.width)).toEqual([1024,512,256,128,64,32,16,8,4,2,1]);
+    expect(bytes).toHaveBeenCalledWith(suffixBytes);
+  });
+
+  it('uses the original full-response validation when a server ignores Range', async () => {
+    const url = '/textures/ground-gpu/stone-color.ktx';
+    const asset = readFileSync(new URL('../../public' + url, import.meta.url));
+    const request = vi.fn(() => Promise.resolve(new Response(new Uint8Array(asset), {status:200})));
+    const bytes = vi.fn();
+    vi.stubGlobal('fetch', request);
+
+    const texture = await loadCompressedWorldMap('/textures/rock-01/rock_01_diff_2k.jpg', new AbortController().signal, bytes, compactSupported);
+
+    expect(texture?.width).toBe(2048);
+    expect(texture?.mipmaps).toHaveLength(12);
+    expect(bytes).toHaveBeenCalledWith(asset.length);
+  });
+
+  it('rejects a compact response with an incorrect range or length', async () => {
+    const url = '/textures/ground-gpu/stone-color.ktx';
+    const asset = readFileSync(new URL('../../public' + url, import.meta.url));
+    const suffixBytes = asset.length - 64 - 28 - (Math.ceil(2048 / 6) ** 2 * 16 + 4);
+    const suffix = asset.subarray(asset.length - suffixBytes);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(suffix, {
+      status:206,
+      headers:{'Content-Range':`bytes 0-${suffixBytes - 1}/${asset.length}`},
+    }))));
+    const bytes = vi.fn();
+
+    expect(await loadCompressedWorldMap('/textures/rock-01/rock_01_diff_2k.jpg', new AbortController().signal, bytes, compactSupported)).toBeUndefined();
+    expect(bytes).not.toHaveBeenCalled();
+
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(suffix, {
+      status:206,
+      headers:{
+        'Content-Range':`bytes ${asset.length - suffixBytes}-${asset.length - 1}/${asset.length}`,
+        'Content-Length':String(suffixBytes - 1),
+      },
+    }))));
+    expect(await loadCompressedWorldMap('/textures/rock-01/rock_01_diff_2k.jpg', new AbortController().signal, bytes, compactSupported)).toBeUndefined();
     expect(bytes).not.toHaveBeenCalled();
   });
 

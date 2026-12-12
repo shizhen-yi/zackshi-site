@@ -75,6 +75,7 @@ export function createProgressiveTextures(
  let state:TextureStreamingSnapshot['state']='bootstrap';
  let resources:TextureStreamingSnapshot['resources']=[];
  let running:Promise<TextureStreamingSnapshot>|undefined;
+ let promote:(()=>Promise<TextureStreamingSnapshot>)|undefined;
  const snapshot=():TextureStreamingSnapshot=>({state,elapsedMs:Math.round(now()-createdAt),startedAtMs:startedAt,completed:resources.filter(r=>r.state==='full').length,total:resources.length,receivedBytes:resources.reduce((n,r)=>n+r.bytes,0),resources:resources.map(r=>({...r}))});
  const publish=(force=false)=>{if(disposed)return;if(force||now()-lastEmit>200){lastEmit=now();onChange?.(snapshot());}};
  // The manifest contains root-relative, same-origin asset paths only. Do not
@@ -111,7 +112,13 @@ export function createProgressiveTextures(
   return texture;
  };
  const start=(textures:readonly Texture[])=>{
-  if(running)return running;
+  if(running){
+   if(promote&&!compressedTextures?.compact&&!disposed){
+    running=running.then(promote);
+    promote=undefined;
+   }
+   return running;
+  }
   if(disposed)return Promise.resolve(snapshot());
   const targets=new Map<string,Texture[]>();
   for(const texture of new Set(textures)){
@@ -148,6 +155,8 @@ export function createProgressiveTextures(
       : undefined;
      const onBytes = (bytes:number) => {if(!disposed){resource.bytes=bytes;publish();}};
      const gpuMap = compressedTextures ? await loadCompressedWorldMap(resource.url,controller.signal,onBytes,compressedTextures) : undefined;
+     // Keep the resident compressed texture if the higher tier is unavailable.
+     if(resource.decodedKind==='compressed'&&!gpuMap){resource.state='full';continue;}
      const image = gpuMap ? {width:gpuMap.width,height:gpuMap.height} : await loadImage(resource.url,controller.signal,onBytes,decodeOptions);
      // A custom loader may resolve after its signal was aborted. Do not let a
      // timed-out result replace the bootstrap Source after the worker moved on.
@@ -186,11 +195,17 @@ export function createProgressiveTextures(
     }finally{clearTimeout(timer);controllers.delete(controller);publish(true);}
    }
   };
-  running=Promise.all(Array.from({length:Math.max(1,Math.min(4,concurrency))},worker)).then(()=>{
+  const run=()=>Promise.all(Array.from({length:Math.max(1,Math.min(4,concurrency))},worker)).then(()=>{
    if(!disposed){state=resources.every(r=>r.state==='full')?'full':'partial';publish(true);}
    return snapshot();
   });
-  return running;
+  if(compressedTextures?.compact)promote=async()=>{
+   if(disposed)return snapshot();
+   for(const r of resources)if(r.decodedKind==='compressed'&&r.decodedWidth===1024)r.state='queued';
+   cursor=0;state='streaming';
+   return run();
+  };
+  return running=run();
  };
  return {register,loadBootstrap,start,snapshot,dispose(){
   if(disposed)return;disposed=true;state='cancelled';

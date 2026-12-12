@@ -273,6 +273,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  const stageShadowPrograms=!(debug&&new URLSearchParams(location.search).get('shadow-prepare')==='reference');
  const useArrivalFoothillLod=!(debug&&new URLSearchParams(location.search).get('foothill-lod')==='reference');
  const compressedTextures=renderer.extensions.has('WEBGL_compressed_texture_astc') ? {
+   compact:!mobile&&!usesHighQuality(qualityMode),
    ground:!(debug&&new URLSearchParams(location.search).get('groundTextures')==='original'),
    rockScans:!(debug&&new URLSearchParams(location.search).get('scanTextures')==='original'),
  } : undefined;
@@ -677,6 +678,13 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  function setQuality(value:QualityMode){
   if(qualityMode===value)return;
   qualityMode=value;
+  if(compressedTextures&&!mobile){
+   if(!fullQualityStarted)compressedTextures.compact=!usesHighQuality(value);
+   else if(compressedTextures.compact&&usesHighQuality(value)){
+    compressedTextures.compact=false;
+    void world?.startFullQuality();
+   }
+  }
   qualityState=startingQuality(value);
   qualityElapsed=0;
   applyResolution(qualityState.ratio);
