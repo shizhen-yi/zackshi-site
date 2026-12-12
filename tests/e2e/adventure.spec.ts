@@ -112,6 +112,10 @@ test("looking up a project in the atlas and inspecting it at its station have di
   const radioReply = page.locator('.adv-storyline--signal[data-state="received"]');
   await expect(radioReply).toBeVisible({timeout:12_000});
   const reply = await radioReply.innerText();
+  const original=page.url();
+  const address=new URL(original);
+  address.searchParams.set("project","virtualpad");
+  const historyLength=await page.evaluate(()=>history.length);
   const atlas=await openMap(page);
   const atlasSlider=atlas.getByRole("slider");
   const assertPointerAlignment=async()=>{
@@ -139,6 +143,7 @@ test("looking up a project in the atlas and inspecting it at its station have di
   const entry=atlas.locator(".adv-map-list article").filter({hasText:"VirtualPad"});
   const viewButton=entry.getByRole("button",{name:"查看作品"});
   await viewButton.click();
+  await expect(page).toHaveURL(address.href);
   const archive=page.locator("dialog.adv-dialog--project");
   await expect(archive.getByRole("link",{name:"查看源码"})).toHaveAttribute("href",/VirtualPad$/);
   const author=archive.getByRole("button",{name:"联系 Zack"});
@@ -146,6 +151,7 @@ test("looking up a project in the atlas and inspecting it at its station have di
   await expect(page.locator(".adv-dialog--about")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(author).toBeFocused();
+  await expect(page).toHaveURL(address.href);
   await expect(archive.locator(".adv-inspection__stage")).toHaveCount(0);
   await expect(archive.locator(".adv-story-fragment")).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -153,6 +159,7 @@ test("looking up a project in the atlas and inspecting it at its station have di
   await expect(atlas).toBeVisible();
   await expect(atlasSlider).toHaveAttribute("aria-valuetext","记忆档案馆");
   await expect(viewButton).toBeFocused();
+  await expect(page).toHaveURL(original);
   await expect(page.locator(".adv-progress small")).toHaveText(/0 \/ 3/);
   await page.keyboard.press("Escape");
   await expect(atlas).toBeHidden();
@@ -162,6 +169,7 @@ test("looking up a project in the atlas and inspecting it at its station have di
   await page.keyboard.press("e");
   await expect(archive.locator(".adv-inspection__stage")).toBeVisible();
   await expect(archive.getByRole("heading",{name:"VirtualPad"})).toBeVisible();
+  await expect(page).toHaveURL(address.href);
   await expect(archive.locator(".adv-story-fragment")).toBeVisible();
   await expect(page.locator(".adv-hud")).toBeHidden();
   const marker=page.locator(".adventure-canvas canvas");
@@ -195,6 +203,8 @@ test("looking up a project in the atlas and inspecting it at its station have di
   await expect(archive).toBeHidden();
   await expect(page.locator(".adv-hud")).toBeVisible();
   await expect(marker).toHaveAttribute("data-position",position!);
+  await expect(page).toHaveURL(original);
+  expect(await page.evaluate(()=>history.length)).toBe(historyLength);
   await expect(page.locator(".adv-progress small")).toHaveText(/1 \/ 3/);
   const callLogTrigger = page.getByRole("button", {name:"查看灯塔通联记录"});
   await callLogTrigger.focus();

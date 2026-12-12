@@ -555,7 +555,9 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     return()=>{cancelAnimationFrame(restore);window.removeEventListener("popstate",navigate);};
   },[initialTextEdition,progress,selectEntry,openDialog]);
   useEffect(()=>{
-    if(!hydrated || (mode!=="title"&&!initialTextEdition) || mapOpen)return;
+    // Every open record has a shareable address. In the world, keep the
+    // atlas, player and camera local to this tab without adding history.
+    if(!hydrated)return;
     const url=new URL(location.href);
     const previous=url.searchParams.get("project");
     if(previous===projectOpen)return;
@@ -563,7 +565,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     else url.searchParams.delete("project");
     if(initialTextEdition&&projectOpen&&!previous)history.pushState({textPreview:true},"",url);
     else history.replaceState(history.state,"",url);
-  },[hydrated,initialTextEdition,mode,projectOpen,mapOpen]);
+  },[hydrated,initialTextEdition,projectOpen]);
   useEffect(() => progress.observe(newExpedition => {
     const ids = [...progress.found()].filter(id => productIds.includes(id as PlaceId));
     setFound(ids);
