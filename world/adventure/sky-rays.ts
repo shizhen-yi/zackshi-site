@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {coloredSurface, mergeParts, tint as tintGeometry} from './natural-geometry';
 
 const routes = [
   {x:-1.4,z:-7.2,y:7.25,rx:11.6,rz:10.2,lift:1.63,pace:.218,start:-.62,scale:1.42,color:'#7e9e95'},
@@ -10,16 +10,6 @@ const routes = [
   {x:-7,z:-43,y:17.7,rx:20,rz:13,lift:2.6,pace:.137,start:5.1,scale:1.61,color:'#637b82'},
 ] as const;
 const tau = Math.PI * 2;
-
-function flightGeometry(positions: number[], colors: number[], uv: number[], indices: number[]) {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  return geometry;
-}
 
 function wings() {
   const positions: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = [];
@@ -49,7 +39,7 @@ function wings() {
       }
     }
   }
-  return flightGeometry(positions,colors,uv,indices);
+  return coloredSurface(positions, colors, uv, indices);
 }
 
 function body() {
@@ -81,7 +71,7 @@ function body() {
       }
     }
   }
-  const inner=flightGeometry(positions,colors,uv,indices);
+  const inner=coloredSurface(positions, colors, uv, indices);
   const details=[inner];
   for(const side of [-1,1]){
     for(const [x,y,z,rx,ry,rz,shade] of [
@@ -90,11 +80,7 @@ function body() {
       [.289,.057,-.953,.008,.007,.009,'#e6f8df'],
     ] as const){
       const eye=new THREE.SphereGeometry(1,12,8).scale(rx,ry,rz).translate(side*x,y,z);
-      const vertices=eye.getAttribute('position').count, fill=new Float32Array(vertices*3);
-      tint.set(shade);
-      for(let index=0;index<vertices;index++)tint.toArray(fill,index*3);
-      eye.setAttribute('color',new THREE.BufferAttribute(fill,3));
-      details.push(eye);
+      details.push(tintGeometry(eye, shade));
     }
   }
   // Swept plates nest inside the varying thickness of the spine.
@@ -113,9 +99,7 @@ function body() {
     scute.setAttribute('color',new THREE.BufferAttribute(fill,3));
     details.push(scute);
   }
-  const joined=mergeGeometries(details);
-  details.forEach(part=>part.dispose());
-  return joined;
+  return mergeParts(details);
 }
 
 function membraneMaterial() {

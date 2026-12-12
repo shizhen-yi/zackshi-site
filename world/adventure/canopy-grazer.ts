@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {constrainMove} from './terrain';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {coloredSurface, mergeParts, tint} from './natural-geometry';
 import type {TerrainSampler} from './architectural-layout';
 
 type Slice = readonly [height: number, length: number, width: number, depth: number];
@@ -58,26 +58,12 @@ function loft(sections: readonly Slice[], hide: Hide, rows=28, ribs=26, darkenLi
       indices.push(hub,end?a:b,end?b:a);
     }
   }
-  return surface(positions,colors,uv,indices);
-}
-
-function surface(positions: number[],colors: number[],uv: number[],indices: number[]) {
-  const geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  return geometry;
+  return coloredSurface(positions, colors, uv, indices);
 }
 
 function tintedOval(color: string,x: number,y: number,z: number,sx: number,sy: number,sz: number) {
   const geometry=new THREE.SphereGeometry(1,12,8).scale(sx,sy,sz).translate(x,y,z);
-  const tint=new THREE.Color(color);
-  const colors=new Float32Array(geometry.attributes.position.count*3);
-  for(let i=0;i<colors.length;i+=3)tint.toArray(colors,i);
-  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
-  return geometry;
+  return tint(geometry, color);
 }
 
 // Each scute starts under the hide. The raised spine tapers to a horn-coloured lip.
@@ -133,21 +119,12 @@ function horn(side: number, hide: Hide) {
   const start=positions.length/3; positions.push(path[0].x,path[0].y,path[0].z); hide.back.toArray(colors,colors.length); uv.push(.5,0);
   const end=positions.length/3; positions.push(path[path.length-1].x,path[path.length-1].y,path[path.length-1].z); rim.toArray(colors,colors.length); uv.push(.5,1);
   for(let rib=0;rib<rings;rib++){indices.push(start,(rib+1)%rings,rib);const e=(path.length-1)*rings;indices.push(end,e+rib,e+(rib+1)%rings);}
-  return surface(positions,colors,uv,indices);
+  return coloredSurface(positions, colors, uv, indices);
 }
 
 function softEar(side: number) {
   const geometry=new THREE.SphereGeometry(1,12,8).scale(.066,.039,.165).rotateY(side*.81).rotateZ(side*.32).translate(side*.188,.138,-.009);
-  const colors=new Float32Array(geometry.attributes.position.count*3), tint=new THREE.Color('#41645e');
-  for(let i=0;i<colors.length;i+=3)tint.toArray(colors,i);
-  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
-  return geometry;
-}
-
-function combine(parts: THREE.BufferGeometry[]) {
-  const result=mergeGeometries(parts);
-  parts.forEach(geometry=>geometry.dispose());
-  return result;
+  return tint(geometry, '#41645e');
 }
 
 function grazerMaterial() {
@@ -204,7 +181,7 @@ export function createCanopyGrazers(
   const faceDetailMaterial=new THREE.MeshStandardMaterial({
     vertexColors:true,roughness:.72,envMapIntensity:.34,
   });
-  const eyes=combine([-1,1].flatMap(side=>[
+  const eyes=mergeParts([-1,1].flatMap(side=>[
     tintedOval('#171c19',side*.039,.027,-.549,.008,.006,.006),
     tintedOval('#263630',side*.137,.067,-.247,.029,.037,.051),
     tintedOval('#af975c',side*.159,.068,-.254,.009,.025,.033),
@@ -230,7 +207,7 @@ export function createCanopyGrazers(
       [1.028,.295,.307,.284],[1.04,.465,.282,.263],[1.052,.598,.188,.188],[1.045,.69,.064,.07],
     ],hide,44,36);
     // Sweep the shoulder scales down the ribcage. All plates share the body's draw.
-    const body=new THREE.Mesh(combine([
+    const body=new THREE.Mesh(mergeParts([
       torso,
       scute(0,1.355,-.455,.96),scute(0,1.358,-.28,1.1),
       scute(0,1.302,-.077,1.04),scute(0,1.265,.106,.87),
@@ -266,12 +243,12 @@ export function createCanopyGrazers(
         tintedOval('#16272f',side*.092,.141,-.181,.074,.037,.136),
       );
     }
-    const muzzle=new THREE.Mesh(combine(face),hideMaterial);
+    const muzzle=new THREE.Mesh(mergeParts(face),hideMaterial);
     muzzle.castShadow=muzzle.receiveShadow=true;
     // A broad muzzle pad, small nose, and raised ears give the silhouette a
     // believable grazing-animal profile instead of a painted-on face.
     const ears=[-1,1].map(softEar);
-    const faceDetails=combine([
+    const faceDetails=mergeParts([
       tintedOval('#4b4035',0,.001,-.484,.084,.057,.055),
       tintedOval('#1a292a',0,.017,-.518,.078,.04,.037),
       ...ears,
@@ -292,7 +269,7 @@ export function createCanopyGrazers(
       [.208,0,.071,.088],[.095,0,.142,.167],[-.042,0,.155,.165],[-.172,.005,.126,.131],
       [-.306,.009,.083,.093],[-foreLength,0,.075,.074],[-foreLength-.038,0,.051,.049],
     ],hide,27,24,true);
-    const lowerLeg=combine([loft([
+    const lowerLeg=mergeParts([loft([
       [.037,0,.056,.057],[-.045,.007,.077,.074],[-.137,.017,.07,.075],[-.27,.014,.047,.05],
       [-shinLength+.060,-.028,.065,.069],[-shinLength+.017,-.039,.067,.080],
     ],tendon,25,22,true),

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {coloredSurface, mergeParts} from './natural-geometry';
 import {MOUNTAIN_STREAMS,RIVER_FORKS,riverBankDistance} from './terrain';
 import {createForestVisibility} from './forest-visibility';
 import {plantSkyGrove, skyPlantCount} from './sky-gardens';
@@ -244,13 +244,7 @@ function shelfTreeGeometry(distant = false) {
       }
     }
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  return geometry;
+  return coloredSurface(positions, colors, uv, indices);
 }
 
 export function buildFoothillTreeGeometry(distant = false) {
@@ -340,17 +334,9 @@ export function buildFoothillTreeGeometry(distant = false) {
         }
       }
     }
-    const crown = new THREE.BufferGeometry();
-    crown.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-    crown.setAttribute('color',new THREE.Float32BufferAttribute(shades,3));
-    crown.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-    crown.setIndex(indices);
-    crown.computeVertexNormals();
-    parts.push(crown);
+    parts.push(coloredSurface(positions, shades, uv, indices));
   }
-  const tree = mergeGeometries(parts);
-  parts.forEach(part=>part.dispose());
-  return tree;
+  return mergeParts(parts);
 }
 
 function buildCliffCanopy(height: SampleHeight, basinHeight: SampleHeight, forestGeometry: THREE.BufferGeometry, cliffs?: THREE.BufferGeometry) {

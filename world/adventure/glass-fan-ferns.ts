@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {coloredSurface, mergeParts} from './natural-geometry';
 import type {TerrainSampler} from './architectural-layout';
 import {catchReturnWave,type ReturnWave} from './return-broadcast';
 import {LIVING_SIGNAL_VERTEX,type LivingSignal} from './living-signal';
@@ -114,13 +114,8 @@ function frond(fern: Fern, origin: THREE.Vector3, heading: number, size: number,
     }
     for(let i=0;i<topFaces;i+=3)indices.push(indices[i]+topCount,indices[i+2]+topCount,indices[i+1]+topCount);
   }
-  const geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  const geometry = coloredSurface(positions, colors, uv, indices);
   geometry.setAttribute('fernRoot',new THREE.Float32BufferAttribute(baseXZ,2));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
   return geometry;
 }
 
@@ -142,9 +137,7 @@ function prepareFernColony(colony: readonly Fern[], height: TerrainSampler): Pre
       stems.push(stalk(origin,branch,scale));
     }
   }
-  const fronds=mergeGeometries(blades), branches=mergeGeometries(stems);
-  blades.forEach(geometry=>geometry.dispose());
-  stems.forEach(geometry=>geometry.dispose());
+  const fronds = mergeParts(blades), branches = mergeParts(stems);
   // Include shader sway and the visitor reaction in the frustum bounds.
   fronds.computeBoundingSphere();
   fronds.boundingSphere!.radius+=.42;

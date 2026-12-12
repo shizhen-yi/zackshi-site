@@ -1,25 +1,11 @@
 import * as THREE from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {coloredSurface, mergeParts, tint} from './natural-geometry';
 import {CANOPY_SPRINGS,RIVER_FORKS} from './terrain';
 
 const riverBanks = RIVER_FORKS.map((course,index) => {
   const bank = course(index === 0 ? .963 : .901);
   return {x: bank.x + bank.width + .88, z: bank.z, rx: .58, rz: .86, count: 2};
 });
-
-function tint(geometry: THREE.BufferGeometry, color: string) {
-  const rgb = new THREE.Color(color), count = geometry.getAttribute('position').count;
-  const colors = new Float32Array(count * 3);
-  for (let index = 0; index < count; index += 1) rgb.toArray(colors, index * 3);
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  return geometry;
-}
-
-function join(parts: THREE.BufferGeometry[]) {
-  const geometry = mergeGeometries(parts);
-  parts.forEach(part => part.dispose());
-  return geometry;
-}
 
 function swiftGeometry() {
   const positions: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = [];
@@ -62,14 +48,8 @@ function swiftGeometry() {
     for(const tone of [deep,ink,gold,deep]){tone.toArray(colors,colors.length);uv.push(0,0);}
     indices.push(crest,crest+1,crest+3,crest+1,crest+2,crest+3);
   }
-  const wings = new THREE.BufferGeometry();
-  wings.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  wings.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  wings.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  wings.setIndex(indices);
-  wings.computeVertexNormals();
-  return join([
-    wings,
+  return mergeParts([
+    coloredSurface(positions, colors, uv, indices),
     tint(new THREE.SphereGeometry(1, 10, 6).scale(.078,.072,.34).translate(0,.045,-.015),'#102632'),
     // A compact shoulder/chest volume makes the wing root read into the neck
     // instead of disappearing as a flat seam behind the head.
@@ -221,7 +201,7 @@ export function buildBankSkippers(parent: THREE.Group, ground: (x:number,z:numbe
         .015,.011,.062,'#e09e53',0,-s*toe*.36,6));
     }
   }
-  const geometry = join(parts);
+  const geometry = mergeParts(parts);
   const habitats = [...CANOPY_SPRINGS.map(habitat=>({...habitat,count:3})),...riverBanks];
   const count = habitats.reduce((total,habitat)=>total+habitat.count,0);
   const extension=new THREE.InstancedBufferAttribute(new Float32Array(count),1);
