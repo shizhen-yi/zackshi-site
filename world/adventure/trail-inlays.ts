@@ -87,6 +87,8 @@ uniform vec4 uTrailSonar[${SONAR_MAX_PULSES}]; uniform vec2 uWayfinderPosition; 
             }
           }
         }
+        // A lasting amber glint identifies the selected fork between pulses.
+        totalEmissiveRadiance+=vec3(.64,.27,.045)*vSelectedTrail*step(.5,vFaceKind);
         totalEmissiveRadiance+=vec3(.95,.58,.20)*trailFlash*step(.5,vFaceKind)*.85;
         totalEmissiveRadiance+=vec3(.78,.91,1.)*guideFlash*step(.5,vFaceKind)*.72;
         if (uTrailReply.y>0. && vTrailReplyDistance>=0.) {

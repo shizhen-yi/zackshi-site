@@ -183,7 +183,8 @@ export function buildSkyRays(parent: THREE.Group, clock: {value:number}) {
   parent.add(flock);
   const pose=new THREE.Object3D(), look=new THREE.Vector3();
   let clearance=0;
-  return (time: number, dt: number, exploring: boolean) => {
+  const thermal=routes.map(()=>0);
+  return (time: number, dt: number, exploring: boolean, visitor?:THREE.Vector3) => {
     const previous=clearance;
     clearance=THREE.MathUtils.damp(clearance,exploring?0:1,1.55,dt);
     const drift=dt>0?(clearance-previous)/dt:0;
@@ -193,10 +194,16 @@ export function buildSkyRays(parent: THREE.Group, clock: {value:number}) {
       const wave=phase*1.73+index*.71;
       const x=route.x+route.rx*sn+clearance*escape;
       const z=route.z+route.rz*cs-clearance*(nearby?7:0);
-      const y=route.y+route.lift*Math.sin(wave);
+      // Rays in the upper flock ride the same updraft as the explorer.
+      // Leave an open lane below the saddle and pitch into the actual climb.
+      const before=thermal[index];
+      const lift=visitor && index>=2 ? THREE.MathUtils.smoothstep(visitor.y,14,31)*
+        (1-THREE.MathUtils.smoothstep(Math.hypot(visitor.x-x,visitor.z-z),14,48)) : 0;
+      thermal[index]=THREE.MathUtils.damp(before,lift*Math.max(0,(visitor?.y??0)-route.y-6),.86,dt);
+      const y=route.y+route.lift*Math.sin(wave)+thermal[index];
       const vx=route.rx*cs*route.pace+drift*escape;
       const vz=-route.rz*sn*route.pace-drift*(nearby?7:0);
-      const vy=route.lift*Math.cos(wave)*route.pace*1.73;
+      const vy=route.lift*Math.cos(wave)*route.pace*1.73+(dt>0?(thermal[index]-before)/dt:0);
       const lateral=vx*(-route.rz*cs*route.pace**2)-vz*(-route.rx*sn*route.pace**2);
       const bank=THREE.MathUtils.clamp(Math.atan2(lateral,(vx*vx+vz*vz)*1.15),-.62,.62);
       pose.position.set(x,y,z);

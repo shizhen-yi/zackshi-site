@@ -982,21 +982,41 @@ export function buildAlienBiome(
       const pollinators = buildPollinators(insects.length,clock);
       root.add(pollinators);
       wildlife = (time, player, dt, reveal) => {
-        updateRays(time,dt,Boolean(player));
+        updateRays(time,dt,Boolean(player),player);
         const wildlifeVisitor = reveal >= 1 ? player : undefined;
         updateSwifts(time,reveal,dt,wildlifeVisitor);
         updateSkippers(time,dt,wildlifeVisitor);
         updateGrazers(time,player);
-        updatePollinators(pollinators,time);
+        updatePollinators(pollinators,time,wildlifeVisitor);
       };
     },
   ];
+  // Route a few of the existing butterflies down the first path. No extra
+  // instances or draw pass. Once the signal is found they stay by the flowers.
+  const path=new THREE.CatmullRomCurve3([
+    [-3.4,17],[1.4,15],[3.9,9.4],[6,7.75],[9,7.4],[15,10]
+  ].map(([x,z])=>new THREE.Vector3(x,height(x,z)+1.12,z)));
+  const desktop=typeof matchMedia==='function'&&matchMedia('(min-width: 801px) and (pointer: fine)').matches;
+  let guiding=false, flightTime=0;
   const dummy = new THREE.Object3D();
-  function updatePollinators(pollinators: THREE.InstancedMesh, time: number) {
+  function updatePollinators(pollinators: THREE.InstancedMesh, time: number, visitor?:THREE.Vector3) {
     insects.forEach(({x,y,z,r,phase,size},i)=>{
       const t = time*(.52+(i%5)*.057)+phase;
       const bend = Math.sin(t*2+phase);
       dummy.position.set(x+Math.cos(t)*r,y+.65+(bend+1)*.46,z+Math.sin(t)*r);
+      if(guiding&&i<9){
+        const u=((flightTime+i*.31)%11)/11;
+        path.getPoint(u,dummy.position);
+        dummy.position.x+=.57*bend;
+        dummy.position.z+=.44*Math.sin(phase+t*3);
+        dummy.position.y+=.45*Math.sin(phase+time*3.8);
+        size*=1.72*Math.sin(Math.PI*u)**.45;
+      }
+      if(visitor){
+        const distance=dummy.position.distanceTo(visitor);
+        const rise=1-THREE.MathUtils.smoothstep(distance,1.3,3.6);
+        dummy.position.y+=rise*(1.4+.37*Math.sin(t*7));
+      }
       dummy.rotation.set(.28*Math.cos(2*t+phase),-t,.36*bend);
       dummy.scale.setScalar(size*3.05);
       dummy.updateMatrix();
@@ -1004,8 +1024,10 @@ export function buildAlienBiome(
     });
     pollinators.instanceMatrix.needsUpdate = true;
   }
-  function update(time: number, player?: THREE.Vector3, dt=0, reveal=1) {
+  function update(time: number, player?: THREE.Vector3, dt=0, reveal=1, firstFork=false) {
     if (!parent.visible) return;
+    guiding=desktop&&firstFork&&reveal>=1;
+    if(guiding)flightTime+=dt;
     clock.value = time;
     livingSignal?.update();
     springs?.update(time,player);

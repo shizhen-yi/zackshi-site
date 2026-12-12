@@ -53,6 +53,8 @@ export function createExplorerSightline() {
             float fade = (1. - smoothstep(core, edge, radius)) * foreground * uExplorerVisibility.y;
             // Dither the edge in the existing opaque pass. This keeps the
             // leaf depth and shadows without drawing sorted transparent plants.
+            // A leaf touching the lens should reveal the trail and its forks.
+            fade=max(fade,(1.-smoothstep(.24,1.28,plantDepth))*uExplorerVisibility.y);
             float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))));
             if (grain < fade) discard;
           }

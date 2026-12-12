@@ -835,7 +835,7 @@ export function buildEnvironment(scene: THREE.Scene,onProgress?:(value:number)=>
         guideTrail?.(playerPosition,found);
       }
       dressing?.update(time,cameraPosition,temporalViewportHeight);
-      biome?.update(time,playerPosition,dt,reveal.value);
+      biome?.update(time,playerPosition,dt,reveal.value,!found.size);
       if(landmarksReady)landmarks.update(time,found,surveyFocus,playerPosition,receiver);
       beacon?.update(time,dt,found,returnLit);
       broadcast.update(dt);
