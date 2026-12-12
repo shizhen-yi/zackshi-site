@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {Vector3} from 'three';
-import {FLIGHT, ValleyFlight} from '../../world/adventure/flight';
+import {FLIGHT, STATION_HEADING, ValleyFlight} from '../../world/adventure/flight';
+import {PLACES, terrainHeight} from '../../world/adventure/terrain';
 
 const empty = new Set<string>();
 const hold = (...keys: string[]) => new Set(keys);
@@ -15,6 +16,36 @@ function advance(flight: ValleyFlight, seconds: number, keys: ReadonlySet<string
 }
 
 describe('ValleyFlight', () => {
+  it.each(PLACES)('can commit to a landing at $id after takeoff', place => {
+    const origin=new Vector3(place.x,1,place.z+8);
+    const ride=new ValleyFlight(origin,.52);
+    expect(ride.landAtStation()).toBeUndefined();
+    advance(ride,FLIGHT.lift+.2);
+    expect(ride.readout().station).toBe(place.id);
+    expect(ride.landAtStation()).toBe(place.id);
+    expect(ride.readout().phase).toBe('landing');
+    ride.returnHome();
+    expect(ride.landAtStation()).toBeUndefined();
+    advance(ride,5);
+    const {x,y,z}=ride.position;
+    expect(Math.hypot(x-place.x,z-place.z)).toBeCloseTo(6.5);
+    expect(y).toBe(terrainHeight(x,z));
+    expect(Math.atan2(x-place.x,z-place.z)).toBeCloseTo(ride.yaw);
+    expect(ride.origin).toEqual(origin);
+    expect(Math.cos(ride.yaw-STATION_HEADING[place.id])).toBeCloseTo(1);
+  });
+
+  it('ignores a landing outside the station radius and during a recall', () => {
+    const ride=new ValleyFlight(new Vector3(0,0,20),0);
+    advance(ride,FLIGHT.lift+.2);
+    expect(ride.landAtStation()).toBeUndefined();
+    advance(ride,6);
+    expect(ride.readout().station).toBe('beacon');
+    ride.returnHome();
+    expect(ride.landAtStation()).toBeUndefined();
+    expect(ride.touchdown).toEqual(ride.origin);
+  });
+
   it('trades speed for altitude and lets a sprint outpace a dive', () => {
     function speedAfter(...keys: string[]) {
       const flight = new ValleyFlight(new Vector3(0, 1, 0), 0);

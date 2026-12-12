@@ -614,7 +614,8 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     openMap(false);
   };
   const storyTarget=nextObjective(frame,found);
-  const below=ride&&PLACES.find(p=>Math.hypot(frame.x-p.x,frame.z-p.z)<15);
+  const below=ride&&PLACES.find(p=>p.id===ride.station);
+  const descending=ride?.phase==="landing"||ride?.phase==="returning";
   const region=below?(isZh?below.label:below.en):t("翡翠星谷","Emerald Star Valley");
   const overProject=below&&projects.find(project=>project.id===below.id);
   const radio = fieldCall(locale);
@@ -633,7 +634,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     if (link?.dataset.visitProject) recordVisit(visitProjectAction("link",link.dataset.visitProject));
     if (link?.hasAttribute("data-visit-text")) recordVisit("text-edition-open");
     const control=target?.closest("button,a,[role=button],[role=radio],input[type=radio]") as HTMLButtonElement|HTMLAnchorElement|HTMLInputElement|null;if(control&&!control.hasAttribute("disabled")&&!(control instanceof HTMLInputElement&&control.disabled)&&control.getAttribute("aria-disabled")!=="true"&&!target?.closest(".adv-touch__buttons button:nth-child(3),.adv-ritual__gate"))controls.current?.atlasTick(control.closest(".adv-ritual") ? "entry" : undefined);}}>
-    <div className="adventure-canvas" ref={canvas} role="group" aria-label={t("三维世界","Three-dimensional world")} aria-describedby="adv-world-instructions" aria-hidden={mode!=="prologue"&&mode!=="explore"}/><p id="adv-world-instructions" className="adv-sr-only" hidden={mode==="text"}>{t("三维世界：使用 W A S D 移动，Shift 奔跑，空格跳跃，Q 扫描，E 交互，M 打开地图。移动鼠标照亮地形，按住拖动环顾。","Three-dimensional world: use W A S D to move, Shift to run, Space jump, Q scan, E interact, and M open the map. Move the pointer to illuminate the terrain; hold and drag to look around.")}{desktopLive&&t("按 F 召唤星翎或返航，A D 转向，W S 升降。H 隐藏或显示界面。","Press F to ride or return, A D to steer, W S to climb and dive. H toggles the interface.")}</p><div className="adv-vignette" />
+    <div className="adventure-canvas" ref={canvas} role="group" aria-label={t("三维世界","Three-dimensional world")} aria-describedby="adv-world-instructions" aria-hidden={mode!=="prologue"&&mode!=="explore"}/><p id="adv-world-instructions" className="adv-sr-only" hidden={mode==="text"}>{t("三维世界：使用 W A S D 移动，Shift 奔跑，空格跳跃，Q 扫描，E 交互，M 打开地图。移动鼠标照亮地形，按住拖动环顾。","Three-dimensional world: use W A S D to move, Shift to run, Space jump, Q scan, E interact, and M open the map. Move the pointer to illuminate the terrain; hold and drag to look around.")}{desktopLive&&t("按 F 召唤星翎或返航，A D 转向，W S 升降，飞近站点按 E 降落。H 隐藏或显示界面。","Press F to ride or return, A D to steer, W S to climb and dive, E to land near a station. H toggles the interface.")}</p><div className="adv-vignette" />
     {mode==="prologue"&&<section className="adv-gravity" aria-label={t("引力序章","Gravity prologue")} data-phase={prologuePhase}>
       <div className="adv-gravity__top"><span>{t("起源 / 01","GENESIS / 01")}</span><div><button className="adv-intro-sound" aria-label={muted?t("开启声音","Enable sound"):t("关闭声音","Mute sound")} onClick={toggleMute}><AdventureIcon name={muted?"sound-off":"sound-on"}/><span>{muted?t("开启声音","SOUND ON"):t("关闭声音","SOUND OFF")}</span></button><button disabled={pendingEntry==="land"} onClick={closePrologue}>{pendingEntry==="land"?t("山谷载入中","LOADING THE LAND"):t("直接探索","SKIP TO THE LAND")} <AdventureIcon name="external"/></button></div></div>
       <div className="adv-gravity__caption" aria-live="polite">
@@ -688,8 +689,8 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         {ride ? <div className="adv-air" data-phase={ride.phase} data-ending={ride.seconds<=7||undefined}>
           <strong>{region}</strong>
           {overProject && <div>{overProject.name}</div>}
-          <small>{ride.phase==="returning"?t("正在返航","Returning home"):ride.phase==="turning"?t("谷边气流 · 自动转向","Rim current · Turning back"):`${ride.altitude} m　 /　${ride.seconds} s`}</small>
-          <span><i style={{transform:`scaleX(${ride.seconds / 42})`}}/></span>
+          <small>{ride.phase==="landing"?t("正在降落","Landing"):ride.phase==="returning"?t("正在返航","Returning home"):ride.phase==="turning"?t("谷边气流 · 自动转向","Rim current · Turning back"):`${ride.altitude} m　 /　${ride.seconds} s`}</small>
+          {!descending&&<span><i style={{transform:`scaleX(${ride.seconds / 42})`}}/></span>}
         </div> : <div className="adv-hud__mission">
           <div className="adv-progress" role="status" aria-live="polite" aria-atomic="true">
             <button className="adv-call-trigger" type="button" onClick={event=>openCallLog(event.currentTarget)}
@@ -717,14 +718,17 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
           <button className="adv-desktop-pause" onClick={event=>openDialog("pause",event.currentTarget)} aria-label={t("打开暂停菜单","Open pause menu")}><AdventureIcon name="pause"/></button>
         </nav>
       </header>
-      {(desktopLive||flight)&&<button type="button" className="adv-summon" aria-keyshortcuts="F" disabled={ride?.phase==="returning"} onClick={e=>{e.currentTarget.blur();controls.current?.toggleFlight();}}>
+      {below&&!descending&&<button className="adv-nearby" aria-keyshortcuts="E" onClick={()=>controls.current?.interact()}>
+        <strong>{region}</strong><em>{t("按 E 降落","PRESS E TO LAND")}</em>
+      </button>}
+      {(desktopLive||flight)&&!descending&&<button type="button" className="adv-summon" aria-keyshortcuts="F" onClick={e=>{e.currentTarget.blur();controls.current?.toggleFlight();}}>
         <StarwingMark/>{flight==="loading"?t("正在呼唤…","Calling…"):ride?t("返回起点","Return home"):t("骑龙 · 星翎","Ride Starwing")} <kbd>F</kbd>
       </button>}
-      {ride?<div className="adv-controls adv-flight-keys">
+      {ride?(!descending&&<div className="adv-controls adv-flight-keys">
         <span><kbd>A D</kbd> {t("转向","Steer")}</span><span><kbd>W S</kbd> {t("升降","Rise / dive")}</span>
         <span><kbd>Shift</kbd> {t("加速","Boost")}</span><span>{t("拖动环顾","Drag to look")}</span>
         <span><kbd>H</kbd> {t("隐藏界面","Hide UI")}</span>
-      </div>:<>
+      </div>):<>
         {nearest&&canInteract&&<button className="adv-nearby" onClick={()=>controls.current?.interact()}>
           <strong>{isZh?nearest.label:nearest.en}</strong>
           <em>{nearest.id!=="beacon" ? t("按 E 查看作品","PRESS E TO INSPECT")
@@ -782,7 +786,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         <div className="adv-settings">
         <div className="adv-help">
           <strong>{t("操作说明","CONTROLS")}</strong>
-          {desktopLive&&<p><kbd>H</kbd> {t("隐藏或显示界面","Toggle interface")}　<kbd>F</kbd> {t("骑龙或返航。A / D 转向，W / S 升降，Shift 加速。42 秒后自动返航。","Call Starwing or return. A / D to steer, W / S to rise or dive, Shift to boost. Return after 42 seconds.")}</p>}
+          {desktopLive&&<p><kbd>H</kbd> {t("隐藏或显示界面","Toggle interface")}　<kbd>F</kbd> {t("骑龙或返航。A / D 转向，W / S 升降，Shift 加速。飞近站点按 E 降落，落地后再按 E 交互。42 秒后自动返航。","Call Starwing or return. A / D to steer, W / S to rise or dive, Shift to boost. Press E near a station to land, then E to interact. Return after 42 seconds.")}</p>}
           <p><kbd>W A S D</kbd> {t("移动","move")} · <kbd>SHIFT</kbd> {t("奔跑","run")} · <kbd>SPACE</kbd> {t("跳跃","jump")} · <kbd>Q</kbd> {t("扫描","scan")} · <kbd>E</kbd> {t("交互","interact")} · <kbd>M</kbd> {t("地图","map")}</p>
           <p>{t("移动鼠标照亮地形与装置，单击落点扫描。拖动环顾，滚轮调整镜头距离。","Point to illuminate terrain and instruments. Click to scan that spot, drag to look around, and scroll to adjust camera distance.")}</p>
         </div>

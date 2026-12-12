@@ -1,9 +1,25 @@
 import {MathUtils, Vector3} from 'three';
+import {PLACES, terrainHeight, type PlaceId, type Point} from './terrain';
 
 const {clamp, damp, lerp, smootherstep} = MathUtils;
 const angle = (a:number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const FLIGHT = {radius:46, floor:26, ceiling:48, cruise:35, duration:42, lift:2.6};
-export type FlightReadout = {phase:'rising'|'flying'|'turning'|'returning'; seconds:number; altitude:number};
+export type FlightReadout = {
+  phase:'rising'|'flying'|'turning'|'returning'|'landing';
+  seconds:number; altitude:number; station?:PlaceId;
+};
+
+// Angles in radians along the open trail at each forecourt. Leave a clear
+// camera boom behind the arrival point, including room for the shoulder.
+export const STATION_HEADING:Record<PlaceId,number> = {
+  virtualpad:4.18, zhiji:6.1, painbomber:6, beacon:0,
+};
+
+export function stationApproach(place:Point & {id:PlaceId}) {
+  const yaw=STATION_HEADING[place.id];
+  const x=place.x+6.5*Math.sin(yaw), z=place.z+6.5*Math.cos(yaw);
+  return new Vector3(x,terrainHeight(x,z),z);
+}
 
 /** One thermal above the basin. Hold the exact departure point, including its terrain height. */
 export class ValleyFlight {
@@ -21,6 +37,7 @@ export class ValleyFlight {
   tilt=0;
   turning=false;
   private returning?:{point:Vector3; yaw:number; time:number; approach:number};
+  private destination?:{id:PlaceId; point:Vector3};
   private recall=false;
   private vertical=0;
 
@@ -31,10 +48,27 @@ export class ValleyFlight {
   }
 
   returnHome() { this.recall=true; }
+  get touchdown() { return this.destination?.point ?? this.origin; }
+  get landingAt() { return this.destination?.id; }
+
+  private stationInReach() {
+    if (this.recall || this.time < FLIGHT.lift) return;
+    const {x,z}=this.position;
+    return PLACES.find(p=>Math.hypot(x-p.x,z-p.z)<15);
+  }
+
+  landAtStation() {
+    const place=this.stationInReach();
+    if (!place) return;
+    this.destination={id:place.id,point:stationApproach(place)};
+    this.recall=true;
+    return place.id;
+  }
 
   readout():FlightReadout {
     return {
-      phase:this.recall?'returning':this.time<FLIGHT.lift?'rising':this.turning?'turning':'flying',
+      station:this.landingAt??this.stationInReach()?.id,
+      phase:this.destination?'landing':this.recall?'returning':this.time<FLIGHT.lift?'rising':this.turning?'turning':'flying',
       seconds:Math.max(0, Math.ceil(FLIGHT.duration-this.time)), altitude:Math.round(this.position.y)
     };
   }
@@ -42,11 +76,11 @@ export class ValleyFlight {
   /** Returns true after touchdown. No simulation clocks or timers advance while paused. */
   step(dt:number, keys:ReadonlySet<string>, dragging:boolean) {
     this.time+=dt;
-    const p=this.position, t=this.time, {floor, ceiling, radius, lift}=FLIGHT;
+    const p=this.position, target=this.touchdown, t=this.time, {floor, ceiling, radius, lift}=FLIGHT;
     const rise=smootherstep(t,0,lift);
     if(t>=FLIGHT.duration)this.recall=true;
     if(this.recall && !this.returning && t>=lift) {
-      const distance=Math.hypot(p.x-this.origin.x,p.z-this.origin.z);
+      const distance=Math.hypot(p.x-target.x,p.z-target.z);
       this.returning={point:p.clone(),yaw:this.yaw,time:t,approach:Math.max(.6,distance/15)};
     }
     const home=this.returning;
@@ -55,16 +89,17 @@ export class ValleyFlight {
       const age=t-home.time;
       const glide=smootherstep(age,0,home.approach);
       const land=smootherstep(age,home.approach,home.approach+lift);
-      p.lerpVectors(home.point,this.origin,glide);
-      p.y=lerp(lerp(home.point.y,FLIGHT.cruise,glide),this.origin.y,land);
-      const bearing=Math.atan2(home.point.x-this.origin.x,home.point.z-this.origin.z);
+      p.lerpVectors(home.point,target,glide);
+      p.y=lerp(lerp(home.point.y,FLIGHT.cruise,glide),target.y,land);
+      const bearing=Math.atan2(home.point.x-target.x,home.point.z-target.z);
       const aim=home.yaw+angle(bearing-home.yaw)*smootherstep(age,0,Math.min(1.9,home.approach))*smootherstep(home.approach,.6,1.8);
-      this.yaw=aim+angle(this.initialYaw-aim)*smootherstep(age,home.approach,home.approach+1.8);
+      const heading=this.destination?STATION_HEADING[this.destination.id]:this.initialYaw;
+      this.yaw=aim+angle(heading-aim)*smootherstep(age,home.approach,home.approach+1.8);
       climb=-Math.sin(land*Math.PI);
       this.height=1-land;
       this.speed=damp(this.speed,0,2,dt);
-      this.spread=1-smootherstep(land,.62,1);
-      if(land===1){p.copy(this.origin);return true;}
+      this.spread=smootherstep(this.height,.006,.17);
+      if(land===1){p.copy(target);return true;}
     }else{
       this.height=rise;
       this.spread=smootherstep(t,.08,1.06);

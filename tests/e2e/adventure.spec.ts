@@ -623,6 +623,34 @@ test("Starwing loads on request, pauses in flight, and lands without discovering
   expect(requests).toHaveLength(1);
 });
 
+test("Starwing can land at a project and open its exhibit on a second interaction", async ({page}) => {
+  await beginAdventure(page);
+  const canvas=page.locator(".adventure-canvas canvas");
+  const panel=page.locator(".adv-air");
+  await page.keyboard.press("f");
+  await expect(panel).toHaveAttribute("data-phase","flying",{timeout:25_000});
+  await page.keyboard.down("d");
+  await expect.poll(async()=>Number((await canvas.getAttribute("data-position"))?.split(",")[0]),
+    {intervals:[60]}).toBeGreaterThan(4.3);
+  await page.keyboard.up("d");
+  const land=page.getByRole("button",{name:/双界控制台.*降落/});
+  await expect(land).toBeVisible({timeout:10_000});
+  await page.keyboard.press("e");
+  await expect(panel).toHaveAttribute("data-phase","landing");
+  await expect(land).toHaveCount(0);
+  await expect(panel).toHaveCount(0,{timeout:15_000});
+  const [x,,z]=(await canvas.getAttribute("data-position"))!.split(",").map(Number);
+  expect(Math.hypot(x-24,z-15)).toBeCloseTo(6.5,2);
+  expect(x).toBeLessThan(24);
+  expect(z).toBeLessThan(15);
+  await expect(page.locator(".adv-progress small")).toHaveText(/1 \/ 3/);
+  const exhibit=page.locator(".adv-dialog--project .adv-inspection__stage");
+  await expect(exhibit).toHaveCount(0);
+  await page.keyboard.press("e");
+  await expect(exhibit).toBeVisible();
+  await expect(page.getByRole("heading",{name:"VirtualPad"})).toBeVisible();
+});
+
 test("the title offers work and contact before play, and H clears the scene without pausing it", async ({page})=>{
   await page.goto("/zh?debug=1",{waitUntil:"domcontentloaded"});
   const gate = page.locator(".adv-ritual[data-enter-gate][data-hydrated]");

@@ -12,7 +12,7 @@
 
 在雨林谷心的平地按 **F** 或点击「骑龙 · 星翎」。星翎会自动向前滑翔，爬升时减速，俯冲时加速。用 **A / D** 转向、**W / S** 升降、**Shift** 加速，按住鼠标拖动可以环顾。再次按 **F** 可以提前返航，**Esc** 会暂停飞行和计时。
 
-本轮巡航高度为 26 至 48 米，飞行半径为 46 米。靠近谷边时星翎会自行转向，42 秒后自动返回起点。经过作品上空会显示作品名称，落地后仍可按 **E** 查看档案。飞行坐骑仅在首次召唤时加载。
+本轮巡航高度为 26 至 48 米，飞行半径为 46 米。靠近谷边时星翎会自行转向，42 秒后自动返回起点。飞到站点水平距离 15 米以内，按 **E** 降落，再按 **E** 查看作品或操作灯塔。飞过不会解锁作品，落地才会记录。飞行坐骑仅在首次召唤时加载。
 
 ![星翎越过雨林的实机画面](docs/starwing-flight.jpg)
 
@@ -59,6 +59,6 @@
 
 ## English
 
-This development branch of Zack Shi’s bilingual 3D portfolio lets you browse projects from the title screen or explore the rainforest. Press **F** to ride Starwing or return home, **M** for the map and **H** to toggle the interface. Flights last up to 42 seconds before automatic recall.
+This development branch of Zack Shi’s bilingual 3D portfolio lets you browse projects from the title screen or explore the rainforest. Press **F** to ride Starwing or return home, **M** for the map and **H** to toggle the interface. Press **E** near a station to land and **E** again to interact. Flying over a project does not unlock it. Flights last up to 42 seconds before automatic recall.
 
 Run npm ci, copy .env.example to .env.local, then start with npm run dev. Visit /en or /zh. Visit analytics is disabled by default. The repository is source-available for personal study and attributed non-commercial reference. Publishing this site as your own portfolio, commercial use, template resale, and redistribution are prohibited without written permission. Third-party assets keep their original licenses. See [LICENSE](LICENSE).
