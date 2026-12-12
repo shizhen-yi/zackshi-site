@@ -300,6 +300,33 @@ test("rejecting asynchronous default audio output falls back to a running mixer"
   expect(await page.evaluate(() => (window as unknown as {__entryAudioProbe: {count: () => number}}).__entryAudioProbe.count())).toBe(2);
 });
 
+test("a silent visit defers sound until enabled in pause and resumes without movement", async ({page}) => {
+  await page.addInitScript(() => localStorage.setItem("zackshi.muted","1"));
+  const sounds: string[] = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (path.includes("/recorded-") || path.startsWith("/audio/intro/")) sounds.push(path);
+  });
+  await page.goto("/zh?debug=1", {waitUntil:"domcontentloaded"});
+  await skipMetalOpening(page);
+  const canvas = page.locator(".adventure-canvas canvas");
+  await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout:45_000});
+  await page.keyboard.press("Escape");
+  const menu = page.locator(".adv-dialog--pause");
+  await expect(menu).toBeVisible();
+  expect(sounds).toEqual([]);
+  await menu.getByRole("button",{name:"开启声音"}).click();
+  await expect(menu.getByRole("button",{name:"关闭声音"})).toBeVisible();
+  await expect(canvas).toHaveAttribute("data-audio","locked");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(canvas).toHaveAttribute("data-audio","running");
+  await expect.poll(() => sounds.filter(path => path.includes("recorded-rainforest"))).toHaveLength(1);
+  for (const clip of ["wind", "cues"]) {
+    expect(sounds.filter(path => path.includes("recorded-"+clip))).toHaveLength(1);
+  }
+});
+
 test("the sound gate unlocks one mixer reused through holding, landing and pause", async ({page}) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));

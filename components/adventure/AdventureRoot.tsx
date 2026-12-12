@@ -260,16 +260,15 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     setProjectOpen(name==="project"?projectId??null:null);
     setPauseOpen(name==="pause");
   },[recordVisit,selectEntry]);
-  const prepareValley=useCallback(()=>{
-    setWorldRequested(true);
-    void recordedSound("cues").catch(() => {});
-    void recordedSound("wind").catch(() => {});
-    void preloadIntroRecordings();
-  },[]);
+  // Optional score overrides need a head start. The mixer requests the
+  // regular wind and cues only when the visitor chooses sound.
+  useEffect(()=>{
+    if(worldRequested&&!muted)void preloadIntroRecordings();
+  },[worldRequested,muted]);
   const closeDialog=useCallback((name:DialogName)=>{
-    if(name==="project"&&!worldRequested)prepareValley();
+    if(name==="project")setWorldRequested(true);
     if(name==="map"){setMapOpen(false);setAtlasArchive(false);}if(name==="about")setAboutOpen(false);if(name==="project"){setLiveInspection(false);setProjectOpen(null);}if(name==="pause"){setPauseOpen(false);setRestartConfirm(false);}
-  },[prepareValley,worldRequested]);
+  },[]);
   const closeAllDialogs=useCallback((restore=false)=>{setMapOpen(false);setAboutOpen(false);setProjectOpen(null);setLiveInspection(false);setPauseOpen(false);setRestartConfirm(false);setAtlasArchive(false);if(restore)restoreModalFocus();else modalOpener.current=null;},[restoreModalFocus]);
   const openMap=useCallback((open:boolean,opener?:HTMLElement)=>{
     if (!open) { closeDialog("map"); return; }
@@ -496,11 +495,11 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
           openDialog("project",document.querySelector<HTMLButtonElement>(".adv-ritual [data-work]")??undefined,direct);
           return;
         }
-        prepareValley();
+        setWorldRequested(true);
       }
     });
     return()=>cancelAnimationFrame(restore);
-  },[closeAllDialogs,progress,selectEntry,openDialog,prepareValley]);
+  },[closeAllDialogs,progress,selectEntry,openDialog]);
   useEffect(()=>{
     if(!hydrated || mode!=="title")return;
     const url=new URL(location.href);

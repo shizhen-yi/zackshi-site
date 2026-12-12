@@ -74,7 +74,7 @@ export function createAdventureAudio(canvas: HTMLCanvasElement, takeEntryAudio?:
   let introActive = false, introStartPending = false;
   let introReleased=false, introFull=false, introSettled=false, introFlight=false, introArriving=false;
   let ambienceBus: GainNode | undefined;
-  let muted = false, disposed = false, paused = false;
+  let muted = false, disposed = false, paused = false, startOnResume = false;
   let airProgress = 0, inValley = false, generation = 0, lastTick = -Infinity, ticks = 0;
   let stoneIndex = 0, earthIndex = 0, springIndex = 0;
   let springRequested = false;
@@ -407,8 +407,10 @@ export function createAdventureAudio(canvas: HTMLCanvasElement, takeEntryAudio?:
         cancelOpening();
       }
       if (context && master) master.gain.setTargetAtTime(value ? 0 : MASTER_LEVEL, context.currentTime, .04);
-      try { localStorage.setItem('zackshi.muted', value ? '1' : '0'); } catch {}
-      if (!value) void unlock();
+      // A silent visit may have no mixer yet. Honor the menu choice on
+      // resume without starting the wind while the world is paused.
+      startOnResume = !value && paused;
+      if (!value && !paused) void unlock();
     },
     pause(value: boolean) {
       paused = value;
@@ -417,9 +419,10 @@ export function createAdventureAudio(canvas: HTMLCanvasElement, takeEntryAudio?:
         grain?.release();
       }
       if (document.hidden) void uiContext?.suspend().catch(() => {});
-      if (context && !disposed) {
-        if (value) void context.suspend().catch(() => {});
-        else if (!muted) void unlock();
+      if (value) void context?.suspend().catch(() => {});
+      else if (context || startOnResume) {
+        startOnResume = false;
+        void unlock();
       }
     },
     dispose() {
