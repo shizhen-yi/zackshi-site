@@ -41,7 +41,7 @@ const placePoint=(x:number,z:number)=>({x:svgNumber(50+x*atlasScale),y:svgNumber
 const nearestAngle=(value:number)=>PLACES.reduce((best,place)=>Math.abs(wrap(placeAngle(place.x,place.z)-value))<Math.abs(wrap(placeAngle(best.x,best.z)-value))?place:best,PLACES[0]);
 const angularPlaces=[...PLACES].sort((a,b)=>placeAngle(a.x,a.z)-placeAngle(b.x,b.z));
 
-function atlasMarkerIcon(id: PlaceId) {
+export function atlasMarkerIcon(id: PlaceId) {
   if (id === "painbomber") return <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.7"/><circle cx="10" cy="10" r="2.1"/><path d="M10 1.7v3M10 15.3v3M1.7 10h3M15.3 10h3"/></svg>;
   if (id === "zhiji") return <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 1.8 6.1 4v8.4L10 18.2l-6.1-4V5.8z"/><path d="M6.4 7.1h7.2M6.4 10h7.2M6.4 12.9h4.2"/></svg>;
   if (id === "virtualpad") return <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.4" y="4" width="8.4" height="11.8" rx="1"/><rect x="9.2" y="4" width="8.4" height="11.8" rx="1"/><path d="M5.2 7.2h2.8M12 7.2h2.8M5.2 10h2.8M12 10h2.8"/></svg>;

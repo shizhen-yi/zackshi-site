@@ -3,7 +3,7 @@ import type {PlaceId} from './terrain';
 import type {QualityMode} from './quality';
 import type {ProloguePhase} from './prologue';
 export type OpeningPointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>;
-export type AdventureFrame={x:number;z:number;heading:number;nearest:PlaceId|null;distance:number;moving:boolean;mode:'title'|'prologue'|'explore'|'finale';fps:number};
+export type AdventureFrame={x:number;z:number;heading:number;nearest:PlaceId|null;journey:PlaceId|null;distance:number;moving:boolean;mode:'title'|'prologue'|'explore'|'finale';fps:number};
 export type FlightStatus = import('./flight').FlightReadout | 'loading' | null;
 export interface AdventureOptions {
  onFlight?:(state:FlightStatus)=>void;

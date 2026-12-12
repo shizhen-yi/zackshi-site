@@ -1190,10 +1190,15 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   journey=undefined;const id=journeyDestination;journeyDestination=null;player.visible=true;contact.visible=true;
   announceArrival(id);
  }
+ function notifyFrame(moving=false){
+  if(frameNotifier.notify({x:player.position.x,z:player.position.z,heading:flight?.yaw??yaw,
+   nearest:flight?null:nearest,distance:nearestDistance,journey:journeyDestination,moving,mode,fps}))uiUpdates++;
+ }
  function announceArrival(id:PlaceId){
   markFound(id);
   audio.play('scan');
   updateNearest();
+  notifyFrame();
   options.onSecret('');
  }
  function stationView(id:PlaceId,point:THREE.Vector3,eye:THREE.Vector3,aim:THREE.Vector3){
@@ -1229,8 +1234,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   journeyDestination=id;clearInput();player.visible=false;contact.visible=false;
   // The departure landmark is no longer usable during the flight.
   nearest=null;nearestDistance=Infinity;
-  if(frameNotifier.notify({x:player.position.x,z:player.position.z,heading:yaw,nearest,distance:nearestDistance,moving:false,mode,fps}))uiUpdates++;
-  const departure=options.locale==='zh'?`正在前往：${place.label}`:`Travelling to ${place.en}`;options.onSecret(departure);
+  notifyFrame();
+  options.onSecret('');
  }
  function hideParticles(){prologue?.hide();}
  const prologueBlack=new THREE.Color('#05070b'),landSky=new THREE.Color('#647f95');
@@ -2183,7 +2188,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   // step; otherwise a 10fps device takes twice as long to shed GPU work.
   qualityElapsed+=Math.min(realDt,1);
   if(qualityMode==='auto'&&qualityElapsed>=1){const next=sampleQuality(qualityState,fps,qualityElapsed,Math.min(devicePixelRatio,maxDpr));qualityElapsed=0;const ratioChanged=next.ratio!==qualityState.ratio,particlesChanged=next.particleScale!==qualityState.particleScale;qualityState=next;if(ratioChanged)applyResolution(next.ratio);else if(particlesChanged)prologue?.setParticleBudget(next.particleScale,qualityMode);}
-  frameTick+=dt;if(frameTick>.1){frameTick=0;if(frameNotifier.notify({x:player.position.x,z:player.position.z,heading:flight?.yaw??yaw,nearest:flight?null:nearest,distance:nearestDistance,moving,mode,fps}))uiUpdates++;}
+  frameTick+=dt;if(frameTick>.1){frameTick=0;notifyFrame(moving);}
   if(debugFrame){canvas.dataset.uiUpdates=String(uiUpdates);canvas.dataset.journey=journeyDestination??'';canvas.dataset.journeyProgress=journey?(journey.elapsed/journey.duration).toFixed(3):'1';}
   if(debugFrame)canvas.dataset.input=JSON.stringify({keys:[...keys].filter(code=>movementCodes.has(code)),stick,sprint,pointer:activePointer,yaw,pitch,events:inputEvents});
   if(debugFrame){canvas.dataset.position=player.position.toArray().map(n=>n.toFixed(3)).join(',');canvas.dataset.animation=currentAction;canvas.dataset.fps=String(fps);canvas.dataset.found=[...found].join(',');canvas.dataset.mode=mode;canvas.dataset.triangles=String(renderer.info.render.triangles);canvas.dataset.calls=String(renderer.info.render.calls);canvas.dataset.quality=qualityMode;canvas.dataset.ratio=String(renderer.getPixelRatio());canvas.dataset.audio=audio.state();}

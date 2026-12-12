@@ -6,7 +6,7 @@ import {useTranslations} from "next-intl";
 import {LoadingRitual} from "./LoadingRitual";
 import {useVisitEvents} from "./useVisitEvents";
 import {PrologueCharge} from "./PrologueCharge";
-import {FieldAtlas} from "./FieldAtlas";
+import {atlasMarkerIcon,FieldAtlas} from "./FieldAtlas";
 import {prepareWordmark} from "@/world/adventure/prepare-wordmark";
 import {prepareOpeningTypeface} from "@/world/adventure/intro-typeface";
 import {prologueParticleCount} from "@/world/adventure/formation";
@@ -205,7 +205,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   const [cleanView,setCleanView]=useState(false);
   const [flight,setFlight]=useState<FlightStatus>(null);
   const ride=flight==="loading"?null:flight;
-  const [frame,setFrame]=useState<AdventureFrame>({x:0,z:20,heading:0,nearest:null,distance:99,moving:false,mode:"title",fps:0});
+  const [frame,setFrame]=useState<AdventureFrame>({x:0,z:20,heading:0,nearest:null,journey:null,distance:99,moving:false,mode:"title",fps:0});
   const [openingSignal,setOpeningSignal]=useState(false);
   const openingCallCapture=useRef<"listening"|"heard"|null>(null);
   const [firstSignalHeard,setFirstSignalHeard]=useState(false);
@@ -457,7 +457,11 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
           // A saved journal enables Continue. Only an explicit skip or continue
           // should leave the opening before the visitor chooses to play it.
           if(entryRequest.current === "land") enterLand(focusEntryCanvas.current);
-        },onFlight:setFlight,onLoading:setLoading,onFrame:(f:AdventureFrame)=>{setFrame(f);if(f.mode==="finale")setMode(current=>current==="finale"?current:"transition");},onDiscover:id=>{
+        },onFlight:setFlight,onLoading:setLoading,onFrame:(f:AdventureFrame)=>{
+          setFrame(f);
+          if(f.journey)setTransmission(null);
+          if(f.mode==="finale")setMode(current=>current==="finale"?current:"transition");
+        },onDiscover:id=>{
           if (!productIds.includes(id) || progress.found().has(id) || !progress.markFound(id)) return;
           recordVisit(visitProjectAction("discover", id));
           setFound([...progress.found()].filter(item=>productIds.includes(item as PlaceId)));
@@ -600,7 +604,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       if(pauseOpen){e.preventDefault();leavePause();return;}
       if(mode==="explore"){e.preventDefault();openDialog("pause");return;}
     }
-    const hudButton=target?.closest(".adv-hud button");
+    const hudButton=target?.closest(".adv-hud button,.adv-nearby,.adv-mount button");
     if(mode!=="finale"&&!hudButton&&target?.closest("input,textarea,select,[contenteditable=true],iframe,a,button"))return;
     if(mode==="title"&&!entryRequest.current&&!projectOpen&&!aboutOpen&&!mapOpen&&!e.repeat&&(e.code==="Enter"||e.code==="Space")){
       if(openingReady){e.preventDefault();openThroughGate(muted);return;}
@@ -712,7 +716,8 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     if(pauseOpen)closeDialog("pause");
   };
   const navigate=useMemo(()=>createTrailNavigation(trails),[trails]);
-  const storyTarget=ride?.objective??nextObjective(frame,found);
+  const passage=frame.journey && PLACES.find(place=>place.id===frame.journey);
+  const storyTarget=ride?.objective??passage??nextObjective(frame,found);
   const targetWork=projects.find(work=>work.id===storyTarget.id);
   const below=ride&&PLACES.find(p=>p.id===ride.station);
   const waiting=awaitingRider(flight);
@@ -804,7 +809,10 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     {mode==="transition"&&<BeaconRelay connected={relayCount} locale={locale} projects={projects}/>}
     {mode==="explore"&&<>
       <header className="adv-hud">
-        {ride ? <div className="adv-air" data-phase={ride.phase} data-guided={ride.guided||undefined} data-ending={ride.seconds<=7||undefined}>
+        {passage ? <div key={passage.id} className="adv-passage" role="status">
+          <span>{atlasMarkerIcon(passage.id)} {passage.number}　{targetWork?.name??t("终章","Finale")}</span>
+          <strong><span className="adv-sr-only">{t("前往","Travelling to ")}</span>{isZh?passage.label:passage.en}</strong>
+        </div> : ride ? <div className="adv-air" data-phase={ride.phase} data-guided={ride.guided||undefined} data-ending={ride.seconds<=7||undefined}>
           {waiting?<strong>{t("星翎","STARWING")}</strong>:bridge&&!descending?
             <strong>{lookoutName} {ride.canLandOnBridge?t("· 已抵达","· Arrived"):`· ${bridgeDistance} m`}</strong>:descending||below?<strong>{localWork?.name??region}</strong>:
             <Wayfinder frame={frame} target={storyTarget} locale={locale} onOpen={openMap}
@@ -846,7 +854,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       {(below||bridgeLanding)&&!descending&&<button className="adv-nearby adv-land" aria-keyshortcuts="E" onClick={()=>controls.current?.interact()}>
         <strong>{region}</strong><em><kbd>E</kbd> {t("降落","LAND")}</em>
       </button>}
-      {(desktopLive||flight)&&!descending&&<div className="adv-mount">
+      {!passage&&(desktopLive||flight)&&!descending&&<div className="adv-mount">
         <button type="button" className="adv-summon" aria-keyshortcuts="F" onClick={e=>{e.currentTarget.blur();controls.current?.toggleFlight();}}>
           <StarwingMark/>{flight==="loading"||ride?.phase==="calling"?t("正在呼唤…","Calling…"):waiting?t("上鞍起飞","Mount and fly"):ride?returnLabel:t("呼唤星翎","Call Starwing")} <kbd>F</kbd>
         </button>
@@ -862,18 +870,17 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         <span>{ride.toStation?t("抵达后自动降落","Auto-land on arrival"):t("拖动环顾","Drag to look")}</span>
         <span><kbd>H</kbd> {t("隐藏界面","Hide UI")}</span>
       </div>):<>
-        {nearest&&canInteract&&<button className="adv-nearby" onClick={()=>controls.current?.interact()}>
+        {nearest&&canInteract ? <button className="adv-nearby" aria-keyshortcuts="E" onClick={()=>controls.current?.interact()}>
           <strong>{isZh?nearest.label:nearest.en}{desktopLive&&localWork&&` · ${localWork.name}`}</strong>
-          <em>{nearest.id!=="beacon" ? t("按 E 查看作品","PRESS E TO INSPECT")
-            : finaleSeen ? t("按 E 重播终章","PRESS E TO REPLAY THE FINALE")
-            : found.length===3 ? t("按 E 唤醒归途","PRESS E TO AWAKEN") : t("按 E 查看点亮条件","PRESS E FOR REQUIREMENTS")}</em>
-        </button>}
-        <div className="adv-controls">
+          <em>{t("按 ","PRESS ")}<kbd>E</kbd> {nearest.id!=="beacon" ? t("查看作品","TO INSPECT")
+            : finaleSeen ? t("重播终章","TO REPLAY THE FINALE")
+            : found.length===3 ? t("唤醒归途","TO AWAKEN") : t("查看点亮条件","FOR REQUIREMENTS")}</em>
+        </button> : !passage&&<div className="adv-controls">
           <span><kbd>W A S D</kbd> {t("移动","Move")}</span><span>{t("拖动环顾","Drag to look")}</span>
           {atLookout?<span><kbd>Space</kbd> {t("跳跃","Jump")}</span>:(!signalLine||firstSignalHeard)&&<span><kbd>Q</kbd> {t("扫描","Scan")}</span>}
           <span><kbd>H</kbd> {t("隐藏界面","Hide UI")}</span>
           <span><kbd>Esc</kbd> {t("帮助","Help")}</span>
-        </div>
+        </div>}
         <div className="adv-touch"><div className="adv-stick" onPointerDown={joystickDown} onPointerMove={joystickMove} onPointerUp={joystickUp} onPointerCancel={joystickUp}><span className="adv-stick__thumb">·</span></div><div className="adv-touch__buttons"><button aria-label={t("扫描","SCAN")} onClick={()=>controls.current?.scan()}><AdventureIcon name="scan"/><small>{t("扫描","SCAN")}</small></button><button aria-label={t("跳跃","JUMP")} onClick={()=>controls.current?.jump()}><AdventureIcon name="jump"/><small>{t("跳跃","JUMP")}</small></button><button aria-label={t("奔跑","RUN")} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);controls.current?.setRunning(true);}} onPointerUp={()=>controls.current?.setRunning(false)} onPointerCancel={()=>controls.current?.setRunning(false)}><AdventureIcon name="run"/><small>{t("奔跑","RUN")}</small></button><button aria-label={t("交互","USE")} onClick={()=>controls.current?.interact()}>E<small>{t("使用","USE")}</small></button></div><button className="adv-touch__pause" onClick={event=>openDialog("pause",event.currentTarget)} aria-label={t("打开暂停菜单","Open pause menu")}><AdventureIcon name="pause"/></button></div></>}{secret&&!mapOpen&&<div className="adv-secret" role="status">{secret}</div>}</>}
     {mode==="finale"&&<section className="adv-finale" aria-labelledby="adv-last-call">
       <div className="adv-finale__content">

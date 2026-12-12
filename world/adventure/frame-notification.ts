@@ -1,6 +1,6 @@
 import type {AdventureFrame} from './types';
 
-type TrackedFrame = Pick<AdventureFrame, 'x'|'z'|'heading'|'nearest'|'distance'|'moving'|'mode'>;
+type TrackedFrame = Omit<AdventureFrame, 'fps'>;
 
 /**
  * Returns whether a frame changes any value consumed by the Adventure HUD.
@@ -11,7 +11,7 @@ export function adventureFrameChanged(previous: TrackedFrame|undefined, next: Ad
   if (!previous) return true;
   return previous.x !== next.x || previous.z !== next.z || previous.heading !== next.heading
     || previous.nearest !== next.nearest || previous.distance !== next.distance
-    || previous.moving !== next.moving || previous.mode !== next.mode;
+    || previous.journey !== next.journey || previous.moving !== next.moving || previous.mode !== next.mode;
 }
 
 /**
@@ -23,7 +23,7 @@ export function createAdventureFrameNotifier(onFrame: (frame: AdventureFrame) =>
   return {
     notify(frame: AdventureFrame) {
       if (!adventureFrameChanged(previous, frame)) return false;
-      previous = {x: frame.x, z: frame.z, heading: frame.heading, nearest: frame.nearest, distance: frame.distance, moving: frame.moving, mode: frame.mode};
+      previous = {...frame};
       onFrame(frame);
       return true;
     },

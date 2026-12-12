@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest';
 import type {AdventureFrame} from '../../world/adventure/types';
 import {adventureFrameChanged, createAdventureFrameNotifier} from '../../world/adventure/frame-notification';
 
-const base: AdventureFrame = {x: 1, z: 2, heading: 0, nearest: null, distance: 99, moving: false, mode: 'explore', fps: 60};
+const base: AdventureFrame = {x: 1, z: 2, heading: 0, nearest: null, journey: null, distance: 99, moving: false, mode: 'explore', fps: 60};
 
 describe('Adventure frame notification dedupe', () => {
   it('ignores debug-only fps changes while retaining real state changes', () => {
@@ -24,6 +24,12 @@ describe('Adventure frame notification dedupe', () => {
     expect(adventureFrameChanged({...base}, {...base, mode: 'finale'})).toBe(true);
   });
 
+  it('reports departure, changing destination and arrival even with a stationary player', () => {
+    const onFrame = vi.fn();
+    const notifier = createAdventureFrameNotifier(onFrame);
+    for (const journey of [null, 'zhiji', 'zhiji', 'beacon', null] as const) notifier.notify({...base, journey});
+    expect(onFrame.mock.calls.map(([frame]) => frame.journey)).toEqual([null, 'zhiji', 'beacon', null]);
+  });
   it('emits the original frame only on visible changes and supports reset', () => {
     const onFrame = vi.fn();
     const notifier = createAdventureFrameNotifier(onFrame);
