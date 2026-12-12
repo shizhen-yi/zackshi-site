@@ -1,5 +1,5 @@
 import {MathUtils, Vector3} from 'three';
-import {FLIGHT, nextObjective} from './navigation';
+import {FLIGHT, LOOKOUT, nextObjective} from './navigation';
 import {PLACES, terrainHeight, type PlaceId, type Point} from './terrain';
 
 const {clamp, damp, lerp, smootherstep} = MathUtils;
@@ -7,7 +7,7 @@ const angle = (a:number) => Math.atan2(Math.sin(a), Math.cos(a));
 export {FLIGHT} from './navigation';
 export type FlightReadout = {
   phase:'calling'|'perched'|'rising'|'flying'|'turning'|'returning'|'landing';
-  seconds:number; altitude:number; station?:PlaceId; objective:ReturnType<typeof nextObjective>;
+  seconds:number; altitude:number; station?:PlaceId; canLandOnBridge:boolean; objective:ReturnType<typeof nextObjective>;
 };
 
 // Angles in radians along the open trail at each forecourt. Leave a clear
@@ -48,20 +48,26 @@ export class ValleyFlight {
   orbit=0;
   tilt=0;
   turning=false;
+  private overlook?:Vector3;
+  get landingOnBridge(){return !!this.overlook;}
   private returning?:{point:Vector3; yaw:number; time:number; approach:number};
   private destination?:{id:PlaceId; point:Vector3};
   private recall=false;
   private vertical=0;
+  private bridgeLaunchClear:boolean;
+  private readonly home?:Vector3;
 
   // A course selected at takeoff stays stable when a different beacon
   // becomes closer. The rider is free to land at either station.
   private readonly objective:FlightReadout['objective'];
 
-  constructor(start:Vector3, readonly initialYaw:number, found:ReadonlySet<string>=new Set()) {
+  constructor(start:Vector3, readonly initialYaw:number, found:ReadonlySet<string>=new Set(), home?:Vector3) {
     this.objective=nextObjective(start,found);
     this.position=start.clone();
     this.origin=start.clone();
     this.yaw=initialYaw;
+    this.home=home?.clone();
+    this.bridgeLaunchClear=Math.hypot(start.x-LOOKOUT.x,start.z-LOOKOUT.z)>LOOKOUT.range;
   }
 
   summon() { this.waiting=true;this.approach=0; }
@@ -75,7 +81,7 @@ export class ValleyFlight {
   get seated() { return this.time<1 ? smootherstep(this.time,0,.68) : this.spread; }
 
   returnHome() { if(!this.waiting)this.recall=true; }
-  get touchdown() { return this.destination?.point ?? this.origin; }
+  get touchdown() { return this.destination?.point ?? this.overlook ?? this.home ?? this.origin; }
   get landingAt() { return this.destination?.id; }
 
   private stationInReach() {
@@ -92,10 +98,22 @@ export class ValleyFlight {
     return place.id;
   }
 
+  get canLandOnBridge() {
+    const dx=this.position.x-LOOKOUT.x,dz=this.position.z-LOOKOUT.z;
+    return this.bridgeLaunchClear&&!this.landingOnBridge&&!this.recall&&!this.returning&&Math.hypot(dx,dz)<LOOKOUT.range;
+  }
+
+  landOnBridge() {
+    if(!this.canLandOnBridge)return false;
+    this.overlook=new Vector3(LOOKOUT.x,LOOKOUT.y,LOOKOUT.z);
+    this.recall=true;
+    return true;
+  }
+
   readout():FlightReadout {
     return {
-      objective:this.objective, station:this.landingAt??this.stationInReach()?.id,
-      phase:this.waiting?(this.approach<1?'calling':'perched'):this.destination?'landing':this.recall?'returning':this.time<FLIGHT.lift?'rising':this.turning?'turning':'flying',
+      objective:this.objective, station:this.landingAt??this.stationInReach()?.id, canLandOnBridge:this.canLandOnBridge,
+      phase:this.waiting?(this.approach<1?'calling':'perched'):this.destination||this.landingOnBridge?'landing':this.recall?'returning':this.time<FLIGHT.lift?'rising':this.turning?'turning':'flying',
       seconds:Math.max(0, Math.ceil(FLIGHT.duration-this.time)), altitude:Math.round(this.position.y)
     };
   }
@@ -108,6 +126,7 @@ export class ValleyFlight {
     }
     this.time+=dt;
     const p=this.position, target=this.touchdown, t=this.time, {floor, ceiling, lift}=FLIGHT;
+    if(!this.bridgeLaunchClear&&Math.hypot(p.x-LOOKOUT.x,p.z-LOOKOUT.z)>LOOKOUT.range)this.bridgeLaunchClear=true;
     const rise=smootherstep(t,0,lift);
     if(t>=FLIGHT.duration)this.recall=true;
     if(this.recall && !this.returning && t>=lift) {
@@ -126,7 +145,7 @@ export class ValleyFlight {
       p.y=lerp(lerp(home.point.y,FLIGHT.cruise,glide*(1-clearance)),target.y,land);
       const bearing=Math.atan2(home.point.x-target.x,home.point.z-target.z);
       const aim=home.yaw+angle(bearing-home.yaw)*smootherstep(age,0,Math.min(1.9,home.approach))*smootherstep(home.approach,.6,1.8);
-      const heading=this.destination?STATION_HEADING[this.destination.id]:this.initialYaw;
+      const heading=this.landingOnBridge?Math.PI:this.destination?STATION_HEADING[this.destination.id]:this.initialYaw;
       this.yaw=aim+angle(heading-aim)*smootherstep(age,home.approach,home.approach+1.8);
       climb=-Math.sin(land*Math.PI);
       this.height=1-land;
@@ -137,7 +156,9 @@ export class ValleyFlight {
       this.height=rise;
       this.spread=smootherstep(t,.08,1.06);
       if(t<lift){
-        p.y=lerp(this.origin.y,FLIGHT.cruise,rise);
+        // A bridge launch starts on the authored upper shelf; never dip back
+        // through the shelf while climbing into the open northern air.
+        p.y=lerp(this.origin.y,this.home?ceiling:FLIGHT.cruise,rise);
         climb=Math.sin(Math.PI*rise);
       }else{
         const held=(a:string,b:string)=>Number(keys.has(a)||keys.has(b));

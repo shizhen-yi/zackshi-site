@@ -63,6 +63,9 @@ export function FieldAtlas({trails,initialDestination,x,z,found,onTravel,onSecre
   const [diagnosticEvents,setDiagnosticEvents]=useState<string[]>([]);
   const [selected,setSelected]=useState<PlaceId>(initialDestination.id);
   const active=useMemo(()=>PLACES.find(p=>p.id===selected)??PLACES[0],[selected]);
+  // Keep a bearing at the chart edge while flying outside the surveyed basin.
+  const edge=Math.max(1,Math.hypot(x,z)/44);
+  const player=placePoint(x/edge,z/edge);
   const navigate = useMemo(() => createTrailNavigation(trails), [trails]);
   const route = useMemo(() => navigate({x,z}, active).map(([px,pz], i) => {
     const point = placePoint(px,pz);
@@ -133,8 +136,8 @@ export function FieldAtlas({trails,initialDestination,x,z,found,onTravel,onSecre
           <circle cx="50" cy="50" r="2.15" className="atlas-pointer__hub"/>
         </g>
         <path d={route} clipPath="url(#meridian-survey-clip)" fill="none" stroke="#ffe4a6" strokeWidth=".54" strokeDasharray="1.1 .72"/>
-        <circle cx={placePoint(x,z).x} cy={placePoint(x,z).y} r="1.35" className="atlas-player"/>
-        <circle cx={placePoint(x,z).x} cy={placePoint(x,z).y} r="3.1" className="atlas-player__halo"/>
+        <circle cx={player.x} cy={player.y} r="1.35" className="atlas-player"/>
+        <circle cx={player.x} cy={player.y} r="3.1" className="atlas-player__halo"/>
         <text x="50" y="13.2" className="atlas-direction">N</text><text x="87.8" y="51.4" className="atlas-direction">E</text><text x="50" y="89.4" className="atlas-direction">S</text><text x="12.2" y="51.4" className="atlas-direction">W</text>
         </g>
       </svg>

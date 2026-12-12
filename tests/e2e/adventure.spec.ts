@@ -725,7 +725,7 @@ test("Starwing waiting summon cancels when the explorer walks away", async ({pag
   await expect(summon).toContainText(/呼唤星翎|Call Starwing/);
 });
 
-test("Starwing W plus Shift reaches the far valley and returns home", async ({page}) => {
+test("Starwing W plus Shift crosses the falls, lands on the lookout and returns home", async ({page}) => {
   await beginAdventure(page);
   await callAndMountStarwing(page);
   const canvas=page.locator(".adventure-canvas canvas");
@@ -736,10 +736,24 @@ test("Starwing W plus Shift reaches the far valley and returns home", async ({pa
   try { await expect.poll(async()=>(await readPosition())[2],{timeout:55_000,intervals:[100,200,500]}).toBeLessThan(-125); }
   finally { await page.keyboard.up("Shift"); await page.keyboard.up("w"); }
   await expect(page.locator(".adv-air")).toContainText("已抵达");
+  await page.getByRole("button",{name:/双瀑观景台.*降落/}).click();
+  await expect(page.locator("[data-lookout]")).toBeVisible({timeout:20_000});
+  const [,height,center]=await readPosition();
+  expect(height).toBeCloseTo(72);
+  await page.keyboard.down("w");
+  try { await expect.poll(async()=>(await readPosition())[2]).toBeGreaterThan(center+3); }
+  finally { await page.keyboard.up("w"); }
+  await page.keyboard.press("Space");
+  await expect.poll(async()=>(await readPosition())[1],{intervals:[40]}).toBeGreaterThan(height+.3);
+  await expect.poll(async()=>(await readPosition())[1]).toBeCloseTo(height);
+  expect((await readPosition())[2]).toBeLessThan(center+4);
+  await callAndMountStarwing(page);
+  await expect(page.locator(".adv-air")).toHaveAttribute("data-phase","flying",{timeout:20_000});
   await page.keyboard.press("f");
   await expect(page.locator(".adv-air")).toHaveAttribute("data-phase","returning",{timeout:8_000});
   await expect.poll(async()=>{const [x,,z]=await readPosition();return Math.hypot(x-origin[0],z-origin[2]);},{timeout:30_000}).toBeLessThan(.75);
-  await expect(page.locator(".adv-air")).toHaveCount(0,{timeout:10_000});
+  await expect(page.locator(".adv-air")).toHaveCount(0,{timeout:15_000});
+  await expect(page.locator(".adv-progress small")).toHaveText(/0 \/ 3/);
 });
 
 test("the title offers work and contact before play, and H clears the scene without pausing it", async ({page})=>{

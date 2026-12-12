@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {Vector3} from 'three';
 import {flightBoundaryAt, FLIGHT, STATION_HEADING, ValleyFlight} from '../../world/adventure/flight';
+import {LOOKOUT} from '../../world/adventure/navigation';
 import {PLACES, terrainHeight} from '../../world/adventure/terrain';
 
 const empty = new Set<string>();
@@ -122,6 +123,40 @@ describe('ValleyFlight', () => {
     }
     expect(landed).toBe(true);
     expect(flight.position).toEqual(origin);
+  });
+
+  it('commits a safe lookout landing without creating a station', () => {
+    const ride=new ValleyFlight(new Vector3(0,FLIGHT.cruise,20),0);
+    advance(ride,15,hold('ShiftLeft','KeyW'));
+    expect(ride.readout().canLandOnBridge).toBe(true);
+    expect(ride.landOnBridge()).toBe(true);
+    expect(ride.readout().phase).toBe('landing');
+    expect(ride.landingOnBridge).toBe(true);
+    let landed=false;
+    for(let frame=0;frame<600&&!landed;frame++)landed=ride.step(1/60,empty,false);
+    expect(landed).toBe(true);
+    expect(ride.position.toArray()).toEqual([LOOKOUT.x,LOOKOUT.y,LOOKOUT.z]);
+    expect(Math.cos(ride.yaw-Math.PI)).toBeCloseTo(1);
+    expect(ride.landingAt).toBeUndefined();
+  });
+
+  it('launches from the lookout to the ceiling and returns to the supplied valley home', () => {
+    const home=new Vector3(0,FLIGHT.cruise,20);
+    const ride=new ValleyFlight(new Vector3(LOOKOUT.x,LOOKOUT.y,LOOKOUT.z),Math.PI,empty,home);
+    expect(ride.canLandOnBridge).toBe(false);
+    advance(ride,FLIGHT.lift+.2,empty);
+    expect(ride.origin.toArray()).toEqual([LOOKOUT.x,LOOKOUT.y,LOOKOUT.z]);
+    expect(ride.position.y).toBeCloseTo(FLIGHT.ceiling);
+    expect(ride.canLandOnBridge).toBe(false);
+    ride.position.z=LOOKOUT.z-LOOKOUT.range-1;
+    ride.step(1/60,empty,false);
+    ride.position.z=LOOKOUT.z-10;
+    expect(ride.readout().canLandOnBridge).toBe(true);
+    ride.returnHome();
+    let landed=false;
+    for(let frame=0;frame<900&&!landed;frame++)landed=ride.step(1/60,empty,false);
+    expect(landed).toBe(true);
+    expect(ride.position).toEqual(home);
   });
 
   it('waits with the rider on foot until they choose to mount', () => {

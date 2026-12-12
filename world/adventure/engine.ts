@@ -21,7 +21,7 @@ import {createPrologue, type PrologueController} from './prologue';
 import {prologueParticleCount} from './formation';
 import {landmarkEcho} from './landmark-sound';
 import {BEACON_BROADCAST_TIME, BEACON_RELAY_TIMES, BEACON_STORIES, inFirstSignalRange} from './beacon-story';
-import {nextObjective} from './navigation';
+import {FLIGHT,LOOKOUT,nextObjective} from './navigation';
 import {WAYFINDER_POSITION} from './trail-wayfinder';
 import {createAdventureAudio} from './audio-mixer';
 import {createIntroImpactPass} from './intro-impact-pass';
@@ -709,7 +709,9 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  let flight:ValleyFlight|undefined, mount:ReturnType<typeof rigStarwing>|undefined;
  let ridingPose:ReturnType<typeof createRidingPose>|undefined;
  let summoning=false, summonId=0;
- const stationPitch=-.16;
+ let overlook:THREE.Group|undefined;
+ let valley:{point:THREE.Vector3;eye:THREE.Vector3;aim:THREE.Vector3;yaw:number;pitch:number}|undefined;
+ const stationPitch=-.16,overlookPitch=.42;
  const landingEye=new THREE.Vector3(),landingAim=new THREE.Vector3();
  const avatarMaterials=new Map<THREE.Material,{opacity:number;depthWrite:boolean}>();let avatarVisibility=1;
  const previousCameraEye = new THREE.Vector3();
@@ -726,7 +728,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  const footstepPoint=new THREE.Vector3();
  // Sample the same triangles as the feet and camera, including along the
  // folded rim. Restore the small clearance authored for the paving.
- const footSurface=(x:number,z:number)=>world?.surfaceHeight(x,z)??(terrainHeight(x,z)-BASIN_INSET);
+ const footSurface=(x:number,z:number)=>z<-WORLD_RADIUS?LOOKOUT.y-BASIN_INSET:world?.surfaceHeight(x,z)??(terrainHeight(x,z)-BASIN_INSET);
  const playerGround=createWalkingHeight(footSurface);
  let nearest:PlaceId|null=null,nearestDistance=Infinity;
  const keys=new Set<string>();const stick={x:0,y:0};let sprint=false;
@@ -1020,7 +1022,13 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   const arrival=landed&&flight?.landingAt;
   ++summonId;summoning=false;
   if(flight){
-   player.position.copy(arrival?flight.touchdown:flight.origin);player.rotation.set(0,0,0);
+   player.position.copy(landed?flight.touchdown:flight.origin);player.rotation.set(0,0,0);
+   if(landed&&flight.landingOnBridge){
+    yaw=avatarYaw=Math.PI;pitch=overlookPitch;
+   }else if(landed&&valley){
+    if(!arrival){yaw=avatarYaw=valley.yaw;pitch=valley.pitch;landingEye.copy(valley.eye);landingAim.copy(valley.aim);}
+    valley=undefined;
+   }
    if(arrival){yaw=avatarYaw=STATION_HEADING[arrival];pitch=stationPitch;}
    if(landed||!flight.landingAt){camera.position.copy(landingEye);smoothLook.copy(landingAim);}
    ridingPose?.restore();
@@ -1062,7 +1070,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   }
   if(summoning){endFlight();return;}
   if(!matchMedia('(min-width: 801px) and (pointer: fine)').matches)return;
-  const canLift=()=>grounded&&Math.hypot(player.position.x,player.position.z)<=42;
+  const canLift=()=>grounded&&(!!valley||Math.hypot(player.position.x,player.position.z)<=42);
   if(!canLift()){
    options.onSecret(options.locale==='zh'?'在谷心平地上呼唤星翎。':'Call Starwing from the valley floor.');return;
   }
@@ -1072,11 +1080,15 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   if(!mount){
    summoning=true;options.onFlight?.('loading');
    try{
-    const {scene:dragon}=await new GLTFLoader().loadAsync('/models/adventure/starwing.glb');
+    const [{scene:dragon},{createSkyLookout}]=await Promise.all([
+     new GLTFLoader().loadAsync('/models/adventure/starwing.glb'),import('./sky-lookout')
+    ]);
     if(disposed||request!==summonId){disposeObject(dragon);return;}
     const rig=rigStarwing(dragon);
     await prepareFlight(dragon);
     if(disposed||request!==summonId){disposeObject(dragon);return;}
+    overlook=createSkyLookout(scene.getObjectByName('AdventureEnvironment')?.userData.shrineRelief);
+    scene.add(overlook);
     mount=rig;player.add(dragon);shadowCache.registerDynamic(dragon);
    }catch{
     if(!disposed&&request===summonId){
@@ -1089,7 +1101,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   }
   clearSonar();clearInput();
   landingEye.copy(camera.position);landingAim.copy(smoothLook);
-  flight=new ValleyFlight(player.position,yaw,found);flight.summon();
+  flight=new ValleyFlight(player.position,valley?Math.PI:yaw,found,valley?.point);flight.summon();
   model.rotation.y=0;
   options.onFlight?.(flight.readout());audio.play('scan');
  }
@@ -1110,20 +1122,23 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   const back=Math.max(11.28,15.2/camera.aspect)-1.35*(1-reveal)+Math.max(0,ride.pitch)*3.2+high*1.6;
   const shoulderLift=Math.sin(azimuth)**2*2.25;
   desiredCamera.set(Math.sin(view)*back,2.52+reveal*2.46+tilt+shoulderLift+high*6,Math.cos(view)*back);
-  walkAim.subVectors(landingEye,ride.touchdown);
+  const rising=ride.time<FLIGHT.lift;
+  const base=rising?ride.origin:ride.touchdown;
+  const home=!rising&&!ride.landingAt&&!ride.landingOnBridge?valley:undefined;
+  walkAim.subVectors(home?.eye??landingEye,base);
   camera.position.lerpVectors(walkAim,desiredCamera,boom).add(p);
   lookTarget.copy(p);lookTarget.y+=1.23+.41*(1-reveal);
   lookTarget.x+=greeting*2.8*Math.cos(ride.yaw);lookTarget.z-=greeting*2.8*Math.sin(ride.yaw);
-  walkAim.subVectors(landingAim,ride.touchdown).add(p);
+  walkAim.subVectors(home?.aim??landingAim,base).add(p);
   smoothLook.lerpVectors(walkAim,lookTarget,boom);
   camera.fov=THREE.MathUtils.damp(camera.fov,60+ride.speed*.48,4,dt);camera.updateProjectionMatrix();
   if(frameTick+dt>.1)options.onFlight?.(ride.readout());
  }
- function cancelJourney(){endFlight();clearSonar();journey=undefined;journeyDestination=null;player.visible=true;contact.visible=true;}
+ function cancelJourney(){endFlight();valley=undefined;clearSonar();journey=undefined;journeyDestination=null;player.visible=true;contact.visible=true;}
  function resolveWalkEye(out:THREE.Vector3,pivot:THREE.Vector3,distance:number,heading=yaw,tilt=pitch){
   setWalkEye(out,pivot,heading,tilt,distance,shoulder);
   const surfaceHeight=world?.surfaceHeight??terrainHeight;
-  out.y=Math.max(out.y,surfaceHeight(out.x,out.z)+1.1);
+  out.y=Math.max(out.y,(pivot.z<-WORLD_RADIUS?LOOKOUT.y:surfaceHeight(out.x,out.z))+1.1);
   const baseFraction=cameraClearanceFraction(pivot,out,allSolids,surfaceHeight);
   const recovered=recoverCameraBoom(pivot,out,allSolids,surfaceHeight,.24,{baseFraction});
   const fraction=recovered===out?baseFraction:cameraClearanceFraction(pivot,recovered,allSolids,surfaceHeight);
@@ -1152,7 +1167,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   setWalkAim(aim,pivot,heading,eye,shoulder,stationPitch);
  }
  function beginJourney(id:PlaceId){
-  endFlight();
+  endFlight();valley=undefined;
   const place=PLACES.find(item=>item.id===id);if(!place||!ready)return;
   if(journey&&journeyDestination===id){journey.elapsed=journey.duration;return;}
   clearSonar();
@@ -1170,7 +1185,9 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   const safeEnd=new THREE.Vector3(),endTarget=new THREE.Vector3();
   stationView(id,endPlayer,safeEnd,endTarget);
   if(!world)return;
-  const clearancePlan=planJourneyClearance(startCamera,safeEnd,world.surfaceHeight,allSolids);
+  const terrain=world.surfaceHeight;
+  const clearancePlan=planJourneyClearance(startCamera,safeEnd,
+   startPlayer.z<-WORLD_RADIUS?(x,z)=>z<-WORLD_RADIUS?LOOKOUT.y:terrain(x,z):terrain,allSolids);
   journey=createJourney({duration,startCamera,endCamera:safeEnd,startTarget,endTarget,startPlayer,endPlayer,apex:clearancePlan.apex});
   if(debug)renderer.domElement.dataset.journeyApex=clearancePlan.apex.toFixed(3);
   journeyDestination=id;clearInput();player.visible=false;contact.visible=false;
@@ -1566,6 +1583,14 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  function interact(){
   if(mode!=='explore'||paused||journey||elapsed-lastInteract<.5)return;
   if(flight){
+   if(flight.landOnBridge()){
+    valley??={point:flight.origin.clone(),eye:landingEye.clone(),aim:landingAim.clone(),yaw,pitch};
+    const pivot=flight.touchdown.clone();pivot.y+=WALK_CAMERA.aimHeight;
+    setWalkEye(landingEye,pivot,Math.PI,overlookPitch,zoom*.71,shoulder);
+    setWalkAim(landingAim,pivot,Math.PI,landingEye,shoulder,overlookPitch);
+    options.onFlight?.(flight.readout());
+    return;
+   }
    const destination=flight.landAtStation();
    if(destination){
     stationView(destination,flight.touchdown,landingEye,landingAim);
@@ -1730,8 +1755,14 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    driveSpeed=moving?THREE.MathUtils.damp(driveSpeed,gaitSpeed(requestedGait)*Math.min(1,mag),20,dt):0;
    const forwardAlignment=-direction.x*Math.sin(avatarYaw)-direction.z*Math.cos(avatarYaw);
    const strideSpeed=grounded&&!jumpRequested?driveSpeed*gaitTurnScale(forwardAlignment):driveSpeed;
-   const motion=stepLocomotion({position:player.position,velocityY,dt,desiredDxDz:{x:direction.x*strideSpeed,z:direction.z*strideSpeed},jumpRequested,groundHeight:playerGround,obstacles:allSolids,worldRadius:WORLD_RADIUS});
+   const motion=stepLocomotion({position:player.position,velocityY,dt,desiredDxDz:{x:direction.x*strideSpeed,z:direction.z*strideSpeed},jumpRequested,groundHeight:playerGround,obstacles:allSolids,worldRadius:valley?Infinity:WORLD_RADIUS});
+   if(valley){
+    const p=motion.position,dx=p.x-LOOKOUT.x,dz=p.z-LOOKOUT.z;
+    const edge=Math.hypot(dx/(LOOKOUT.rx-.65),dz/(LOOKOUT.rz-.65));
+    if(edge>1){p.x=LOOKOUT.x+dx/edge;p.z=LOOKOUT.z+dz/edge;}
+   }
    const dx=motion.position.x-player.position.x,dz=motion.position.z-player.position.z;
+   if(valley)motion.moving=Math.hypot(dx,dz)>1e-5;
    if(motion.moving&&dt>0){
     travelSpeed=Math.hypot(dx,dz)/dt;
     const turn=Math.atan2(dx,dz)+Math.PI-avatarYaw;
@@ -1771,7 +1802,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   if(strike!==undefined){
    const measured=footing?.toe(strike,footstepPoint)??player.position;
    const {x,z}=measured,side=strike===0?-1:1;
-   const stone=world?.stoneUnderfoot(x,z)??false;
+   const stone=!!valley||(world?.stoneUnderfoot(x,z)??false);
    const water=world?.waterFootfall(measured,elapsed);
    const wet=water!==undefined;
    audio.step(stone,side*.08,running,wet);
@@ -1782,7 +1813,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   if(flight)updateFlight(flight,dt);
   else if(mode==='explore'&&!travelling){
    camBlend=Math.min(1,camBlend+dt*.55);
-   const aimY=player.position.y+WALK_CAMERA.aimHeight;const dist=zoom+(running&&moving?.8:0);
+   const aimY=player.position.y+WALK_CAMERA.aimHeight;const dist=zoom*(valley?.71:1)+(running&&moving?.8:0);
    lookTarget.set(player.position.x,aimY,player.position.z);
    // Keep the wide, level arrival shot. Over the first stretch of trail,
    // ease above the low rocks so the fork stays visible over the shoulder.
@@ -1859,7 +1890,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    const altitude=flight?.height??0;
    skyMat.uniforms.uCanopyFlight.value=altitude;
    mist.color.lerpColors(basinHaze,sunlitHaze,altitude*.22);
-   mist.density=.00465+.0004*daylight+.00175*altitude;
+   mist.density=.00465+.0004*daylight+.00175*altitude-.0014*THREE.MathUtils.smootherstep(-player.position.z,80,115);
    sun.intensity=5.18+daylight*.92;
    hemi.intensity=1.86-daylight*.27;
    grade.strength=1+daylight*.37;
@@ -1938,6 +1969,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    scan.visible=sonarPulses.length>0||sonarEcho.pendingSeconds>=0||u.echoOpacity.value>0;
   }
   const temporalViewportHeight=grassCoverage&&temporalAvailable&&wantsTemporal()?Math.floor(visibleSize.y*sceneRatio(renderer.getPixelRatio())):0;
+  if(overlook)overlook.visible=mode==='explore';
   const replyArrival=world?.update(presentationTime,presentationStep,found,camera.position,(mode==='explore'||mode==='prologue')?player.position:undefined,returnLit,temporalViewportHeight);
   if(replyArrival&&mode==='explore'&&!found.has(replyArrival.id)){
    camera.updateWorldMatrix(true,false);
