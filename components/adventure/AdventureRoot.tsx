@@ -192,8 +192,9 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     setPendingEntry(choice);
   }, []);
   const progress = useMemo(()=>createProgress(), []);
-  const [found,setFound] = useState<string[]>([]); const [transmission,setTransmission]=useState<Exclude<PlaceId,"beacon">|null>(null); const [returning,setReturning]=useState(false); const [hydrated,setHydrated]=useState(false); const [reduced,setReduced]=useState(initialTextEdition); const [landing,setLanding]=useState(false);
+  const [found,setFound] = useState<string[]>([]); const [transmission,setTransmission]=useState<Exclude<PlaceId,"beacon">|null>(null); const [returning,setReturning]=useState(false); const [hydrated,setHydrated]=useState(false); const [landing,setLanding]=useState(false);
   const [mode,setMode] = useState<"title"|"prologue"|"explore"|"transition"|"finale"|"text">(initialTextEdition ? "text" : "title"); const [ready,setReady]=useState(false); const [loading,setLoading]=useState(0);
+  const textEdition=mode==="text";
   const [openingStatus, setOpeningStatus] = useState<"loading" | "ready" | "failed">("loading");
   const openingReady = openingStatus === "ready";
   const [cleanView,setCleanView]=useState(false);
@@ -286,9 +287,11 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     if(worldRequested&&!muted)void preloadIntroRecordings();
   },[worldRequested,muted]);
   const closeDialog=useCallback((name:DialogName)=>{
-    if(name==="project"&&!reduced)setWorldRequested(true);
+    // Only an in-page preview owns a history entry. A shared link must stay on the site.
+    if(name==="project"&&initialTextEdition&&history.state?.textPreview){history.back();return;}
+    if(name==="project"&&!textEdition)setWorldRequested(true);
     if(name==="map"){setMapOpen(false);setAtlasArchive(false);}if(name==="about")setAboutOpen(false);if(name==="project"){setLiveInspection(false);setProjectOpen(null);}if(name==="pause"){setPauseOpen(false);setRestartConfirm(false);}
-  },[reduced]);
+  },[initialTextEdition,textEdition]);
   const closeAllDialogs=useCallback((restore=false)=>{setMapOpen(false);setAboutOpen(false);setProjectOpen(null);setLiveInspection(false);setPauseOpen(false);setRestartConfirm(false);setAtlasArchive(false);if(restore)restoreModalFocus();else modalOpener.current=null;},[restoreModalFocus]);
   const openMap=useCallback((open:boolean,opener?:HTMLElement)=>{
     if (!open) { closeDialog("map"); return; }
@@ -373,7 +376,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   useEffect(()=>{
     if(!canvas.current)return;
     let disposed=false;
-    if(!hydrated||reduced||!worldRequested)return;
+    if(!hydrated||textEdition||!worldRequested)return;
     const startup = new AbortController();
     // Start the title's small font request while the engine is still loading.
     const openingTypeface = prepareOpeningTypeface(startup.signal);
@@ -397,7 +400,6 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         setErrorMessage(message);
         closeAllDialogs();
         setMode("text");
-        setReduced(true);
         setReady(false);
         setLoading(0);
       };
@@ -470,7 +472,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       entryAudio.current = null;
       if (preparedAudio) void preparedAudio.then(context => context?.close()).catch(() => {});
     };
-  },[clearShortBurst,closeAllDialogs,locale,hydrated,reduced,worldRequested,progress,announceShortBurst,openDialog,finishDebugRecording,enterName,enterLand,recordVisit,selectEntry]);
+  },[clearShortBurst,closeAllDialogs,locale,hydrated,textEdition,worldRequested,progress,announceShortBurst,openDialog,finishDebugRecording,enterName,enterLand,recordVisit,selectEntry]);
   // The real Space event can arrive in the gap between the orb click and the
   // dynamic engine import. Keep only that physical hold; the engine receives
   // it as an argument once the prologue is ready. A release/blur cancels it.
@@ -496,6 +498,20 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   // The initial server render cannot read browser storage or media queries.
   // Restore client preferences once after hydration before mounting the world.
   useEffect(()=>{
+    const restoreProject=(query:URLSearchParams)=>{
+      const id=productIds.find(id=>id===query.get("project"));
+      if(!id)return false;
+      const opener=initialTextEdition ? `[data-work-preview="${id}"]` : ".adv-ritual [data-work]";
+      openDialog("project",document.querySelector<HTMLButtonElement>(opener)??undefined,id);
+      return true;
+    };
+    const navigate=()=>{
+      if(!restoreProject(new URLSearchParams(location.search))){
+        setAboutOpen(false);
+        setProjectOpen(null);
+      }
+    };
+    if(initialTextEdition)window.addEventListener("popstate",navigate);
     const restore=requestAnimationFrame(()=>{
       const query=new URLSearchParams(location.search);
       replayOpening.current=query.get("replay")==="1"||
@@ -510,31 +526,22 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       }catch{}
       setDebug(query.has("debug"));
       setHydrated(true);
-      const fallback=query.has("text");
-      setReduced(fallback);
-      if(fallback){
-        selectEntry(null);closeAllDialogs();setReady(false);setMode("text");
-      }else {
-        // A shared work can be read before downloading the 3D valley.
-        const direct = productIds.find(id=>id===query.get("project"));
-        if(direct){
-          openDialog("project",document.querySelector<HTMLButtonElement>(".adv-ritual [data-work]")??undefined,direct);
-          return;
-        }
-        if(query.get("explore")==="1"&&!replayOpening.current)selectEntry("land",true);
-        else setWorldRequested(true);
-      }
+      if(restoreProject(query)||initialTextEdition)return;
+      if(query.get("explore")==="1"&&!replayOpening.current)selectEntry("land",true);
+      else setWorldRequested(true);
     });
-    return()=>cancelAnimationFrame(restore);
-  },[closeAllDialogs,progress,selectEntry,openDialog]);
+    return()=>{cancelAnimationFrame(restore);window.removeEventListener("popstate",navigate);};
+  },[initialTextEdition,progress,selectEntry,openDialog]);
   useEffect(()=>{
-    if(!hydrated || mode!=="title" || mapOpen)return;
+    if(!hydrated || (mode!=="title"&&!initialTextEdition) || mapOpen)return;
     const url=new URL(location.href);
-    if(url.searchParams.get("project")===projectOpen)return;
+    const previous=url.searchParams.get("project");
+    if(previous===projectOpen)return;
     if(projectOpen)url.searchParams.set("project",projectOpen);
     else url.searchParams.delete("project");
-    history.replaceState(history.state,"",url);
-  },[hydrated,mode,projectOpen,mapOpen]);
+    if(initialTextEdition&&projectOpen&&!previous)history.pushState({textPreview:true},"",url);
+    else history.replaceState(history.state,"",url);
+  },[hydrated,initialTextEdition,mode,projectOpen,mapOpen]);
   useEffect(() => progress.observe(newExpedition => {
     const ids = [...progress.found()].filter(id => productIds.includes(id as PlaceId));
     setFound(ids);
@@ -742,14 +749,11 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
           setOpeningStatus("loading");
           selectEntry("land",true);
           setMode("title");
-          setReduced(false);
           controls.current?.setPaused(false);
           controls.current?.start();
         }}
       />
-      <div className="adv-text-fallback__body" data-ready={hydrated||undefined}>
-        <div className="adv-fallback-content">{archive}</div>
-      </div>
+      <div className="adv-text-fallback__body adv-fallback-content" data-ready={hydrated||undefined}>{archive}</div>
     </section>}
     {mode==="transition"&&<BeaconRelay connected={relayCount} locale={locale}/>}
     {mode==="explore"&&<>

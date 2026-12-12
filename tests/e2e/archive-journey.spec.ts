@@ -186,3 +186,43 @@ test("text readers can try each project in place and return from the rainforest"
   await expect(page.locator("#projects")).toBeInViewport();
   await expect(page.locator(".adventure-canvas canvas")).toHaveCount(0);
 });
+
+for (const locale of ["zh", "en"]) {
+  test(`text project links survive reload, preserve the journal and use one history entry (${locale})`, async ({page}) => {
+    const assets:string[]=[];
+    page.on("request", r => {if (/\.(glb|ktx2|hdr|mp3|ogg|wav)(\?|$)/i.test(r.url())) assets.push(r.url());});
+    const base=`/${locale}?text=1&ref=journal`;
+    const project=page.locator(".adv-dialog--project");
+    const open=page.locator('[data-work-preview="painbomber"]');
+    await page.goto(base+"#projects");
+    await open.click();
+    await project.getByRole("textbox").fill("draft for Friday");
+    await expect(page).toHaveURL(base+"&project=painbomber#projects");
+    await project.getByRole("button",{name:/Zhiji/}).click();
+    const link=base+"&project=zhiji#projects";
+    await expect(page).toHaveURL(link);
+    await project.getByRole("button",{name:/联系 Zack|Contact Zack/}).click();
+    await expect(page.locator(".adv-dialog--about")).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(base+"#projects");
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await expect(open).toBeFocused();
+    await page.goForward();
+    await expect(project.getByRole("heading",{name:/Zhiji/})).toBeVisible();
+    await page.reload();
+    await expect(project.getByRole("heading",{name:/Zhiji/})).toBeVisible();
+    await expect(page).toHaveURL(link);
+    await project.locator(".adv-close").click();
+    await expect(page).toHaveURL(base+"#projects");
+    await page.goto(base+"&project=virtualpad");
+    await expect(project.getByRole("heading",{name:"VirtualPad"})).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(base);
+    await expect(page.locator('[data-work-preview="virtualpad"]')).toBeFocused();
+    await page.goto(base+"&project=unknown#projects");
+    await expect(page).toHaveURL(base+"#projects");
+    await expect(project).toBeHidden();
+    expect(assets).toEqual([]);
+    expect(await page.evaluate(()=>localStorage.getItem("unknown-land:progress:v1"))).toBeNull();
+  });
+}
