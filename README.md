@@ -4,6 +4,8 @@
 
 仓库保留网站当前使用的开屏、品牌、微信二维码、公开联系邮箱、模型、美术、音频和其他运行素材，方便学习完整的工程组织方式。仓库保留资产自带的署名与条款，包括 [Vanguard / Mixamo 角色来源](public/models/adventure/SOURCES.md)、[字体](public/fonts/SOURCES.txt)、[环境纹理](public/textures/landscape-SOURCES.md) 和 [环境录音](public/audio/adventure/SOURCES.md)。
 
+![翡翠星谷概念主视觉](docs/key-visual-emerald-star-valley.webp)
+
 ![开屏烫金标题](docs/screenshot-title.png)
 
 ![落地后的雨林世界](docs/screenshot-world.png)

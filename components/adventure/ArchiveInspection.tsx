@@ -1,6 +1,8 @@
-import {useEffect, useRef} from "react";
+import {useEffect, useRef, type ReactNode} from "react";
 import Image from "next/image";
+import {AdventureIcon} from "./AdventureIcons";
 import {BeaconStoryFragment} from "./BeaconStoryFragment";
+import {ShrineDivider, ShrineFrame} from "./ShrineFrame";
 
 export type ArchiveInspectionProject = {
   name: string;
@@ -25,6 +27,37 @@ type Props = {
   onRotate: (radians: number) => void;
   onStageFraction: (fraction: number) => void;
 };
+
+export function ProjectRecord({project, place, locale, recovered, children}:
+  Pick<Props, "project" | "place" | "locale"> & {recovered: boolean; children?: ReactNode}
+) {
+  const isZh = locale !== "en";
+  return <>
+    <figure className={children ? "adv-relic-plate" : "adv-relic-plate adv-relic-plate--dialog"}>
+      <Image src={`/images/projects/${place.id}-relic.webp`}
+        alt={isZh ? `${place.label}遗迹概念图` : `${place.en} relic archive illustration`}
+        width={1280} height={720} unoptimized/>
+    </figure>
+    <div className="adv-project-head">
+      <Image className="adv-project-icon adv-project-icon--hero"
+        src={project.image ?? `/images/projects/${place.id}-icon.png`} alt="" width={64} height={64} unoptimized/>
+      <div>
+        <h2 id="adv-project-heading">{project.name}</h2>
+        <p className="adv-project-type">{project.type}</p>
+      </div>
+    </div>
+    <ShrineDivider />
+    <p className="adv-inspection__summary">{project.summary}</p>
+    {recovered && <BeaconStoryFragment id={place.id} locale={locale}/>}
+    <div className="adv-project-actions">
+      <a className="adv-button adv-button--primary" href={project.href} data-visit-project={place.id}
+        target="_blank" rel="noreferrer">
+        {isZh ? "打开项目" : "OPEN PROJECT"} <AdventureIcon name="external"/>
+      </a>
+      {children}
+    </div>
+  </>;
+}
 
 export function ArchiveInspection({project, place, locale, onClose, onRotate, onStageFraction}: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -68,17 +101,20 @@ export function ArchiveInspection({project, place, locale, onClose, onRotate, on
       <span className="adv-inspection__stage-hint">{isZh?"拖动检视 · ← → 旋转":"DRAG TO INSPECT · ← → ROTATE"}</span>
     </div>
     <aside className="adv-inspection__casefile">
-      <button className="adv-close" type="button" autoFocus aria-label={isZh?"关闭作品":"Close project"} onClick={onClose}>×</button>
-      <div className="adv-inspection__index">{isZh?`${place.label} / ${place.en} · 信标 ${place.number}`:`${place.en} / ${place.label} · BEACON ${place.number}`}</div>
-      {project.image&&<Image className="adv-project-icon adv-project-icon--hero" src={project.image} alt="" width={64} height={64} unoptimized/>}
-      <h2 id="adv-project-heading">{project.name}</h2>
-      <p className="adv-project-type">{project.type}</p>
-      <p className="adv-inspection__summary">{project.summary}</p>
-      <BeaconStoryFragment id={place.id} locale={locale}/>
-      <a className="adv-button adv-button--primary" href={project.href} data-visit-project={place.id} target="_blank" rel="noreferrer">{isZh?"打开项目":"OPEN PROJECT"} <span aria-hidden="true">↗</span></a>
-      <div className="adv-inspection__rotation" aria-label={isZh?"旋转实景":"Rotate live view"}>
-        <button type="button" aria-label={isZh?"向左旋转":"Rotate left"} onClick={()=>rotate(-1)}>←</button>
-        <button type="button" aria-label={isZh?"向右旋转":"Rotate right"} onClick={()=>rotate(1)}>→</button>
+      <ShrineFrame variant="wing" vine="bl" />
+      <button className="adv-close" type="button" autoFocus aria-label={isZh?"关闭作品":"Close project"} onClick={onClose}>
+        <AdventureIcon name="close" />
+      </button>
+      <div className="adv-dialog__masthead adv-inspection__index">
+        {isZh?`${place.label} / ${place.en} · 信标 ${place.number}`:`${place.en} / ${place.label} · BEACON ${place.number}`}
+      </div>
+      <div className="adv-dialog__scroll">
+        <ProjectRecord project={project} place={place} locale={locale} recovered>
+          <div className="adv-inspection__rotation" role="group" aria-label={isZh?"旋转实景":"Rotate live view"}>
+            <button type="button" aria-label={isZh?"向左旋转":"Rotate left"} onClick={()=>rotate(-1)}>←</button>
+            <button type="button" aria-label={isZh?"向右旋转":"Rotate right"} onClick={()=>rotate(1)}>→</button>
+          </div>
+        </ProjectRecord>
       </div>
     </aside>
   </div>;

@@ -1,0 +1,101 @@
+{
+  "phase4": {
+    "traveler-seal": {
+      "target": "public/images/adventure/traveler-seal.webp",
+      "source": "traveler-seal.jpeg",
+      "status": "final",
+      "size_kb": 102.6
+    },
+    "finale-beacon-awakened": {
+      "target": "public/images/adventure/finale-beacon-awakened.webp",
+      "source": "finale-beacon-awakened.jpeg",
+      "status": "final",
+      "size_kb": 97.5
+    },
+    "text-hero-far": {
+      "target": "public/images/adventure/text-hero-far.webp",
+      "source": "text-hero-far.jpeg",
+      "status": "final",
+      "size_kb": 132.3
+    },
+    "text-hero-mid": {
+      "target": "public/images/adventure/text-hero-mid.webp",
+      "source": "text-hero-mid.png",
+      "status": "final",
+      "size_kb": 204.5
+    },
+    "text-hero-near": {
+      "target": "public/images/adventure/text-hero-near.webp",
+      "source": "text-hero-near.png",
+      "status": "final",
+      "size_kb": 285.8
+    }
+  },
+  "phase5": {
+    "moss-loam": {
+      "target": "public/textures/rainforest/moss-loam.webp",
+      "source": "moss-loam-stylized.jpeg",
+      "status": "final",
+      "seam": {
+        "seam_before": [
+          7.28,
+          8.89
+        ],
+        "seam_after": [
+          7.28,
+          8.89
+        ],
+        "auto_blended": false
+      },
+      "size_kb": 267.2
+    },
+    "old-growth-bark": {
+      "target": "public/textures/rainforest/old-growth-bark.webp",
+      "source": "old-growth-bark-stylized.jpeg",
+      "status": "final",
+      "seam": {
+        "seam_before": [
+          6.65,
+          9.25
+        ],
+        "seam_after": [
+          6.65,
+          9.25
+        ],
+        "auto_blended": false
+      },
+      "size_kb": 239.4,
+      "normal": "public/textures/rainforest/old-growth-normal.webp",
+      "normal_stats": {
+        "mean_nz": 0.9991,
+        "min_nz": 0.9437,
+        "strength": 2.8
+      },
+      "normal_size_kb": 63.0
+    },
+    "shrine-stone-carved": {
+      "target": "public/textures/rainforest/shrine-stone-carved.webp",
+      "source": "shrine-stone-carved.jpeg",
+      "status": "final",
+      "seam": {
+        "seam_before": [
+          9.53,
+          14.16
+        ],
+        "seam_after": [
+          9.53,
+          14.16
+        ],
+        "auto_blended": false
+      },
+      "size_kb": 305.6,
+      "normal": "public/textures/rainforest/shrine-stone-normal.webp",
+      "normal_stats": {
+        "mean_nz": 0.9992,
+        "min_nz": 0.9681,
+        "strength": 2.4
+      },
+      "normal_size_kb": 65.4
+    }
+  }
+}

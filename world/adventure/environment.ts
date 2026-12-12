@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {applyAlpineGround} from './alpine-ground';
 import {applyArchitecturalStone, dressedPillarGeometry} from './architectural-stone';
+import {createDeferredShrineStoneRelief, type ShrineStoneRelief} from './shrine-stone-relief';
 import {buildFieldDressing, prepareGrass} from './field-dressing';
 import {buildUnderstory} from './understory';
 import {buildAlienBiome} from './alien-biome';
@@ -323,7 +324,11 @@ function makeArch(parent: THREE.Group, at: THREE.Vector3, rotation = 0, scale = 
   const glow = new THREE.MeshStandardMaterial({
     color:'#20443f', emissive:'#43aa99', emissiveIntensity:.55, roughness:.62, vertexColors:true,
   });
-  applyArchitecturalStone(stone,at.y);
+  applyArchitecturalStone(stone, at.y, parent.userData.shrineRelief as ShrineStoneRelief | undefined, {
+    tileScale: 0.36,
+    albedoMix: 0.44,
+    grooveGlow: 0.16,
+  });
   const whiteColors=(geometry:THREE.BufferGeometry)=>{const count=geometry.getAttribute('position').count;geometry.setAttribute('color',new THREE.Float32BufferAttribute(new Array(count*3).fill(1),3));return geometry;};
   // Seven chamfered stone courses create real recessed joints instead of a
   // smooth black pipe, while keeping the original 8.4m pillar envelope.
@@ -431,7 +436,12 @@ function makeSteps(parent: THREE.Group, from: THREE.Vector3, to: THREE.Vector3, 
   const stoneTex=(parent.userData.stoneMap as THREE.Texture).clone();stoneTex.repeat.set(.42,.42);parent.userData.extraTextures.push(stoneTex);
   const stoneNormal=(parent.userData.stoneNormal as THREE.Texture|undefined)?.clone();if(stoneNormal){stoneNormal.repeat.set(.42,.42);parent.userData.extraTextures.push(stoneNormal);}
   const stone = new THREE.MeshStandardMaterial({color:'#b5bfb7',map:stoneTex,normalMap:stoneNormal,normalScale:new THREE.Vector2(.8,.8),roughness:.95,metalness:.04});
-  applyArchitecturalStone(stone,Math.min(terrainHeight(from.x,from.z),terrainHeight(to.x,to.z))-.3);
+  applyArchitecturalStone(
+    stone,
+    Math.min(terrainHeight(from.x,from.z),terrainHeight(to.x,to.z))-.3,
+    parent.userData.shrineRelief as ShrineStoneRelief | undefined,
+    {tileScale: 0.45, albedoMix: 0.32, grooveGlow: 0.08},
+  );
   const edgeMaterial=mat(GOLD, 0.42, 0.62);
   for (let i = 0; i < count; i += 1) {
     const t = (i + 0.5) / count;
@@ -655,6 +665,8 @@ export function buildEnvironment(scene: THREE.Scene,onProgress?:(value:number)=>
   root.add(dressingRoot);
   let dressing: ReturnType<typeof buildFieldDressing> | undefined;
   const forest=loadRainforestSurfaces(textureStream.loadBootstrap,textures);
+  const shrineRelief=createDeferredShrineStoneRelief(textures);
+  root.userData.shrineRelief=shrineRelief;
   const groundTime={value:0};
   const {surfaceHeight,basinGeometry,prepareGroundChannels,mesh:basinMesh}=makeTerrain(root, textures,textureStream.loadBootstrap,grass.patches,forest,groundTime,textureStream.register,options.prepared?.basin,options.prepared?.groundMasks);
   const mountain=makeDistantMountains(root,options.prepared?.mountain);
@@ -801,7 +813,7 @@ export function buildEnvironment(scene: THREE.Scene,onProgress?:(value:number)=>
     }
     return targets;
   }
-  return {ready,surfaceHeight,stoneUnderfoot:paving.stoneAt,basinGeometry,prepareGroundChannels,registerExplorerMaterial:material=>registerRevealMaterial(material,true),startFullQuality:()=>ready.then(()=>textureStream.start(textures)),setReveal,setSurveyLight(point,amount,focus){survey.set(point,amount);surveyFocus=point&&amount>.12?focus:undefined;},surveySurfaces,formationTargets,degraded:()=>degraded,
+  return {ready,surfaceHeight,stoneUnderfoot:paving.stoneAt,basinGeometry,prepareGroundChannels,registerExplorerMaterial:material=>registerRevealMaterial(material,true),startFullQuality:()=>ready.then(()=>textureStream.start(textures)).then(snapshot=>{shrineRelief.load(()=>Boolean(root.userData.disposed));return snapshot;}),setReveal,setSurveyLight(point,amount,focus){survey.set(point,amount);surveyFocus=point&&amount>.12?focus:undefined;},surveySurfaces,formationTargets,degraded:()=>degraded,
     drawVisibleTerrain(camera,draw,tiles){
       camera.updateWorldMatrix(true,false);
       if(camera.position.y>12){

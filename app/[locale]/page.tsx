@@ -1,3 +1,4 @@
+import Image from "next/image";
 import {getTranslations, setRequestLocale} from "next-intl/server";
 import {AdventureRoot} from "@/components/adventure/AdventureRoot";
 import {ArchiveJourney, type ArchiveJourneyItem} from "@/components/adventure/ArchiveJourney";
@@ -19,9 +20,18 @@ export default async function HomePage({params, searchParams}: {params: Promise<
         <div className="index-heading"><small>{t("title")}</small><h1>Zack Shi</h1><p>{about("intro")}</p></div>
         {showJourney && <ArchiveJourney heading={about("journey.heading")} items={about.raw("journey.items") as ArchiveJourneyItem[]} />}
         <h2>{portfolio("openSource.title")}</h2>
-        {projects.map((project, i) => <article key={project.id}>
+        {projects.map((project, i) => <article key={project.id} className="field-work">
           <span className="entry-number">0{i + 1}</span>
-          <div><small>{project.type}</small><h3><a href={project.href} data-visit-project={project.id}>{project.name} ↗</a></h3><p>{project.summary}</p></div>
+          <div className="field-work__body">
+            <div className="field-work__head">
+              {project.image && <Image className="field-work__icon" src={project.image} alt="" width={46} height={46} unoptimized />}
+              <div><small>{project.type}</small><h3><a href={project.href} data-visit-project={project.id}>{project.name} ↗</a></h3></div>
+            </div>
+            <p>{project.summary}</p>
+            <figure className="field-work__plate">
+              <Image src={`/images/projects/${project.id}-relic.webp`} alt="" width={1280} height={720} loading="lazy" unoptimized />
+            </figure>
+          </div>
         </article>)}
         <h2>{t("contact")}</h2>
         <ContactLinks />

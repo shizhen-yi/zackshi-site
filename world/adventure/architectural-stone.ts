@@ -1,4 +1,5 @@
 import {LatheGeometry, type MeshStandardMaterial, type Vector2} from 'three';
+import {applyShrineStoneRelief, type ShrineStoneRelief, type ShrineStoneReliefOptions} from './shrine-stone-relief';
 
 /** Planar dressed faces retain the bevel normals at each horizontal joint. */
 export function dressedPillarGeometry(profile: Vector2[], faces: number) {
@@ -24,7 +25,12 @@ export function dressedPillarGeometry(profile: Vector2[], faces: number) {
 
 /** A shared mineral/contact mask makes colour, roughness and relief agree.
  * Reuses the existing rock sample; no extra texture, draw or network asset. */
-export function applyArchitecturalStone(material:MeshStandardMaterial,footingHeight:number) {
+export function applyArchitecturalStone(
+ material:MeshStandardMaterial,
+ footingHeight:number,
+ shrineRelief?:ShrineStoneRelief,
+ reliefOptions?:ShrineStoneReliefOptions,
+) {
  const previous=material.onBeforeCompile,key=material.customProgramCacheKey();
  material.onBeforeCompile=(shader,renderer)=>{
   previous.call(material,shader,renderer);
@@ -77,4 +83,5 @@ export function applyArchitecturalStone(material:MeshStandardMaterial,footingHei
    `);
  };
  material.customProgramCacheKey=()=>`${key}-architectural-mineral-contact-v2`;
+ if (shrineRelief) applyShrineStoneRelief(material, shrineRelief, reliefOptions);
 }

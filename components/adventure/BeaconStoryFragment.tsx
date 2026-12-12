@@ -1,7 +1,6 @@
 import type {Ref} from "react";
 import {BEACON_STORIES, beaconStory, fieldCall} from "@/world/adventure/beacon-story";
 import {PLACES, type PlaceId} from "@/world/adventure/terrain";
-import "./beacon-story.css";
 
 type Props = {id: string; locale: string};
 

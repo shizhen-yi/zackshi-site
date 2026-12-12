@@ -52,6 +52,11 @@ div.stage-player { position: relative; contain: layout paint; isolation: isolate
 .field-index small, .field-entry small { color: #b4b5ad; font-size: 10px; letter-spacing: .18em; }
 .field-index p, .field-entry p { max-width: 58ch; font-size: 14px; line-height: 1.8; color: #b5b7b5; margin: .5em 0 0; }
 .field-index article { display: flex; gap: 20px; padding: 17px 0; border-top: 1px solid #acaca425; }
+.field-work__body { flex: 1; min-width: 0; }
+.field-work__head { display: flex; align-items: center; gap: 14px; }
+.field-work__icon { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(218, 186, 128, .48); }
+.field-work__plate { margin: 12px 0 0; aspect-ratio: 16 / 9; max-width: 480px; overflow: hidden; border: 1px solid rgba(213, 182, 127, .3); border-radius: 6px; background: #0c1210; }
+.field-work__plate img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .entry-number { color: #9c8b72; font: 10px/2 monospace; }
 .field-index h3 { color: #e2ddcf; font: 400 23px/1.45 var(--font-atlas-serif); }
 .field-index address { display: flex; flex-wrap: wrap; gap: 10px 20px; font: normal 14px/2 var(--font-atlas-sans); }

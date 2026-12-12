@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {BEACON_FOOTPRINTS, PLACES, terrainHeight} from './terrain';
 import type {LandmarkId} from '../scenes/landmarks.js';
 import {batchParts, createInstrumentKit, type InstrumentKit} from './landmark-instruments';
+import type {ShrineStoneRelief} from './shrine-stone-relief';
 import {buildPainbomber} from './painbomber-instrument';
 import {buildZhiji} from './zhiji-instrument';
 import {buildVirtualpad} from './virtualpad-instrument';
@@ -89,7 +90,7 @@ export function prepareLegacyLandmarks(parent: THREE.Group) {
     return {
       id,
       build(){
-        const footing=stationFooting(id,place.x,place.z), kit=createInstrumentKit(footing.top,map,normal);
+        const footing=stationFooting(id,place.x,place.z), kit=createInstrumentKit(footing.top,map,normal,parent.userData.shrineRelief as ShrineStoneRelief | undefined);
         const model=buildStationInstrument(id,kit);
         model.root.position.set(place.x,footing.top,place.z); model.root.rotation.y=BEACON_FOOTPRINTS[id].yaw;
         buildSkirt(model.root,kit,footing);

@@ -100,37 +100,23 @@ export function FieldAtlas({initialDestination,x,z,found,onTravel,onSecret,onTic
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(()=>{if(!inertiaRunning)return;let frame=0,last=performance.now();const tick=(now:number)=>{const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;const snap=nearestAngle(inertia.current.state.angle);const snapAngle=placeAngle(snap.x,snap.z);const result=inertia.current.step(dt,snapAngle);setAngle(result.angle);notifyTickCrossing(lastTickAngle.current,result.angle);selectFromAngle(result.angle);if(result.settled){keyboardCircle.current.last=snapAngle;setInertiaRunning(false);return;}frame=requestAnimationFrame(tick);};frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame);},[inertiaRunning]);
   useEffect(()=>()=>{if(keyboardTimer.current)window.clearTimeout(keyboardTimer.current);inertia.current.cancel();},[]);
-  const ticks=Array.from({length:48},(_,i)=>{const a=i/48*TAU;const outer=47;const inner=i%4===0?41:44;return <line key={i} x1={svgNumber(50+Math.cos(a)*inner)} y1={svgNumber(50+Math.sin(a)*inner)} x2={svgNumber(50+Math.cos(a)*outer)} y2={svgNumber(50+Math.sin(a)*outer)} className={i%4===0?"atlas-tick atlas-tick--major":"atlas-tick"}/>;});
   return <section className="field-atlas" aria-label={zh?`${worldName}子午仪地图`:`${worldName} field atlas`}>
       <div className="field-atlas__header"><span className="field-atlas__kicker">{zh?"子午仪 / 04 个标记":"FIELD ATLAS / 04 MARKS"}</span><strong>{zh?"子午仪":"MERIDIAN INSTRUMENT"}</strong><span>{zh?"拖动指针选择目的地":"Drag the pointer to choose a destination"}</span></div>{diagnostics&&<output hidden className="field-atlas__diagnostics" data-atlas-diagnostics={diagnosticEvents.join("|")} aria-label="Atlas pointer diagnostics">{diagnosticEvents.join("\n")}</output>}
       <div className="field-atlas__plot" onPointerDownCapture={onPlotPointerDownCapture} onPointerMoveCapture={onPlotPointerMoveCapture} onPointerUpCapture={onPlotPointerEndCapture} onPointerCancelCapture={onPlotPointerEndCapture} onClickCapture={onPlotClickCapture}>
       <svg ref={plot} className={`field-atlas__svg${keyboardMoving?" is-keyboard":""}`} viewBox="0 0 100 100" tabIndex={0} role="slider" aria-valuemin={0} aria-valuemax={3} aria-valuenow={PLACES.findIndex(p=>p.id===selected)} aria-valuetext={zh?active.label:active.en} aria-label={zh?"选择目的地，方向键切换，回车前往":"Choose destination, arrow keys to select, Enter to travel"} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onKeyDown={event=>{if(disabled)return;if(event.key==="Enter"){if(event.target!==event.currentTarget)return;event.preventDefault();inertia.current.cancel();setInertiaRunning(false);onTravel(active.id);}else if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key)){if(event.target!==event.currentTarget)return;event.preventDefault();inertia.current.cancel();setInertiaRunning(false);const currentPlace=PLACES.find(place=>place.id===selectedRef.current)??PLACES[0];keyboardCircle.current.last=placeAngle(currentPlace.x,currentPlace.z);const index=Math.max(0,angularPlaces.findIndex(p=>p.id===selectedRef.current));const step=event.key==="ArrowLeft"||event.key==="ArrowUp"?-1:1;const next=angularPlaces[(index+step+angularPlaces.length)%angularPlaces.length];setSelected(next.id);selectedRef.current=next.id;const nextAngle=placeAngle(next.x,next.z);const continuous=angle+wrap(nextAngle-angle);inertia.current.state.angle=continuous;setAngle(continuous);notifyTickCrossing(lastTickAngle.current,continuous);notifyTick();setKeyboardMoving(true);if(keyboardTimer.current)window.clearTimeout(keyboardTimer.current);keyboardTimer.current=window.setTimeout(()=>setKeyboardMoving(false),180);const keyboardProgress=advanceAtlasCircleProgress(keyboardCircle.current,nextAngle,step);keyboardCircle.current=keyboardProgress;if(Math.abs(keyboardProgress.total)>=TAU-1e-6){keyboardCircle.current={last:nextAngle,total:0};onSecret();}}}}>
         <g aria-hidden="true">
         <defs>
-          <radialGradient id="atlasMetal">
-            <stop offset="0" stopColor="#202522"/><stop offset=".72" stopColor="#0d1111"/><stop offset="1" stopColor="#070909"/>
-          </radialGradient>
-          <linearGradient id="atlasBezel" x2="1" y2=".85">
-            <stop stopColor="#e4c78f"/><stop offset=".19" stopColor="#846f50"/><stop offset=".43" stopColor="#413d35"/>
-            <stop offset=".71" stopColor="#ae9366"/><stop offset="1" stopColor="#4e4b42"/>
-          </linearGradient>
           <filter id="atlasGlow"><feGaussianBlur stdDeviation="1.2"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <filter id="needleShadow" x="-30%" y="-20%" width="160%" height="140%"><feDropShadow dx="0" dy="1.1" stdDeviation="1.2" floodColor="#020605" floodOpacity=".72"/></filter>
         </defs>
-        <circle cx="50" cy="50" r="48" className="atlas-disc" fill="url(#atlasMetal)"/>
-        <circle cx="50" cy="50" r="47.7" fill="none" stroke="url(#atlasBezel)" strokeWidth=".9"/>
-        <circle cx="50" cy="50" r="46.9" fill="none" stroke="#6e6957" strokeWidth=".2"/>
-        <circle cx="50" cy="50" r="43" className="atlas-ring"/>
-        <circle cx="50" cy="50" r="34" className="atlas-ring atlas-ring--soft"/>
-        <BasinChart scale={atlasScale} radius={40.5} clipId="meridian-survey-clip"/>
-        {ticks}<path d="M50 5v5M95 50h-5M50 95v-5M5 50h5" className="atlas-cardinal"/>
-        <g className="atlas-pointer" transform={`rotate(${svgNumber(angle*180/Math.PI+90)} 50 50)`}>
-          <path d="M50 9.8 50 50 47.9 49Z" fill="#efcf91"/>
-          <path d="M50 9.8 52.1 49 50 50Z" fill="#9a784f"/>
-          <path d="M50 52 48.9 53 49.7 76 48.8 80 50 84 51.2 80 50.3 76 51.1 53Z" fill="#89938b" stroke="#c0beb0" strokeWidth=".18"/>
-          <circle cx="50" cy="50" r="4.4"/><circle cx="50" cy="50" r="1.5"/>
+        <image href="/images/adventure/bronze-survey-dial.webp" x="0" y="0" width="100" height="100" className="atlas-dial-art" />
+        <BasinChart scale={atlasScale} radius={36.2} clipId="meridian-survey-clip"/>
+        <circle cx="50" cy="50" r="36.2" className="atlas-ring atlas-ring--inner"/>
+        <g className="atlas-pointer" transform={`rotate(${svgNumber(angle*180/Math.PI+90)} 50 50)`} filter="url(#needleShadow)">
+          <image href="/images/adventure/needle-jewel-overlay.webp" x="8" y="8" width="84" height="84" className="atlas-pointer__art" />
         </g>
-        <circle cx={placePoint(x,z).x} cy={placePoint(x,z).y} r="1.1" className="atlas-player"/>
-        <text x="50" y="8" className="atlas-direction">N</text><text x="94" y="52" className="atlas-direction">E</text><text x="50" y="97" className="atlas-direction">S</text><text x="6" y="52" className="atlas-direction">W</text>
+        <circle cx={placePoint(x,z).x} cy={placePoint(x,z).y} r="1.25" className="atlas-player"/>
+        <text x="50" y="13.2" className="atlas-direction">N</text><text x="87.8" y="51.4" className="atlas-direction">E</text><text x="50" y="89.4" className="atlas-direction">S</text><text x="12.2" y="51.4" className="atlas-direction">W</text>
         </g>
       </svg>
       {onArchive&&<button type="button" className="field-atlas__archive" onClick={onArchive} aria-expanded={archiveOpen} aria-label={zh?"打开 Zack Shi 个人档案":"Open Zack Shi archive"}><strong>ZS</strong><small>{zh?"档案":"NOTES"}</small></button>}

@@ -1,0 +1,155 @@
+/* Phase 4: 3-Plane 2.5D Scroll & Fine-Pointer Parallax Hero for Text Edition (?text=1) */
+.adv-text-hero {
+  --px: 0;
+  --py: 0;
+  --scroll-p: 0;
+  position: relative;
+  width: 100%;
+  min-height: clamp(480px, 74svh, 740px);
+  display: grid;
+  align-items: end;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(213, 182, 127, .3);
+  background: #060d0c;
+  isolation: isolate;
+}
+
+.adv-text-hero__stage {
+  position: absolute;
+  inset: -4%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.adv-text-hero__layer {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+.adv-text-hero__layer img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 54% 38%;
+}
+
+.adv-text-hero__layer--far {
+  transform: translate3d(
+    calc(var(--px) * -10px),
+    calc(var(--py) * -6px + var(--scroll-p) * 34px),
+    0
+  ) scale(1.03);
+}
+
+.adv-text-hero__layer--mid {
+  transform: translate3d(
+    calc(var(--px) * 18px),
+    calc(var(--py) * 10px + var(--scroll-p) * 72px),
+    0
+  ) scale(1.02);
+}
+
+.adv-text-hero__layer--mid img {
+  object-position: 86% 64%;
+}
+
+.adv-text-hero__layer--near {
+  transform: translate3d(
+    calc(var(--px) * 30px),
+    calc(var(--py) * 16px + var(--scroll-p) * 114px),
+    0
+  ) scale(1.04);
+}
+
+.adv-text-hero__layer--near img {
+  object-position: 50% 62%;
+}
+
+/* Calm feathered copy pocket on the left & bottom seam merge into reading body */
+.adv-text-hero__scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 68% 82% at 18% 72%, rgba(5, 13, 12, .88) 0%, rgba(5, 13, 12, .52) 52%, rgba(5, 13, 12, 0) 86%),
+    linear-gradient(180deg, rgba(5, 11, 10, .28) 0%, rgba(5, 11, 10, .08) 44%, rgba(6, 10, 10, .94) 100%);
+}
+
+.adv-text-hero__copy {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 1080px);
+  margin: 0 auto;
+  padding: clamp(54px, 10vh, 108px) clamp(24px, 6vw, 72px) clamp(42px, 6vh, 66px);
+  text-align: left;
+}
+
+.adv-text-hero__copy .adv-title__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #e2c286;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, .85);
+}
+
+.adv-text-hero__copy .adv-title__eyebrow::before {
+  content: "";
+  width: 20px;
+  height: 1.5px;
+  background: linear-gradient(90deg, #3de8c4, #e2c286);
+}
+
+.adv-text-hero__copy h1 {
+  margin: 14px 0 12px;
+  font: 500 clamp(44px, 6.4vw, 84px)/1.06 var(--font-display, "Noto Serif SC", serif);
+  letter-spacing: .02em;
+  color: #f4eee1;
+  text-shadow: 0 4px 28px rgba(3, 10, 9, .88);
+}
+
+.adv-text-hero__tagline {
+  margin: 0;
+  max-width: 520px;
+  font: 400 15px/1.8 var(--font-ui, "IBM Plex Sans", sans-serif);
+  color: #dad4c5 !important;
+  text-shadow: 0 2px 12px rgba(3, 10, 9, .88);
+}
+
+.adv-text-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.adv-text-hero__actions .adv-button {
+  margin-top: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+@media (max-width: 720px) {
+  .adv-text-hero {
+    min-height: clamp(380px, 62svh, 520px);
+  }
+  .adv-text-hero__copy {
+    padding: 46px 22px 34px;
+  }
+  .adv-text-hero__copy h1 {
+    font-size: clamp(38px, 11vw, 56px);
+  }
+  .adv-text-hero__actions {
+    flex-direction: column;
+    max-width: 280px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adv-text-hero__layer {
+    will-change: auto;
+    transform: none !important;
+  }
+}

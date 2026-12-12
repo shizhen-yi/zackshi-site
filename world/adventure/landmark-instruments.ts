@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {applyArchitecturalStone} from './architectural-stone';
+import type {ShrineStoneRelief} from './shrine-stone-relief';
 
 export type InstrumentMotion = (time: number, dt: number, approach: number, signal: number) => void;
 export type InstrumentKit = Record<'stone' | 'dark' | 'bronze' | 'teal', THREE.MeshStandardMaterial>;
 
-export function createInstrumentKit(ground: number, map?: THREE.Texture, normalMap?: THREE.Texture): InstrumentKit {
+export function createInstrumentKit(ground: number, map?: THREE.Texture, normalMap?: THREE.Texture, shrineRelief?: ShrineStoneRelief): InstrumentKit {
   function masonry(color: string) {
     const material = new THREE.MeshStandardMaterial({
       color, map: map ?? null, normalMap: normalMap ?? null, normalScale: new THREE.Vector2(1.1, 1.1),
       roughness: .85, metalness: .02, envMapIntensity: .85, emissive: '#2c251d', emissiveIntensity: .5,
     });
-    applyArchitecturalStone(material, ground);
+    applyArchitecturalStone(material, ground, shrineRelief, {tileScale: 0.38, albedoMix: 0.34, grooveGlow: 0.12});
     const dress=material.onBeforeCompile;
     material.onBeforeCompile=(shader,renderer)=>{
       dress.call(material,shader,renderer);
@@ -25,7 +26,7 @@ export function createInstrumentKit(ground: number, map?: THREE.Texture, normalM
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.43,.67,.32),moss*.90);
         #include <roughnessmap_fragment>`);
     };
-    material.customProgramCacheKey=()=> 'archive-masonry-contact-v1';
+    material.customProgramCacheKey=()=> shrineRelief ? 'archive-masonry-contact-v1-shrine-relief' : 'archive-masonry-contact-v1';
     return material;
   }
   return {
