@@ -5,7 +5,9 @@ import {livingCrest,type LivingSignal} from './living-signal';
 function fishGeometry() {
   const positions: number[] = [], indices: number[] = [], colors: number[] = [];
   const segments = 18, sides = 12;
-  const back = new THREE.Color('#526d57'), flank = new THREE.Color('#aa8058');
+  // Keep the shoal warm underneath, but give the upper silhouette the same
+  // ink-stone / deep-teal register as Starwing's armour.
+  const back = new THREE.Color('#193842'), flank = new THREE.Color('#46706b');
   const belly = new THREE.Color('#c5b784'), stripe = new THREE.Color('#5d8070');
   const tint = new THREE.Color();
   for (let i=0;i<=segments;i++) {
@@ -35,17 +37,28 @@ function fishGeometry() {
     }
     indices.push(i,i+1,i+2,i,i+2,i+3);
   };
-  fin([[0,0,-.25],[0,.115,-.51],[0,0,-.43],[0,-.10,-.51]],'#ce9561');
-  fin([[0,.069,-.20],[0,.103,-.23],[0,.104,-.04],[0,.082,.01]],'#9cb776');
+  // The roots sit inside the body, including during the tail swing.
+  fin([[0,.015,-.22],[0,.135,-.12],[0,.094,.025],[0,.018,.12]],'#d09a5d');
+  const tail=positions.length/3;
+  positions.push(0,0,-.215, 0,.058,-.344, .009,.105,-.49, 0,.016,-.421,
+    .014,0,-.338, 0,-.016,-.421, -.009,-.098,-.49, 0,-.055,-.344);
+  for(const tone of ['#193842','#945335','#efac59','#c37b47','#f2b669','#ca8744','#fab673','#784528'])
+    tint.set(tone).toArray(colors,colors.length);
+  for(const i of [0,1,2,5,6,7])indices.push(tail+4,tail+i,tail+(i+1)%8);
   for(const side of [-1,1]){
-    fin([[side*.06,-.02,.05],[side*.19,-.033,-.10],[side*.16,-.045,-.18],[side*.053,-.037,-.11]],'#c99868');
-    const offset = positions.length/3;
-    // The dark eye is built on the forward flank, not painted on in screen space.
-    for(const [y,z] of [[.035,.155],[.055,.128],[.031,.103],[.012,.132]]) {
-      positions.push(.063*side,y,z);
-      tint.set('#181e20').toArray(colors,colors.length);
+    fin([[side*.06,-.02,.05],[side*.18,-.05,-.10],[side*.16,-.05,-.15],[side*.053,-.037,-.11]],'#c99868');
+    const center=positions.length/3;
+    positions.push(.09*side,.027,.128);
+    tint.set('#121916').toArray(colors,colors.length);
+    for(const r of [1,1.25])for(let eye=0;eye<9;eye++){
+      const a=eye/9*Math.PI*2, y=.027+Math.cos(a)*r*.017, z=.128+Math.sin(a)*r*.017;
+      positions.push(side*(.084-(z-.128)*.47-(y-.027)*.31),y,z);
+      tint.set(r===1?'#121916':'#ffbd67').toArray(colors,colors.length);
     }
-    indices.push(offset,offset+1,offset+2,offset,offset+2,offset+3);
+    for(let eye=0;eye<9;eye++){
+      const a=center+1+eye,b=center+1+(eye+1)%9;
+      indices.push(center,a,b,a,a+9,b,b,a+9,b+9);
+    }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
@@ -61,7 +74,7 @@ export function createSpringFish(
   livingSignal?: LivingSignal,
 ) {
   const material = new THREE.MeshStandardMaterial({
-    side:THREE.DoubleSide,vertexColors:true,roughness:.46,metalness:.04,emissive:'#241b12',emissiveIntensity:.2,
+    side:THREE.DoubleSide,vertexColors:true,roughness:.5,metalness:.1,emissive:'#102c31',emissiveIntensity:.18,
   });
   material.onBeforeCompile = shader => {
     shader.uniforms.uSwimTime = clock;
@@ -79,6 +92,8 @@ export function createSpringFish(
         float scaleGrid=sin(vFishBody.z*92.+sin(vFishBody.y*27.)*1.7)*sin(vFishBody.x*86.-vFishBody.z*19.);
         float scaleSheen=smoothstep(.44,.92,scaleGrid)*.055;
         diffuseColor.rgb+=vec3(.08,.07,.035)*scaleSheen;
+        float dorsal=smoothstep(.035,.09,vFishBody.y)*(1.-smoothstep(.02,.12,abs(vFishBody.x)));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.14,.16),dorsal*.24);
       `);
   };
   material.customProgramCacheKey = () => 'spring-shoal-tail';

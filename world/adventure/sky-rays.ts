@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const routes = [
-  {x:-1.4,z:-7.2,y:7.25,rx:11.6,rz:10.2,lift:1.63,pace:.218,start:-.62,scale:1.42,color:'#8cbdb2'},
-  {x:1.8,z:-11.4,y:9.85,rx:13.2,rz:10.4,lift:1.85,pace:.189,start:2.15,scale:1.19,color:'#c7aa78'},
-  {x:-6,z:-36,y:13.4,rx:22,rz:15,lift:2.3,pace:.134,start:1.6,scale:1.61,color:'#659995'},
-  {x:5,z:-43,y:16.7,rx:26,rz:16,lift:2.9,pace:.111,start:3.15,scale:1.91,color:'#8cbcaf'},
-  {x:12,z:-48,y:20.2,rx:24,rz:18,lift:3.0,pace:.112,start:4.4,scale:1.75,color:'#c4a974'},
-  {x:-7,z:-43,y:17.7,rx:20,rz:13,lift:2.6,pace:.137,start:5.1,scale:1.61,color:'#829eb3'},
+  {x:-1.4,z:-7.2,y:7.25,rx:11.6,rz:10.2,lift:1.63,pace:.218,start:-.62,scale:1.42,color:'#7e9e95'},
+  {x:1.8,z:-11.4,y:9.85,rx:13.2,rz:10.4,lift:1.85,pace:.189,start:2.15,scale:1.19,color:'#a58a62'},
+  {x:-6,z:-36,y:13.4,rx:22,rz:15,lift:2.3,pace:.134,start:1.6,scale:1.61,color:'#527c78'},
+  {x:5,z:-43,y:16.7,rx:26,rz:16,lift:2.9,pace:.111,start:3.15,scale:1.91,color:'#6e9488'},
+  {x:12,z:-48,y:20.2,rx:24,rz:18,lift:3.0,pace:.112,start:4.4,scale:1.75,color:'#a58b62'},
+  {x:-7,z:-43,y:17.7,rx:20,rz:13,lift:2.6,pace:.137,start:5.1,scale:1.61,color:'#637b82'},
 ] as const;
 const tau = Math.PI * 2;
 
@@ -24,7 +24,7 @@ function flightGeometry(positions: number[], colors: number[], uv: number[], ind
 function wings() {
   const positions: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = [];
   const rows=26, columns=14, stride=columns+1, tint=new THREE.Color();
-  const leading=new THREE.Color('#1d3540'), middle=new THREE.Color('#438d88'), fringe=new THREE.Color('#759f88');
+  const leading=new THREE.Color('#172b33'), middle=new THREE.Color('#385c5b'), fringe=new THREE.Color('#a47b4e');
   for(const side of [-1,1]){
     const first=positions.length/3;
     for(let row=0;row<=rows;row++){
@@ -33,7 +33,7 @@ function wings() {
         const chord=col/columns;
         const arc=Math.sin(Math.PI*span);
         const width=1.59*(1-span**1.65)+.019;
-        const trailingRuffle=Math.sin(span*19)*arc*chord**6*.061;
+        const trailingRuffle=(.09*Math.sin(span*19)+.028*Math.cos(span*44))*arc*chord**5;
         const x=.17+span*2.12-.22*chord**2*arc;
         const z=-.78+.73*span**2+chord*width+trailingRuffle;
         const y=.15*Math.sin(Math.PI*chord)*arc-.155*span**2-.078*chord**2*arc;
@@ -62,7 +62,7 @@ function body() {
   ].map(([width,depth,z])=>new THREE.Vector3(width,depth,z)));
   const positions: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = [];
   const rows=48, ribs=22, stride=ribs+1, tint=new THREE.Color();
-  const back=new THREE.Color('#315b68'), belly=new THREE.Color('#91aa98'), cheek=new THREE.Color('#c4a66e');
+  const back=new THREE.Color('#233b43'), belly=new THREE.Color('#758e83'), cheek=new THREE.Color('#ad7543');
   for(let row=0;row<=rows;row++){
     const t=row/rows, section=profile.getPoint(t);
     const tail=THREE.MathUtils.smoothstep(section.z,.58,2.45);
@@ -96,6 +96,22 @@ function body() {
       eye.setAttribute('color',new THREE.BufferAttribute(fill,3));
       details.push(eye);
     }
+  }
+  // Swept plates nest inside the varying thickness of the spine.
+  const armor=new THREE.Color('#17252c'), amber=new THREE.Color('#cc9155');
+  for(const t of [.13,.21,.29,.37,.45,.53]){
+    const {x:width,y:height,z}=profile.getPoint(t);
+    const scute=new THREE.ConeGeometry(1,1,8,2);
+    const points=scute.getAttribute('position'), fill=new Float32Array(points.count*3);
+    for(let i=0;i<points.count;i++){
+      const rise=points.getY(i)+.5;
+      points.setXYZ(i,points.getX(i)*width*.49,height*(.65+.92*rise),
+        z+points.getZ(i)*width*.73+rise*width*1.1);
+      tint.copy(armor).lerp(amber,rise**4).toArray(fill,i*3);
+    }
+    scute.computeVertexNormals();
+    scute.setAttribute('color',new THREE.BufferAttribute(fill,3));
+    details.push(scute);
   }
   const joined=mergeGeometries(details);
   details.forEach(part=>part.dispose());
@@ -133,17 +149,20 @@ function membraneMaterial() {
       varying vec2 vMembrane;
     `).replace('#include <color_fragment>',`#include <color_fragment>
       float chord=vMembrane.x, span=vMembrane.y;
-      float capillary=fract(span*15.+.32*sin(chord*4.-span*5.)+.62*chord);
-      float vessel=1.-smoothstep(.025,.12,min(capillary,1.-capillary));
+      float capillary=fract(span*12.+.26*sin(chord*6.-span*5.)-1.7*chord*chord);
+      float vessel=(1.-smoothstep(.008,.062,min(capillary,1.-capillary)))*smoothstep(.05,.36,chord);
       float detail=1.-smoothstep(.03,.24,fwidth(span)*15.);
       float bars=sin(span*24.+2.*sin(chord*4.1));
       float pigment=smoothstep(.27,.95,bars)*smoothstep(.20,.89,chord);
+      float mottling=sin(span*153.+3.*bars+chord*40.)*sin(chord*67.-span*19.);
+      diffuseColor.rgb*=1.+mottling*detail*.13;
       float edge=1.-smoothstep(.018,.16,min(chord,1.-chord));
       diffuseColor.rgb*=.83+.18*pigment+.22*vessel*detail;
       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.61,1.19,.75),edge*.54);
     `).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
       float transmitted=gl_FrontFacing?.072:.35;
-      totalEmissiveRadiance+=diffuseColor.rgb*(transmitted + vessel*detail*.19 + edge*.11);
+      totalEmissiveRadiance+=diffuseColor.rgb*(transmitted + edge*.11);
+      totalEmissiveRadiance+=vec3(1.0,.39,.095)*vessel*detail*(.08+.19*pigment);
     `);
   };
   material.customProgramCacheKey=()=> 'canopy-ray-flexing-membrane';
@@ -183,7 +202,7 @@ export function buildSkyRays(parent: THREE.Group, clock: {value:number}) {
   parent.add(flock);
   const pose=new THREE.Object3D(), look=new THREE.Vector3();
   let clearance=0;
-  const thermal=routes.map(()=>0);
+  const thermal=routes.map(()=>0),avoidance=routes.map(()=>0);
   return (time: number, dt: number, exploring: boolean, visitor?:THREE.Vector3) => {
     const previous=clearance;
     clearance=THREE.MathUtils.damp(clearance,exploring?0:1,1.55,dt);
@@ -192,17 +211,25 @@ export function buildSkyRays(parent: THREE.Group, clock: {value:number}) {
       const phase=route.start+time*route.pace, sn=Math.sin(phase), cs=Math.cos(phase);
       const nearby=index<2, escape=nearby?27+index*3:0;
       const wave=phase*1.73+index*.71;
-      const x=route.x+route.rx*sn+clearance*escape;
-      const z=route.z+route.rz*cs-clearance*(nearby?7:0);
+      const vx=route.rx*cs*route.pace+drift*escape;
+      const vz=-route.rz*sn*route.pace-drift*(nearby?7:0);
+      let x=route.x+route.rx*sn+clearance*escape;
+      let z=route.z+route.rz*cs-clearance*(nearby?7:0);
+      // Yield across the flight path. Damping prevents a jump when the
+      // explorer crosses the centre line or drops back to the ground.
+      const dx=visitor?visitor.x-x:0, dz=visitor?visitor.z-z:0;
+      const encounter=visitor ? 1-THREE.MathUtils.smoothstep(Math.hypot(dx,dz),4,13) : 0;
+      const turn=THREE.MathUtils.damp(avoidance[index],encounter*Math.tanh((dx*vz-dz*vx)*.45),3,dt);
+      avoidance[index]=turn;
+      x-=turn*vz*.38;
+      z+=turn*vx*.38;
       // Rays in the upper flock ride the same updraft as the explorer.
       // Leave an open lane below the saddle and pitch into the actual climb.
       const before=thermal[index];
       const lift=visitor && index>=2 ? THREE.MathUtils.smoothstep(visitor.y,14,31)*
         (1-THREE.MathUtils.smoothstep(Math.hypot(visitor.x-x,visitor.z-z),14,48)) : 0;
       thermal[index]=THREE.MathUtils.damp(before,lift*Math.max(0,(visitor?.y??0)-route.y-6),.86,dt);
-      const y=route.y+route.lift*Math.sin(wave)+thermal[index];
-      const vx=route.rx*cs*route.pace+drift*escape;
-      const vz=-route.rz*sn*route.pace-drift*(nearby?7:0);
+      const y=route.y+route.lift*Math.sin(wave)+thermal[index]+turn*turn*.32;
       const vy=route.lift*Math.cos(wave)*route.pace*1.73+(dt>0?(thermal[index]-before)/dt:0);
       const lateral=vx*(-route.rz*cs*route.pace**2)-vz*(-route.rx*sn*route.pace**2);
       const bank=THREE.MathUtils.clamp(Math.atan2(lateral,(vx*vx+vz*vz)*1.15),-.62,.62);

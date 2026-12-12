@@ -79,30 +79,44 @@ function tintedOval(color: string,x: number,y: number,z: number,sx: number,sy: n
   return geometry;
 }
 
-function crest(flank: number, slant: number, lift: number, baseY: number, startZ: number, hide: Hide) {
-  const positions: number[]=[],colors: number[]=[],uv: number[]=[],indices: number[]=[];
-  const tint=new THREE.Color(), rim=new THREE.Color('#a5ad73');
-  const rows=9,ribs=12;
-  for(let row=0;row<=rows;row++){
-    const t=row/rows;
-    for(let rib=0;rib<=ribs;rib++){
-      const u=rib/ribs, fold=Math.cos(u*4*tau-t*2);
-      const span=(.095+Math.sin(Math.PI*t)*.19)*(1-.7*t)*(u-.46);
-      const x=flank*(.126 + slant*(.88*t+.12*t*t)+span*.92);
-      const y=baseY+lift*Math.sin(t*Math.PI*.71)+span*.51 + fold*.018*t;
-      const z=startZ+.19*t+span + .08*u*t;
-      positions.push(x,y,z);
-      tint.copy(hide.back).lerp(hide.stripe,.25+.16*fold)
-        .lerp(rim,(t*.45+u*.29)*(1-.13*fold));
-      tint.toArray(colors,colors.length);
-      uv.push(u,t);
-      if(row&&rib){
-        const a=(row-1)*(ribs+1)+rib-1,b=a+ribs+1;
-        indices.push(a,a+1,b,a+1,b+1,b);
-      }
+// The horn roots sit below the brow to keep the seam inside the skull.
+function horn(side: number, hide: Hide) {
+  const path=[
+    new THREE.Vector3(side*.095,.105,-.365),
+    new THREE.Vector3(side*.135,.205,-.342),
+    new THREE.Vector3(side*.235,.305,-.255),
+    new THREE.Vector3(side*.365,.382,-.105),
+    new THREE.Vector3(side*.455,.405,.075),
+    new THREE.Vector3(side*.478,.365,.205),
+  ];
+  const radii=[.105,.102,.082,.061,.034,.006], rings=6;
+  const positions:number[]=[], colors:number[]=[], uv:number[]=[], indices:number[]=[];
+  const tint=new THREE.Color(), rim=new THREE.Color('#c99b4f');
+  for(let row=0;row<path.length;row++){
+    const tangent=new THREE.Vector3().subVectors(path[Math.min(path.length-1,row+1)],path[Math.max(0,row-1)]).normalize();
+    const ref=Math.abs(tangent.y)>.9?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0);
+    const b1=new THREE.Vector3().crossVectors(tangent,ref).normalize();
+    const b2=new THREE.Vector3().crossVectors(tangent,b1).normalize();
+    for(let rib=0;rib<rings;rib++){
+      const a=rib/rings*tau, c=Math.cos(a), s=Math.sin(a);
+      positions.push(path[row].x+(b1.x*c+b2.x*s)*radii[row],path[row].y+(b1.y*c+b2.y*s)*radii[row],path[row].z+(b1.z*c+b2.z*s)*radii[row]);
+      tint.copy(hide.back).lerp(hide.stripe,.18+.28*row/(path.length-1)).lerp(rim,THREE.MathUtils.smoothstep(row/(path.length-1),.58,1));
+      tint.toArray(colors,colors.length); uv.push(rib/rings,row/(path.length-1));
+      if(row){const a0=(row-1)*rings+rib,b=(row-1)*rings+(rib+1)%rings,c0=row*rings+rib,d=row*rings+(rib+1)%rings;indices.push(a0,b,c0,b,d,c0);}
     }
   }
+  const start=positions.length/3; positions.push(path[0].x,path[0].y,path[0].z); hide.back.toArray(colors,colors.length); uv.push(.5,0);
+  const end=positions.length/3; positions.push(path[path.length-1].x,path[path.length-1].y,path[path.length-1].z); rim.toArray(colors,colors.length); uv.push(.5,1);
+  for(let rib=0;rib<rings;rib++){indices.push(start,(rib+1)%rings,rib);const e=(path.length-1)*rings;indices.push(end,e+rib,e+(rib+1)%rings);}
   return surface(positions,colors,uv,indices);
+}
+
+function softEar(side: number) {
+  const geometry=new THREE.SphereGeometry(1,12,8).scale(.115,.045,.155).rotateY(side*.22).translate(side*.145,.17,.075);
+  const colors=new Float32Array(geometry.attributes.position.count*3), tint=new THREE.Color('#41645e');
+  for(let i=0;i<colors.length;i+=3)tint.toArray(colors,i);
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  return geometry;
 }
 
 function combine(parts: THREE.BufferGeometry[]) {
@@ -128,6 +142,10 @@ function grazerMaterial() {
         float hideRelief=(.6*fiber+.4*fleck*detail)*.00115;
         diffuseColor.rgb*=.81+.17*undercoat+.06*fiber+.054*fleck*detail;
         diffuseColor.rgb*=mix(vec3(.93,1.,1.01),vec3(1.11,1.04,.88),undercoat);
+        float backArmor=smoothstep(.14,.62,vHide.y)*(1.-smoothstep(.58,1.12,abs(vHide.x)));
+        float scaleGlint=.5+.5*sin(vHide.z*31.+vHide.x*9.+sin(vHide.y*17.));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.105,.125),backArmor*.30);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.31,.30),scaleGlint*.10*backArmor);
       `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         roughnessFactor=.66+.14*undercoat-.055*fiber;
       `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
@@ -169,10 +187,10 @@ export function createCanopyGrazers(
     tintedOval('#dedec6',side*.164,.082,-.255,.002,.005,.004),
   ]));
   const habitats=[
-    {x:-4.8,z:13.0,scale:1.22,veins:'#213c34',backs:'#3f6554'},
-    {x:12.6,z:2.8,scale:1.31,veins:'#45392f',backs:'#5b6846'},
-    {x:-12,z:-16.9,scale:1.4,veins:'#243e47',backs:'#3c625f'},
-    {x:13.2,z:-34.7,scale:.92,veins:'#433c57',backs:'#6b8a67'},
+    {x:-4.8,z:13.0,scale:1.22,veins:'#194b55',backs:'#273641'},
+    {x:12.6,z:2.8,scale:1.31,veins:'#1b5960',backs:'#2c3b43'},
+    {x:-12,z:-16.9,scale:1.4,veins:'#164653',backs:'#26353e'},
+    {x:13.2,z:-34.7,scale:.92,veins:'#225b5d',backs:'#303c43'},
   ];
   const herd=habitats.map(({x,z,scale,veins,backs},i)=>{
     const animal=new THREE.Group();
@@ -180,12 +198,12 @@ export function createCanopyGrazers(
     animal.scale.setScalar(scale);
     animal.userData.dynamicShadow=true;
     animal.userData.shadowEnvelope={min:[-.78,-.19,-1.76],max:[.78,1.94,1.46]};
-    const hide={back:new THREE.Color(backs),belly:new THREE.Color('#968567'),stripe:new THREE.Color(veins)};
-    const body=new THREE.Mesh(loft([
+    const hide={back:new THREE.Color(backs),belly:new THREE.Color('#c9bda1'),stripe:new THREE.Color(veins)};
+    const body=new THREE.Mesh(combine([loft([
       [1.19,-.87,.104,.111],[1.18,-.72,.161,.168],[1.135,-.53,.232,.235],
       [1.055,-.31,.331,.296],[.982,.02,.318,.270],[1.012,.30,.283,.238],
       [1.07,.51,.254,.216],[1.078,.63,.165,.155],[1.058,.70,.064,.07],
-    ],hide,46,38),hideMaterial);
+    ],hide,46,38)]),hideMaterial);
     body.name='GrazerBody';
     body.castShadow=body.receiveShadow=true;
     animal.add(body);
@@ -205,8 +223,7 @@ export function createCanopyGrazers(
     const face=[skull,jaw];
     for(const side of [-1,1]){
       face.push(
-        crest(side,.37,.35,.112,-.079,hide),
-        crest(side,.15,.16,.095,-.175,hide),
+        horn(side,hide),
         tintedOval('#293d33',side*.064,.019,-.466,.013,.009,.022),
         tintedOval('#4d6050',side*.112,.091,-.242,.029,.017,.074),
       );
@@ -215,16 +232,7 @@ export function createCanopyGrazers(
     muzzle.castShadow=muzzle.receiveShadow=true;
     // A broad muzzle pad, small nose, and raised ears give the silhouette a
     // believable grazing-animal profile instead of a painted-on face.
-    const ears=[-1,1].map(side=>{
-      const ear=new THREE.ConeGeometry(.073,.19,8,2);
-      ear.rotateZ(side*-.29);
-      ear.translate(side*.132,.175,.075);
-      const colors=new Float32Array(ear.attributes.position.count*3);
-      new THREE.Color('#5b7159').toArray(colors,0);
-      for(let i=3;i<colors.length;i+=3)colors.set(colors.subarray(0,3),i);
-      ear.setAttribute('color',new THREE.BufferAttribute(colors,3));
-      return ear;
-    });
+    const ears=[-1,1].map(softEar);
     const faceDetails=combine([
       tintedOval('#b39a78',0,.005,-.505,.074,.049,.050),
       tintedOval('#4b4138',0,.015,-.548,.043,.028,.027),
@@ -249,7 +257,9 @@ export function createCanopyGrazers(
     const lowerLeg=combine([loft([
       [.043,0,.050,.052],[-.061,.007,.055,.052],[-.27,.021,.041,.041],
       [-shinLength+.060,-.028,.054,.060],[-shinLength+.017,-.039,.055,.071],
-    ],tendon,30,28),tintedOval('#2c3b32',0,-shinLength+.033,-.042,.072,.036,.096)]);
+    ],tendon,30,28),
+      tintedOval('#2c3b32',0,-shinLength+.031,-.044,.078,.052,.112),
+      tintedOval('#42534b',0,-shinLength+.010,-.105,.060,.026,.082)]);
     // The four copies of each limb share geometry and material. Their local
     // joint transforms still come from the planted-foot solver below.
     const legBatch=(geometry: THREE.BufferGeometry,name:string)=>{

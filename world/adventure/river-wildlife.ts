@@ -23,8 +23,10 @@ function join(parts: THREE.BufferGeometry[]) {
 
 function swiftGeometry() {
   const positions: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = [];
-  const ink = new THREE.Color('#284b68'), jade = new THREE.Color('#73c7cf');
-  const gold = new THREE.Color('#f3b369'), paint = new THREE.Color();
+  // The river swifts keep their clear, light-catching wings, but their body
+  // and leading wing bones now sit in Starwing's ink-stone / dark-cyan range.
+  const ink = new THREE.Color('#19353f'), jade = new THREE.Color('#4d9499');
+  const gold = new THREE.Color('#d99a59'), paint = new THREE.Color();
   const rows = 12, columns = 4;
   for (const side of [-1, 1]) {
     const base = positions.length / 3;
@@ -32,7 +34,7 @@ function swiftGeometry() {
       const span = row / rows;
       for (let column = 0; column <= columns; column += 1) {
         const chord = column / columns;
-        const trailing = Math.pow(1 - span, .68) * (.42 + .02 * Math.sin(span * 31.));
+        const trailing = Math.pow(1 - span, .68) * (.42 + .02 * Math.sin(span * 31.)) + .025;
         const sweep = -.26 + .71 * span * span - .12 * Math.sin(span * Math.PI);
         positions.push(side * (.08 + 1.12 * span),
           .14 * Math.sin(span * Math.PI) - .12 * span + .085 * Math.sin(Math.PI * chord) * (1 - span),
@@ -63,6 +65,12 @@ function swiftGeometry() {
     tint(new THREE.SphereGeometry(1, 12, 7).scale(.103,.102,.35).translate(0,.027,-.036),'#326781'),
     tint(new THREE.SphereGeometry(1, 10, 7).scale(.078,.079,.11).translate(0,.068,-.308),'#528f9f'),
     tint(new THREE.ConeGeometry(.033,.16,8).rotateX(-Math.PI/2).translate(0,.049,-.414),'#d9956f'),
+    ...[-1,1].map(side=>tint(
+      new THREE.SphereGeometry(1,8,5).scale(.024,.023,.018).translate(side*.067,.089,-.348),
+      '#d59a5f')),
+    ...[-1,1].map(side=>tint(
+      new THREE.SphereGeometry(1,7,5).scale(.013,.014,.014).translate(side*.085,.089,-.355),
+      '#111d20')),
   ]);
 }
 
@@ -83,7 +91,7 @@ export function buildRiverSwifts(parent: THREE.Group, clock: {value:number}) {
   wingEffort.setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute('aSwiftEffort',wingEffort);
   const material = new THREE.MeshStandardMaterial({vertexColors:true, side:THREE.DoubleSide, roughness:.63,
-    emissive:'#305f70', emissiveIntensity:.18});
+    emissive:'#305f70', emissiveIntensity:.07});
   material.onBeforeCompile = shader => {
     shader.uniforms.uSwiftTime = clock;
     shader.vertexShader = shader.vertexShader
@@ -168,21 +176,27 @@ export function buildBankSkippers(parent: THREE.Group, ground: (x:number,z:numbe
     return tint(geometry,color);
   }
   const parts = [
-    surface(new THREE.SphereGeometry(1, 16, 10).scale(.224,.142,.33).translate(0,.27,.025),'#617d55'),
-    surface(new THREE.SphereGeometry(1, 14, 9).scale(.183,.102,.148).translate(0,.26,-.244),'#488675'),
+    // A low, dark shell and teal throat preserve the skipper's small round
+    // silhouette while echoing the dragon's plated back.
+    surface(new THREE.SphereGeometry(1, 16, 10).scale(.224,.142,.33).translate(0,.27,.025),'#1d3d42'),
+    surface(new THREE.SphereGeometry(1, 14, 9).scale(.183,.102,.148).translate(0,.26,-.244),'#397579'),
   ];
   for (const side of [-1, 1]) {
     const shoulder=new THREE.Vector3(side*.136,.235,-.126);
     const wrist=new THREE.Vector3(side*.175,.068,-.204);
     const forearm=wrist.clone().sub(shoulder);
-    const joint=new THREE.CapsuleGeometry(.049,forearm.length()-.098,4,8);
+    const joint=new THREE.CapsuleGeometry(.049,forearm.length()-.046,3,8);
     joint.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),forearm.normalize()));
     joint.translate(...shoulder.lerp(wrist,.5).toArray());
     parts.push(
-      surface(new THREE.SphereGeometry(1,12,7).scale(.107,.117,.20).translate(side*.216,.195,.10),'#396854'),
-      surface(joint,'#527e67'),
-      surface(new THREE.SphereGeometry(1,11,7).scale(.062,.041,.13).translate(side*.173,.055,-.233),'#93a77b'),
-      surface(new THREE.SphereGeometry(1,10,7).scale(.031,.037,.024).translate(side*.122,.337,-.284),'#f4b16d',0),
+      surface(new THREE.SphereGeometry(1,12,7).scale(.107,.117,.20).translate(side*.216,.195,.10),'#2b5b5b'),
+      surface(joint,'#4d8277'),
+      surface(new THREE.SphereGeometry(1,9,6).scale(.056,.022,.069).translate(side*.173,.047,-.201),'#b67e47'),
+      surface(new THREE.SphereGeometry(1,9,6).scale(.064,.048,.161).translate(side*.244,.074,.139),'#366660'),
+      surface(new THREE.ConeGeometry(.027,.105,5).rotateX(-Math.PI/2).translate(side*.173,.055,-.254),'#d59a5f'),
+      surface(new THREE.ConeGeometry(.021,.083,5).rotateX(-Math.PI/2).translate(side*.138,.053,-.247),'#d59a5f'),
+      surface(new THREE.ConeGeometry(.021,.083,5).rotateX(-Math.PI/2).translate(side*.208,.053,-.247),'#d59a5f'),
+      surface(new THREE.SphereGeometry(1,10,7).scale(.031,.037,.024).translate(side*.122,.337,-.284),'#f0b36a',0),
       surface(new THREE.SphereGeometry(1,8,6).scale(.02,.025,.021).translate(side*.137,.344,-.298),'#141f22',0),
     );
   }
@@ -202,6 +216,8 @@ export function buildBankSkippers(parent: THREE.Group, ground: (x:number,z:numbe
           pigment=.5+.5*sin(dot(hide,vec3(48.,-23.,63.))+1.6*sin(dot(hide,vec3(72.,54.,-38.))));
           float flecks=sin(dot(hide,vec3(176.,-98.,145.)))*sin(dot(hide,vec3(-71.,203.,149.)));
           float stripe=(1.-smoothstep(.011,.047,abs(hide.x+.021*sin(31.*hide.z))))*smoothstep(.27,.41,hide.y);
+          float dorsal=smoothstep(.30,.39,hide.y)*(1.-smoothstep(.035,.14,abs(hide.x)));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.15,.16),dorsal*.42);
           diffuseColor.rgb*=1.+detail*(.26*(pigment-.5)+.086*flecks+.18*stripe);
         }
       `)
