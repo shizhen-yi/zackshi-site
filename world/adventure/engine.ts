@@ -238,6 +238,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  sky.renderOrder=debug&&new URLSearchParams(location.search).get('sky')==='early'?0:1000;scene.add(sky);
  const loadWatchdog=createLoadingWatchdog(reason=>{loadDiagnostics?.mark(`timeout-${reason}`);reportFatal(options.locale==='zh'?'场景加载超时，可以阅读文字版或重试探索。':'Scene loading timed out. Read the text edition or retry.');});
  const loadingManager=new THREE.LoadingManager();
+ loadWatchdog.setHidden(hidden);
  loadWatchdog.attach(loadingManager,'shared');
  loadDiagnostics?.attach(loadingManager,'shared');
  const sharedAssetsReady=new Promise<void>(resolve=>{loadingManager.onLoad=()=>{loadDiagnostics?.mark('shared-ready');resolve();};});
@@ -1204,7 +1205,15 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    loadDiagnostics?.mark(`prepare-${stage}`);
    if(debug)host.dataset.scenePreparation=JSON.stringify({stage,elapsedMs:now-started,uploaded,stageTimes});
   };
-  const loading=(value:number)=>{lastLoad=Math.max(lastLoad,value);prologue?.setLoading(lastLoad);options.onLoading(lastLoad);};
+  // Report finished work, not frames spent waiting for the driver.
+  const loading=(value:number)=>{
+   const percent=Math.floor(value*100);
+   if(percent<=Math.round(lastLoad*100))return;
+   lastLoad=percent/100;prologue?.setLoading(lastLoad);options.onLoading(lastLoad);
+  };
+  // Larger batches are safe under the entry painting. Keep interactive
+  // title frames short once the player starts holding Space.
+  const batchLimit=()=>options.coveredTitle&&mode==='title'&&!previewing&&!previewRequested?40:12;
   const nextFrame=()=>new Promise<void>((resolve,reject)=>{
    const signal=preparationAbort.signal;
    if(signal.aborted){reject(signal.reason);return;}
@@ -1298,10 +1307,12 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
       view.layers.mask=viewMask;
      }
     });
-    offset+=batchSize;
+    offset=Math.min(drawables.length,offset+batchSize);
+    loadWatchdog.progress('scene-draws',offset);
+    loading(.95+.04*offset/drawables.length);
     if(stagedDepth){
      const cost=Math.max(.25,performance.now()-start);
-     depthBatch=clamp(Math.floor(batchSize*5/cost),1,Math.min(12,batchSize+2));
+     depthBatch=clamp(Math.floor(batchSize*5/cost),1,Math.min(batchLimit(),batchSize+2));
     }
    }}finally{depthWarmup.map?.dispose();}
   };
@@ -1360,7 +1371,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
          const start=performance.now();
          renderer.compile(compileBatch,view,scene);
          const cost=Math.max(.25,performance.now()-start);
-         batchSize=clamp(Math.floor((end-compiled)*3/cost),1,Math.min(12,batchSize+4));
+         batchSize=clamp(Math.floor((end-compiled)*3/cost),1,Math.min(batchLimit(),batchSize+4));
          compiled=end;
          return;
         }
@@ -1368,6 +1379,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
         do renderer.compile(objects[compiled++],view,scene);
         while(compiled<objects.length&&performance.now()<deadline);
        });
+       loadWatchdog.progress('scene-compile',compiled);
+       loading(.86+.05*compiled/objects.length);
       }
       await withWorld(()=>compileScene({
        renderer,scene:arrivalLightingScene,targetScene:scene,camera:view,signal,timeoutMs:SCENE_COMPILE_WAIT_MS,
@@ -1385,7 +1398,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
      else renderer.initTexture(resource);
      loadWatchdog.progress('scene-resources',++uploaded);
     },
-    onProgress:fraction=>loading(.88+fraction*.09),
+    onProgress:fraction=>loading(.91+fraction*.04),
     onStage:publish,
     bake:async()=>{
      loadDiagnostics?.mark('prepare-world-draws');
@@ -1670,7 +1683,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  // Reading a station happens at its physical site. Let its newly struck
  // discovery chord decay while the player and world simulation are still.
  function syncWorldAudio(){audio.pause(hidden||previewing||(paused&&!inspection));}
- function visibility(){hidden=document.hidden;prologue?.setReleasePaused(hidden);perf.resetWarmup();frameProfiler?.reset();clearInput();if(hidden){audio.cancelRecording();introPreview?.pause();}syncWorldAudio();clock.getDelta();}
+ function visibility(){hidden=document.hidden;loadWatchdog.setHidden(hidden);prologue?.setReleasePaused(hidden);perf.resetWarmup();frameProfiler?.reset();clearInput();if(hidden){audio.cancelRecording();introPreview?.pause();}syncWorldAudio();clock.getDelta();}
  const canvas=renderer.domElement;
  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',movePointer);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('pointerenter',enterPointer);canvas.addEventListener('pointerleave',leavePointer);canvas.addEventListener('lostpointercapture',lostPointer);canvas.addEventListener('wheel',wheel,{passive:false});
  window.addEventListener('keydown',onKey);window.addEventListener('keyup',onKey);window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',visibility);
