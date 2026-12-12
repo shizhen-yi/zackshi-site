@@ -1102,16 +1102,21 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   clearSonar();clearInput();
   landingEye.copy(camera.position);landingAim.copy(smoothLook);
   flight=new ValleyFlight(player.position,valley?Math.PI:yaw,found,valley?.point);flight.summon();
-  model.rotation.y=0;
   options.onFlight?.(flight.readout());audio.play('scan');
  }
  function updateFlight(ride:ValleyFlight,dt:number){
   if(ride.step(dt,keys,activePointer!==null)){endFlight(true);return;}
   const {position:p,height,orbit,tilt,bank}=ride;
   player.position.copy(p);player.rotation.set(ride.pitch,ride.yaw,bank,'YXZ');
-  mount!.pose(ride,dt);ridingPose?.apply(ride.seated,ride.time<1);
-  const greeting=THREE.MathUtils.smootherstep(ride.approach,0,.82)*(1-THREE.MathUtils.smootherstep(ride.time,0,1.5));
-  if(model)model.rotation.y=-greeting*(1-ride.seated);
+  mount!.pose(ride,dt);
+  ridingPose?.apply(ride,mount!.root.position);
+  const face=THREE.MathUtils.smootherstep(ride.approach,0,.82);
+  const greeting=face*(1-THREE.MathUtils.smootherstep(ride.time,.42,1.55));
+  if(model){
+   // Start at the last walking heading, even after looking back over a shoulder.
+   const turn=avatarYaw-ride.yaw+1;
+   model.rotation.y=(Math.atan2(Math.sin(turn),Math.cos(turn))*(1-face)-1)*(1-ride.seated);
+  }
   const boom=height+(1-height)*greeting*.68;
   const high=THREE.MathUtils.smootherstep(p.y,41,86);
   // The boom rises with the rider. Interpolate the offset, never the altitude twice.

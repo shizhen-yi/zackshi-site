@@ -33,6 +33,9 @@ export function flightBoundaryAt(x:number,z:number,height:number) {
   return Math.hypot(x,z)/Math.hypot(x/width,z/depth);
 }
 
+// The rider meets the saddle before the first power stroke.
+export const TAKEOFF={push:.2,seat:.78,saddleY:.368};
+
 export class ValleyFlight {
   readonly position:Vector3;
   readonly origin:Vector3;
@@ -79,7 +82,8 @@ export class ValleyFlight {
     return true;
   }
 
-  get seated() { return this.time<1 ? smootherstep(this.time,0,.68) : this.spread; }
+  get vault() { return clamp((this.time-TAKEOFF.push)/(TAKEOFF.seat-TAKEOFF.push),0,1); }
+  get seated() { return this.returning ? this.spread : smootherstep(this.vault,0,1); }
 
   returnHome() { if(!this.waiting)this.recall=true; }
   get touchdown() { return this.destination?.point ?? this.overlook ?? this.home ?? this.origin; }
@@ -129,7 +133,7 @@ export class ValleyFlight {
     this.time+=dt;
     const p=this.position, target=this.touchdown, t=this.time, {floor, ceiling, lift}=FLIGHT;
     if(!this.bridgeLaunchClear&&Math.hypot(p.x-LOOKOUT.x,p.z-LOOKOUT.z)>LOOKOUT.range)this.bridgeLaunchClear=true;
-    const rise=smootherstep(t,0,lift);
+    const rise=smootherstep(t,TAKEOFF.seat,lift);
     if(t>=FLIGHT.duration)this.recall=true;
     if(this.recall && !this.returning && t>=lift) {
       const distance=Math.hypot(p.x-target.x,p.z-target.z);
@@ -156,7 +160,7 @@ export class ValleyFlight {
       if(land===1){p.copy(target);return true;}
     }else{
       this.height=rise;
-      this.spread=smootherstep(t,.08,1.06);
+      this.spread=smootherstep(t,TAKEOFF.seat,1.46);
       if(t<lift){
         // A bridge launch starts on the authored upper shelf; never dip back
         // through the shelf while climbing into the open northern air.
@@ -191,7 +195,8 @@ export class ValleyFlight {
         climb=this.vertical/6.4;
       }
     }
-    this.effort=damp(this.effort,t<lift||home||climb>.1?1:boost?.7:.12,3.5,dt);
+    const effort=t<lift||home||climb>.1?1:boost?.7:.12;
+    this.effort=damp(this.effort,t<TAKEOFF.seat?0:effort,3.5,dt);
     this.pitch=damp(this.pitch,climb*.29,4,dt);
     this.bank=damp(this.bank,turn*.49,3.8,dt);
     if(!dragging||home){

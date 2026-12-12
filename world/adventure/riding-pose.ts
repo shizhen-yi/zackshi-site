@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {TAKEOFF, type ValleyFlight} from './flight';
 import {explorerBone} from './explorer-gait';
 
 /** Add the riding pose after the mixer's idle clip. Restore the sampled
@@ -34,11 +35,15 @@ export function createRidingPose(model:THREE.Object3D){
   const rest=model.position.clone();
   let applied=false;
   return {
-    apply(blend:number,boarding=false){
-      if(boarding){
-        const vault=Math.sin(Math.PI*blend);
-        model.position.set(rest.x+1.55*vault,rest.y+1.05*vault,rest.z-.6*vault);
-      }
+    apply(ride:ValleyFlight,saddle:THREE.Vector3){
+      const {time,vault,seated}=ride;
+      const {smootherstep}=THREE.MathUtils;
+      const brace=smootherstep(time,0,TAKEOFF.push)*(1-smootherstep(vault,0,.36));
+      const blend=seated+.56*brace;
+      // Compress the legs at push-off, then clear the wing in a shallow arc.
+      const arc=4*vault*(1-vault);
+      const rise=seated*(saddle.y-TAKEOFF.saddleY);
+      model.position.set(rest.x+seated*saddle.x,rest.y+rise+1.1*arc-.135*brace,rest.z+.8*arc);
       for(const {bone,base,delta} of poses){
         base.copy(bone.quaternion);
         bone.quaternion.multiply(turn.identity().slerp(delta,blend));

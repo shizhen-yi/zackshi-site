@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {Vector3} from 'three';
-import {flightBoundaryAt, FLIGHT, STATION_HEADING, ValleyFlight} from '../../world/adventure/flight';
+import {flightBoundaryAt, FLIGHT, STATION_HEADING, TAKEOFF, ValleyFlight} from '../../world/adventure/flight';
 import {LOOKOUT} from '../../world/adventure/navigation';
 import {PLACES, terrainHeight} from '../../world/adventure/terrain';
 
@@ -178,6 +178,24 @@ describe('ValleyFlight', () => {
     expect(flight.waiting).toBe(false);
     expect(flight.time).toBe(0);
     expect(flight.readout().phase).toBe('rising');
+  });
+
+  it.each([0,LOOKOUT.y])('holds altitude through the vault from %i m and keeps the rider seated during lift', y => {
+    const home=y===LOOKOUT.y ? new Vector3() : undefined;
+    const ride=new ValleyFlight(new Vector3(0,y,home?LOOKOUT.z:0),0,empty,home);
+    advance(ride,TAKEOFF.seat/2);
+    expect(ride.seated).toBeGreaterThan(0);
+    expect(ride.seated).toBeLessThan(1);
+    advance(ride,TAKEOFF.seat/2);
+    expect(ride.position).toEqual(ride.origin);
+    expect(ride.spread).toBe(0);
+    expect(ride.seated).toBe(1);
+    advance(ride,.22);
+    expect(ride.position.y).toBeGreaterThan(y);
+    expect(ride.spread).toBeGreaterThan(0);
+    expect(ride.seated).toBe(1);
+    advance(ride,FLIGHT.lift-1);
+    expect(ride.position.y).toBeCloseTo(home?FLIGHT.ceiling:FLIGHT.cruise);
   });
 
   it('preserves different departure points and turns toward the rim when flying outward', () => {
