@@ -282,7 +282,9 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    ? _renderer.getRenderTarget()?.height : undefined;
   const perceptualScale=arrivalSize!==undefined
    ? Math.max(.12,Math.sqrt(ridgeHandoff.worldContribution()*worldReveal)) : 1;
-  world?.prepareView(view,desktopAuto(),arrivalSize===undefined?undefined:arrivalSize*perceptualScale);
+  // Apply the same screen-space test to the freely moving exploration camera.
+  const raster = desktopAuto() && mode==='explore' ? _renderer.getRenderTarget()?.height : undefined;
+  world?.prepareView(view,desktopAuto(),arrivalSize===undefined?raster:arrivalSize*perceptualScale);
  };
  let fullQualityRequested=false;
  let fullQualityStarted=false;
@@ -374,9 +376,11 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   // the settling field. Thin only this residual layer as the camera lands.
   const canopy=reconstructArrival()?THREE.MathUtils.smoothstep(travel,.82,.91):0;
   ridgeHandoff.renderWorld(()=>{
-   const earlyTiles=useArrivalTerrainTiles&&travel>=.709&&travel<.825;
-   if(world&&reconstructArrival()&&worldReveal>0) {
-    world.drawVisibleTerrain(scenePass.camera,()=>drawUnderSky(()=>drawWorld(...args)),earlyTiles);
+   if(world&&desktopAuto()&&mode==='explore'){
+    world.drawVisibleTerrain(scenePass.camera,()=>drawWorld(...args),'explore');
+   }else if(world&&reconstructArrival()&&worldReveal>0){
+    const earlyTiles=useArrivalTerrainTiles&&travel>=.709&&travel<.825;
+    world.drawVisibleTerrain(scenePass.camera,()=>drawUnderSky(()=>drawWorld(...args)),earlyTiles?'tiled-arrival':'arrival');
    }else drawWorld(...args);
   },1-starDensity/3-.50*canopy,travel<.20&&autoArrival()&&bloomOutput.enabled);
  };

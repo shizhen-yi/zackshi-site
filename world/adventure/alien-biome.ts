@@ -133,11 +133,12 @@ function leaf(mesh: Surface, root: THREE.Vector3, angle: number, length: number,
       mesh.quad(a, a + 1, b, b + 1);
     }
   }
-  // Leave each leaf's full outline and spine in place. The distant surface
-  // skips only the intermediate column on either side of the spine.
+  // Retain the outline of large leaves. Small distant blades only need
+  // alternate ribs to carry their curve, including the exact tip.
   const distant = mesh.distantIndices, middle = columns / 2;
-  if (distant) for (let row = 0; row < rows; row++) {
-    const a = start + row * (columns + 1), b = a + columns + 1;
+  const stride = length < 1.35 && rows >= 6 ? 2 : 1;
+  if (distant) for (let row = 0; row < rows; row += stride) {
+    const a = start + row * (columns + 1), b = start + Math.min(row+stride, rows) * (columns+1);
     distant.push(a,a+middle,b,a+middle,b+middle,b, a+middle,a+columns,b+middle,a+columns,b+columns,b+middle);
   }
   if (!fleshy) return;
@@ -196,6 +197,15 @@ function stem(mesh: Surface, path: THREE.CatmullRomCurve3, base: number, tip: nu
     }
     const first = start + row*(sides+1);
     mesh.seams.push([first,first+sides]);
+  }
+  // Reuse the full tube's normals and UV seam for the distant branch.
+  // Keep the full circumference for the old-growth silhouettes.
+  const stride = broad ? 1 : 2;
+  if (mesh.distantIndices) for (let row=0; row<steps; row+=2) {
+    const a=start+row*(sides+1), b=start+Math.min(row+2,steps)*(sides+1);
+    for(let i=0; i<sides; i+=stride) {
+      mesh.distantIndices.push(a+i,a+i+stride,b+i,a+i+stride,b+i+stride,b+i);
+    }
   }
 }
 
@@ -464,10 +474,10 @@ export function prepareAlienVegetation(height: HeightAt): PreparedVegetation {
     route.every(point => Math.hypot(x-point.x,z-point.z) > 1.45 + margin);
   const patches = new Map<string, CanopyPatch>();
   function vegetationAt(x: number, z: number) {
-    const key = `${Math.floor(x / 18)},${Math.floor(z / 18)}`;
+    const key = `${Math.floor(x / 12)},${Math.floor(z / 12)}`;
     let patch = patches.get(key);
     if (!patch) {
-      patch = {bark: new Surface(), crowns: new Surface(true), blossoms: new Surface(true)};
+      patch = {bark: new Surface(true), crowns: new Surface(true), blossoms: new Surface(true)};
       patches.set(key, patch);
     }
     return patch;
@@ -1045,7 +1055,7 @@ export function buildAlienBiome(
       root.worldToLocal(eye);
       const zoom = Math.max(1, camera.projectionMatrix.elements[5] / 2.1);
       for (const range of detailRanges) {
-        const limit = (range.distant ? 18 : 22) * zoom;
+        const limit = (range.distant ? 15 : 19) * zoom;
         const distant = adaptDetail && range.bounds.distanceToPoint(eye) > limit;
         if (range.distant === distant) continue;
         range.distant = distant;

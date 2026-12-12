@@ -54,7 +54,7 @@ type EnvironmentOptions = {wildlifeObstacles?:readonly GrazerObstacle[];pulseDat
 
 type Environment = {
   prepareView(camera: THREE.Camera, adaptDetail: boolean, arrivalRasterHeight?: number): void;
-  drawVisibleTerrain(camera: THREE.Camera, draw: () => void, tiles?: boolean): void;
+  drawVisibleTerrain(camera: THREE.Camera, draw: () => void, view: 'explore'|'arrival'|'tiled-arrival'): void;
   update(time: number, dt: number, found: Set<string>, cameraPosition?: THREE.Vector3, playerPosition?: THREE.Vector3, returnLit?:boolean, temporalViewportHeight?:number): TrailReplyDestination | undefined;
   sendTrailReply(target: TrailReplyDestination, from?: Point): void;
   clearTrailReply(): void;
@@ -814,12 +814,14 @@ export function buildEnvironment(scene: THREE.Scene,onProgress?:(value:number)=>
     return targets;
   }
   return {ready,surfaceHeight,stoneUnderfoot:paving.stoneAt,basinGeometry,prepareGroundChannels,registerExplorerMaterial:material=>registerRevealMaterial(material,true),startFullQuality:()=>ready.then(()=>textureStream.start(textures)).then(snapshot=>{shrineRelief.load(()=>Boolean(root.userData.disposed));return snapshot;}),setReveal,setSurveyLight(point,amount,focus){survey.set(point,amount);surveyFocus=point&&amount>.12?focus:undefined;},surveySurfaces,formationTargets,degraded:()=>degraded,
-    drawVisibleTerrain(camera,draw,tiles){
+    drawVisibleTerrain(camera,draw,view){
       camera.updateWorldMatrix(true,false);
-      if(camera.position.y>12){
+      // The cinematic aerial indices only cover the authored approach.
+      if(view!=='explore'&&camera.position.y>12){
         basinFlight.draw(()=>mountainFlight.draw(draw));
         return;
       }
+      const tiles=view!=='arrival';
       if(tiles&&basinTiles&&mountainTiles)basinTiles.draw(camera,()=>mountainTiles.draw(camera,draw));
       else if(!tiles&&basinDrawRange&&mountainDrawRange)basinDrawRange(camera,()=>mountainDrawRange(camera,draw));
       else draw();
