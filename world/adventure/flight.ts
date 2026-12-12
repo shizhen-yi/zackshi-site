@@ -83,7 +83,7 @@ export class ValleyFlight {
         if(r<radius-12 || Math.abs(inward)<.65)this.turning=false;
         if(this.turning)turn=Math.sign(inward);
         this.yaw+=turn*(this.turning?1.34:1.02)*dt;
-        this.speed=damp(this.speed,this.turning?6.8:boost?13:7.8,3,dt);
+        this.speed=damp(this.speed,this.turning?6.8:boost?13:7.8-2.1*climb,3,dt);
         p.x-=Math.sin(this.yaw)*this.speed*dt;p.z-=Math.cos(this.yaw)*this.speed*dt;
         const scale=Math.min(1,radius/Math.max(.01,Math.hypot(p.x,p.z)));
         p.x*=scale;p.z*=scale;

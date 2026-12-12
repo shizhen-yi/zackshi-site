@@ -18,12 +18,12 @@ export function AdventureIcon({name, ...props}: SVGProps<SVGSVGElement> & {name:
   return <svg {...props} className={`adv-icon ${props.className??""}`} viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">{paths[name]}</svg>;
 }
 
-/** The paired flight feathers also mark the ride control in the valley. */
+/** The twin horns and scalloped wing of the valley dragon. */
 export function StarwingMark() {
   return <svg className="adv-wing" viewBox="0 0 64 44" fill="currentColor" aria-hidden="true">
-    <path d="M32 1c1 10 2 13 8 15-6 2-7 5-8 14-1-9-2-12-8-14 6-2 7-5 8-15Z"/>
+    <path d="m32 5 2 8 6-5-4 10-4 11-4-11-4-10 6 5Z"/>
     {[1,-1].map(side=><g key={side} transform={side===1?undefined:"translate(64 0) scale(-1 1)"}>
-      <path d="M1 5q6 5 17 8 6 2 8 10Q6 15 1 5m7 12 15 7q5 2 6 8Q14 25 8 17m10 12q12 4 14 13Z"/>
+      <path d="M0 12 19 5l-1-4 5 6 7 22-11-19Q8 8 0 12Zm3 3 13-4-6 9q-2-5-7-5Zm10 5 5-9 2 13q-3-5-7-4Zm8-4 10 15 1 11-4-10-5-6Z"/>
     </g>)}
   </svg>;
 }

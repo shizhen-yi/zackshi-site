@@ -1021,9 +1021,9 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   if(!mount){
    summoning=true;options.onFlight?.('loading');
    try{
-    const {scene:bird}=await new GLTFLoader().loadAsync('/models/adventure/starwing.glb');
-    if(disposed||request!==summonId){disposeObject(bird);return;}
-    mount=rigStarwing(bird);player.add(bird);shadowCache.registerDynamic(bird);
+    const {scene:dragon}=await new GLTFLoader().loadAsync('/models/adventure/starwing.glb');
+    if(disposed||request!==summonId){disposeObject(dragon);return;}
+    mount=rigStarwing(dragon);player.add(dragon);shadowCache.registerDynamic(dragon);
    }catch{
     if(!disposed&&request===summonId){
      endFlight();options.onSecret(options.locale==='zh'?'星翎暂时没有回应，请再试一次。':'Starwing is out of reach. Try again.');
@@ -1046,11 +1046,13 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   mount!.pose(ride,dt);ridingPose?.apply(ride.spread);
   // The boom rises with the rider. Interpolate the offset, never the altitude twice.
   const reveal=THREE.MathUtils.smootherstep(ride.time,2.9,6.7);
-  const view=ride.yaw+orbit-.32*(1-reveal),back=Math.max(11.15,14.6/camera.aspect);
-  desiredCamera.set(Math.sin(view)*back,2.65+reveal*2.7+tilt,Math.cos(view)*back);
+  const azimuth=orbit-.77*(1-reveal);
+  const view=ride.yaw+azimuth,back=Math.max(11.75,15.2/camera.aspect);
+  const shoulderLift=Math.sin(azimuth)**2*2.25;
+  desiredCamera.set(Math.sin(view)*back,2.94+reveal*2.48+tilt+shoulderLift,Math.cos(view)*back);
   walkAim.subVectors(departureEye,ride.origin);
   camera.position.lerpVectors(walkAim,desiredCamera,height).add(p);
-  lookTarget.copy(p);lookTarget.y+=1.42+.53*(1-reveal);
+  lookTarget.copy(p);lookTarget.y+=1.14+.41*(1-reveal);
   walkAim.subVectors(departureAim,ride.origin).add(p);
   smoothLook.lerpVectors(walkAim,lookTarget,height);
   camera.fov=THREE.MathUtils.damp(camera.fov,60+ride.speed*.48,4,dt);camera.updateProjectionMatrix();
