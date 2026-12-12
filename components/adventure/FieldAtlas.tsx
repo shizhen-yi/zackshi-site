@@ -5,11 +5,13 @@ import {useTranslations} from "next-intl";
 import {PLACES, type PlaceId} from "@/world/adventure/terrain";
 import {advanceAtlasCircleProgress, TAU, type AtlasCircleProgress} from "@/world/adventure/atlas-progress";
 import {AdventureIcon} from "./AdventureIcons";
+import {createTrailNavigation, type TrailPoint} from "@/world/adventure/trail-navigation";
 import {BasinChart} from "./BasinChart";
 import {createAtlasInertia} from "@/world/adventure/atlas-inertia";
 import "./field-atlas.css";
 
 export type FieldAtlasProps = {
+  trails: TrailPoint[][];
   initialDestination: (typeof PLACES)[number];
   x:number;
   z:number;
@@ -34,7 +36,14 @@ const svgNumber=(value:number)=>Math.round(value*100000)/100000;
 const atlasScale = 36/48;
 const placePoint=(x:number,z:number)=>({x:svgNumber(50+x*atlasScale),y:svgNumber(50+z*atlasScale)});
 
-export function FieldAtlas({initialDestination,x,z,found,onTravel,onSecret,onTick,onArchive,archiveOpen=false,locale,disabled=false,diagnostics=false}:FieldAtlasProps){
+function atlasMarkerIcon(id: PlaceId) {
+  if (id === "painbomber") return <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.7"/><circle cx="10" cy="10" r="2.1"/><path d="M10 1.7v3M10 15.3v3M1.7 10h3M15.3 10h3"/></svg>;
+  if (id === "zhiji") return <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 1.8 6.1 4v8.4L10 18.2l-6.1-4V5.8z"/><path d="M6.4 7.1h7.2M6.4 10h7.2M6.4 12.9h4.2"/></svg>;
+  if (id === "virtualpad") return <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.4" y="4" width="8.4" height="11.8" rx="1"/><rect x="9.2" y="4" width="8.4" height="11.8" rx="1"/><path d="M5.2 7.2h2.8M12 7.2h2.8M5.2 10h2.8M12 10h2.8"/></svg>;
+  return <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 1.4 1.8 6.8 6.8 1.8-6.8 1.8-1.8 6.8-1.8-6.8-6.8-1.8L8.2 8.2z"/><circle cx="10" cy="10" r="1.35"/></svg>;
+}
+
+export function FieldAtlas({trails,initialDestination,x,z,found,onTravel,onSecret,onTick,onArchive,archiveOpen=false,locale,disabled=false,diagnostics=false}:FieldAtlasProps){
   const zh=locale!=="en";
   const worldName=useTranslations("world")("title");
   const plot=useRef<SVGSVGElement>(null);
@@ -54,6 +63,12 @@ export function FieldAtlas({initialDestination,x,z,found,onTravel,onSecret,onTic
   const [diagnosticEvents,setDiagnosticEvents]=useState<string[]>([]);
   const [selected,setSelected]=useState<PlaceId>(initialDestination.id);
   const active=useMemo(()=>PLACES.find(p=>p.id===selected)??PLACES[0],[selected]);
+  const navigate = useMemo(() => createTrailNavigation(trails), [trails]);
+  const route = useMemo(() => navigate({x,z}, active).map(([px,pz], i) => {
+    const point = placePoint(px,pz);
+    return `${i?"L":"M"}${point.x} ${point.y}`;
+  }).join(" "), [navigate, x, z, active]);
+
   const angularPlaces=useMemo(()=>[...PLACES].sort((a,b)=>placeAngle(a.x,a.z)-placeAngle(b.x,b.z)),[]);
   const beaconReady=PLACES.filter(place=>place.id!=="beacon").every(place=>found.includes(place.id));
   const keyboardCircle=useRef<AtlasCircleProgress>({last:initialAngle,total:0});
@@ -101,21 +116,25 @@ export function FieldAtlas({initialDestination,x,z,found,onTravel,onSecret,onTic
   useEffect(()=>{if(!inertiaRunning)return;let frame=0,last=performance.now();const tick=(now:number)=>{const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;const snap=nearestAngle(inertia.current.state.angle);const snapAngle=placeAngle(snap.x,snap.z);const result=inertia.current.step(dt,snapAngle);setAngle(result.angle);notifyTickCrossing(lastTickAngle.current,result.angle);selectFromAngle(result.angle);if(result.settled){keyboardCircle.current.last=snapAngle;setInertiaRunning(false);return;}frame=requestAnimationFrame(tick);};frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame);},[inertiaRunning]);
   useEffect(()=>()=>{if(keyboardTimer.current)window.clearTimeout(keyboardTimer.current);inertia.current.cancel();},[]);
   return <section className="field-atlas" aria-label={zh?`${worldName}子午仪地图`:`${worldName} field atlas`}>
-      <div className="field-atlas__header"><span className="field-atlas__kicker">{zh?"子午仪 / 04 个标记":"FIELD ATLAS / 04 MARKS"}</span><strong>{zh?"子午仪":"MERIDIAN INSTRUMENT"}</strong><span>{zh?"拖动指针选择目的地":"Drag the pointer to choose a destination"}</span></div>{diagnostics&&<output hidden className="field-atlas__diagnostics" data-atlas-diagnostics={diagnosticEvents.join("|")} aria-label="Atlas pointer diagnostics">{diagnosticEvents.join("\n")}</output>}
+      {diagnostics&&<output hidden className="field-atlas__diagnostics" data-atlas-diagnostics={diagnosticEvents.join("|")} aria-label="Atlas pointer diagnostics">{diagnosticEvents.join("\n")}</output>}
       <div className="field-atlas__plot" onPointerDownCapture={onPlotPointerDownCapture} onPointerMoveCapture={onPlotPointerMoveCapture} onPointerUpCapture={onPlotPointerEndCapture} onPointerCancelCapture={onPlotPointerEndCapture} onClickCapture={onPlotClickCapture}>
       <svg ref={plot} className={`field-atlas__svg${keyboardMoving?" is-keyboard":""}`} viewBox="0 0 100 100" tabIndex={0} role="slider" aria-valuemin={0} aria-valuemax={3} aria-valuenow={PLACES.findIndex(p=>p.id===selected)} aria-valuetext={zh?active.label:active.en} aria-label={zh?"选择目的地，方向键切换，回车前往":"Choose destination, arrow keys to select, Enter to travel"} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onKeyDown={event=>{if(disabled)return;if(event.key==="Enter"){if(event.target!==event.currentTarget)return;event.preventDefault();inertia.current.cancel();setInertiaRunning(false);onTravel(active.id);}else if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key)){if(event.target!==event.currentTarget)return;event.preventDefault();inertia.current.cancel();setInertiaRunning(false);const currentPlace=PLACES.find(place=>place.id===selectedRef.current)??PLACES[0];keyboardCircle.current.last=placeAngle(currentPlace.x,currentPlace.z);const index=Math.max(0,angularPlaces.findIndex(p=>p.id===selectedRef.current));const step=event.key==="ArrowLeft"||event.key==="ArrowUp"?-1:1;const next=angularPlaces[(index+step+angularPlaces.length)%angularPlaces.length];setSelected(next.id);selectedRef.current=next.id;const nextAngle=placeAngle(next.x,next.z);const continuous=angle+wrap(nextAngle-angle);inertia.current.state.angle=continuous;setAngle(continuous);notifyTickCrossing(lastTickAngle.current,continuous);notifyTick();setKeyboardMoving(true);if(keyboardTimer.current)window.clearTimeout(keyboardTimer.current);keyboardTimer.current=window.setTimeout(()=>setKeyboardMoving(false),180);const keyboardProgress=advanceAtlasCircleProgress(keyboardCircle.current,nextAngle,step);keyboardCircle.current=keyboardProgress;if(Math.abs(keyboardProgress.total)>=TAU-1e-6){keyboardCircle.current={last:nextAngle,total:0};onSecret();}}}}>
         <g aria-hidden="true">
         <defs>
           <filter id="atlasGlow"><feGaussianBlur stdDeviation="1.2"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-          <filter id="needleShadow" x="-30%" y="-20%" width="160%" height="140%"><feDropShadow dx="0" dy="1.1" stdDeviation="1.2" floodColor="#020605" floodOpacity=".72"/></filter>
         </defs>
-        <image href="/images/adventure/bronze-survey-dial.webp" x="0" y="0" width="100" height="100" className="atlas-dial-art" />
         <BasinChart scale={atlasScale} radius={36.2} clipId="meridian-survey-clip"/>
-        <circle cx="50" cy="50" r="36.2" className="atlas-ring atlas-ring--inner"/>
-        <g className="atlas-pointer" transform={`rotate(${svgNumber(angle*180/Math.PI+90)} 50 50)`} filter="url(#needleShadow)">
-          <image href="/images/adventure/needle-jewel-overlay.webp" x="8" y="8" width="84" height="84" className="atlas-pointer__art" />
+        <g className="atlas-bearings" aria-hidden="true">
+          {Array.from({length: 24}, (_, index) => { const bearing=index*15*Math.PI/180, major=index%3===0; const x1=50+Math.cos(bearing)*(major?35.3:35.9), y1=50+Math.sin(bearing)*(major?35.3:35.9), x2=50+Math.cos(bearing)*36.2, y2=50+Math.sin(bearing)*36.2; return <line key={index} x1={svgNumber(x1)} y1={svgNumber(y1)} x2={svgNumber(x2)} y2={svgNumber(y2)} className={major?"atlas-bearing atlas-bearing--major":"atlas-bearing"}/>; })}
         </g>
-        <circle cx={placePoint(x,z).x} cy={placePoint(x,z).y} r="1.25" className="atlas-player"/>
+        <g className="atlas-pointer" transform={`rotate(${svgNumber(angle*180/Math.PI+90)} 50 50)`}>
+          <path d="M50 14 51.2 49 50 55 48.8 49Z" className="atlas-pointer__needle"/>
+          <path d="M50 86 48.8 51 50 45 51.2 51Z" className="atlas-pointer__tail"/>
+          <circle cx="50" cy="50" r="2.15" className="atlas-pointer__hub"/>
+        </g>
+        <path d={route} fill="none" stroke="#ffe4a6" strokeWidth=".54" strokeDasharray="1.1 .72"/>
+        <circle cx={placePoint(x,z).x} cy={placePoint(x,z).y} r="1.35" className="atlas-player"/>
+        <circle cx={placePoint(x,z).x} cy={placePoint(x,z).y} r="3.1" className="atlas-player__halo"/>
         <text x="50" y="13.2" className="atlas-direction">N</text><text x="87.8" y="51.4" className="atlas-direction">E</text><text x="50" y="89.4" className="atlas-direction">S</text><text x="12.2" y="51.4" className="atlas-direction">W</text>
         </g>
       </svg>
@@ -138,7 +157,7 @@ export function FieldAtlas({initialDestination,x,z,found,onTravel,onSecret,onTic
             keyboardCircle.current = {last: placeAngle(place.x, place.z), total: 0};
             if (!disabled) onTravel(place.id);
           }}>
-          <i/><span className="atlas-marker__caption"><small>{place.number}</small><b>{zh ? place.label : place.en.replace(/^THE /, "")}</b></span>
+          <i>{atlasMarkerIcon(place.id)}</i><span className="atlas-marker__caption"><small>{place.number}</small><b>{zh ? place.label : place.en.replace(/^THE /, "")}</b></span>
         </button>;
       })}</div>
     </div>

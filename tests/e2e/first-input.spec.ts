@@ -195,7 +195,7 @@ test("a returning visitor can enter through the normal opening before the hero i
     localStorage.setItem("unknown-land:progress:v1", JSON.stringify({found: ["painbomber"], introSeen: true}));
   });
   const gate = await holdHeroRequest(page);
-  await page.goto("/zh", {waitUntil: "domcontentloaded"});
+  await page.goto("/zh?debug=1", {waitUntil: "domcontentloaded"});
   const canvas = page.locator(".adventure-canvas canvas");
   const host = page.locator(".adventure-canvas");
   const entry = page.locator(".adv-ritual");
@@ -217,11 +217,11 @@ test("a returning visitor can enter through the normal opening before the hero i
   await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout: 90_000});
   await expect(page.locator(".adv-progress small")).toHaveText(/1 \/ 3/);
 
-  const player = page.locator(".adv-minimap__player").locator("..");
-  const beforeWalk = await player.getAttribute("transform");
+  const player = page.locator(".adventure-canvas canvas");
+  const beforeWalk = await player.getAttribute("data-position");
   await page.keyboard.down("w");
   try {
-    await expect.poll(() => player.getAttribute("transform"), {timeout: 10_000}).not.toBe(beforeWalk);
+    await expect.poll(() => player.getAttribute("data-position"), {timeout: 10_000}).not.toBe(beforeWalk);
   } finally {
     await page.keyboard.up("w");
   }

@@ -1,0 +1,85 @@
+/* Navigation belongs to the next destination. The full route lives in the atlas. */
+.adventure-root {
+  --inset-x:clamp(26px,3vw,68px);
+  --inset-y:clamp(22px,4vh,56px);
+  --ink:#081b21;
+  --ivory:#f6f2df;
+  --jade:#92e6ce;
+  --gold:#f7d99e;
+}
+.is-explore .adv-vignette::before {
+  background:radial-gradient(ellipse 45% 32% at 5% 3%,#031719cf,transparent),
+    radial-gradient(ellipse 37% 16% at 95% 3%,#04191ec9,transparent),
+    linear-gradient(0deg,#011418b5,transparent 17%);
+}
+.adv-hud,.adv-summon,.adv-nearby,.adv-controls {
+  position:absolute;color:var(--ivory);
+  text-shadow:0 1px 4px #04181d,0 2px 10px #051e24ad;
+  letter-spacing:.04em; font:500 15px/1.55 var(--font-ui);
+}
+.adv-hud {inset:var(--inset-y) var(--inset-x) auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.adv-hud button,.adv-summon,.adv-nearby {cursor:pointer;pointer-events:auto}
+.adv-hud button:hover,.adv-summon:hover,.adv-nearby:hover {color:var(--gold)}
+.adv-hud button,.adv-summon,.adv-nearby {text-shadow:inherit}
+.adv-hud button,.adv-controls,.adv-summon,.adv-nearby {transition:color .2s,opacity .35s}
+.adv-hud__mission {max-width:min(40vw,375px)}
+.adv-call-trigger,.adv-compass,.adv-hud__tools,.adv-summon,.adv-controls {display:flex;align-items:center}
+.adv-call-trigger {gap:12px;min-height:28px;padding:0 0 4px 52px}
+.adv-call-trigger small {color:#daf1e7;font-size:13px;letter-spacing:.12em}
+.adv-hud__mission:has(.adv-call-trigger:hover) .adv-kicker {color:white;text-decoration:underline}
+.adv-compass {gap:10px;text-align:left}
+.adv-compass svg {flex-shrink:0;width:42px;color:var(--gold);margin-top:-26px}
+.adv-compass__caption {display:flex;align-items:baseline;gap:15px}
+.adv-compass strong {font:500 clamp(17px,1.4vw,23px)/1.5 var(--font-display),serif;letter-spacing:.08em}
+[data-locale="en"] .adv-compass strong {font:500 16px/1.45 var(--font-ui);letter-spacing:.03em}
+.adv-compass b {color:var(--jade);white-space:nowrap;font:500 15px/1 var(--font-ui);font-variant-numeric:tabular-nums}
+.adv-storyline {margin:10px 0 0 52px;font:400 14px/1.75 var(--font-ui);letter-spacing:.02em;color:#f4f8ec;text-wrap:pretty}
+.adv-storyline__prompt {display:block;color:#ffdfa2}
+.adv-hud__tools {gap:12px}
+.adv-hud__tools button {padding:6px;min-width:35px;min-height:40px}
+.adv-hud__tools .adv-icon {width:21px;height:21px;filter:drop-shadow(0 1px 4px #03181a)}
+.adv-hud kbd,.adv-controls kbd,.adv-summon kbd {
+  display:inline-block;min-width:23px;text-align:center;border:1px solid #f5f4dd80;
+  background:#061c2370; border-radius:3px;padding:2px 5px;font:500 13px/1.25 var(--font-ui);color:#fff7df;
+}
+.adv-summon {bottom:var(--inset-y);left:var(--inset-x);gap:13px;min-height:44px;font:500 18px/1.45 var(--font-display),serif;letter-spacing:.09em}
+.adv-summon .adv-wing {width:42px;color:var(--gold)}
+.adv-nearby {
+  display:flex;align-items:center;gap:16px;left:50%;transform:translateX(-50%);
+  bottom:17vh;padding:13px 32px;background:linear-gradient(90deg,transparent,#051b20ea 14% 86%,transparent);
+}
+.adv-nearby strong {font:500 18px/1.5 var(--font-display),serif}
+.adv-nearby em {font-style:normal;color:var(--gold)}
+.adv-controls {bottom:var(--inset-y);right:var(--inset-x);gap:22px;min-height:44px;white-space:nowrap;font-size:14px}
+.adv-controls kbd {margin-right:4px}
+.adv-air {width:clamp(175px,17vw,260px)}
+.adv-air strong {display:block;font:500 23px/1.5 var(--font-display),serif;letter-spacing:.14em}
+.adv-air small {font-size:15px;line-height:2.2;color:var(--gold);font-variant-numeric:tabular-nums}
+.adv-air>span {display:block;height:2px;background:#fff4ce50}
+.adv-air i {display:block;transform-origin:left;background:var(--jade);height:100%;transition:transform 1s linear}
+.adv-air[data-ending] i {background:#ff9862}
+.is-inspection-open,.adventure-root[data-clean] {
+  > :is(.adv-hud,.adv-vignette,.adv-controls,.adv-nearby,.adv-touch,.adv-summon,.adv-field-transmission,.adv-secret) {visibility:hidden}
+}
+@media (min-width:801px) and (prefers-reduced-motion:no-preference) {
+  .adv-controls:not(:hover),.adv-hud__mission:not(:hover,:focus-within) .adv-storyline {animation:settle-hint 1.2s ease 11s forwards}
+  .adventure-root[data-natural-landing]>.adv-hud:not(:focus-within) {animation:arrive .85s ease-out both}
+  @keyframes settle-hint {to{opacity:0}}
+  @keyframes arrive {from{opacity:0;transform:translateY(-5px)}}
+}
+@media (max-width:1020px) {
+  .adv-controls {gap:10px;font-size:12px}
+  .adv-controls span:nth-last-child(2) {display:none}
+  .adv-hud__tools {gap:5px}
+}
+@media(max-width:800px),(pointer:coarse) {
+  .adv-controls,.adv-desktop-pause,.adv-hud__tools kbd,.adv-hud__tools button:first-child {display:none}
+  .adv-hud {inset:14px 12px auto}
+  .adv-hud__mission {max-width:63vw}
+  .adv-compass svg {width:30px}
+  .adv-call-trigger {padding-left:40px}
+  .adv-compass__caption {gap:6px}
+  .adv-compass strong,[data-locale="en"] .adv-compass strong {font-size:14px}
+  .adv-storyline {font-size:12px;margin-left:10px}
+  .adv-nearby {bottom:28vh;white-space:nowrap}
+}

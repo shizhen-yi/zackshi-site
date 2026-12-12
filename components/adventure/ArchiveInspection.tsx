@@ -2,7 +2,8 @@ import {useEffect, useRef, type ReactNode} from "react";
 import Image from "next/image";
 import {AdventureIcon} from "./AdventureIcons";
 import {BeaconStoryFragment} from "./BeaconStoryFragment";
-import {ShrineDivider, ShrineFrame} from "./ShrineFrame";
+import {ShrineFrame} from "./ShrineFrame";
+import "./inspection.css";
 
 export type ArchiveInspectionProject = {
   name: string;
@@ -32,7 +33,7 @@ export function ProjectRecord({project, place, locale, recovered, children}:
   Pick<Props, "project" | "place" | "locale"> & {recovered: boolean; children?: ReactNode}
 ) {
   const isZh = locale !== "en";
-  return <>
+  return <div className="adv-inspection__record">
     <figure className={children ? "adv-relic-plate" : "adv-relic-plate adv-relic-plate--dialog"}>
       <Image src={`/images/projects/${place.id}-relic.webp`}
         alt={isZh ? `${place.label}遗迹概念图` : `${place.en} relic archive illustration`}
@@ -46,8 +47,10 @@ export function ProjectRecord({project, place, locale, recovered, children}:
         <p className="adv-project-type">{project.type}</p>
       </div>
     </div>
-    <ShrineDivider />
     <p className="adv-inspection__summary">{project.summary}</p>
+    <p className="adv-inspection__status">{recovered
+      ? (isZh ? `信标 ${place.number} · 已收入档案` : `BEACON ${place.number} · FILED IN ARCHIVE`)
+      : (isZh ? `信标 ${place.number} · 尚未回收信号` : `BEACON ${place.number} · SIGNAL NOT YET RECOVERED`)}</p>
     {recovered && <BeaconStoryFragment id={place.id} locale={locale}/>}
     <div className="adv-project-actions">
       <a className="adv-button adv-button--primary" href={project.href} data-visit-project={place.id}
@@ -56,7 +59,7 @@ export function ProjectRecord({project, place, locale, recovered, children}:
       </a>
       {children}
     </div>
-  </>;
+  </div>;
 }
 
 export function ArchiveInspection({project, place, locale, onClose, onRotate, onStageFraction}: Props) {

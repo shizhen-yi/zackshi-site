@@ -7,7 +7,6 @@ import {LoadingRitual} from "./LoadingRitual";
 import {useVisitEvents} from "./useVisitEvents";
 import {PrologueCharge} from "./PrologueCharge";
 import {FieldAtlas} from "./FieldAtlas";
-import {BasinChart} from "./BasinChart";
 import {prepareWordmark} from "@/world/adventure/prepare-wordmark";
 import {prepareOpeningTypeface} from "@/world/adventure/intro-typeface";
 import {prologueParticleCount} from "@/world/adventure/formation";
@@ -16,13 +15,13 @@ import {ContactLinks} from "@/components/world/ContactLinks";
 import {createProgress} from "@/world/state/progress";
 import {visitProjectAction} from "@/world/state/visit-events";
 import {PLACES, stationInRange, type PlaceId} from "@/world/adventure/terrain";
-import {createTrailNavigation, type TrailPoint} from "@/world/adventure/trail-navigation";
+import type {TrailPoint} from "@/world/adventure/trail-navigation";
 import {nextObjective,objectiveBearing} from "@/world/adventure/navigation";
 import {isQualityMode,type QualityMode} from "@/world/adventure/quality";
 import type {AdventureControls, AdventureFrame, FlightStatus} from "@/world/adventure/types";
-import {AdventureIcon} from "./AdventureIcons";
+import {AdventureIcon, StarwingMark} from "./AdventureIcons";
 import {ArchiveInspection, ProjectRecord} from "./ArchiveInspection";
-import {BeaconCallLog, BeaconContactStrip, BeaconFieldTransmission, BeaconRelay} from "./BeaconStoryFragment";
+import {BeaconCallLog, BeaconFieldTransmission, BeaconRelay} from "./BeaconStoryFragment";
 import {TextParallaxHero} from "./TextParallaxHero";
 import {TravelerSeal} from "./TravelerSeal";
 import {ShrineDivider, ShrineFrame} from "./ShrineFrame";
@@ -32,8 +31,7 @@ import {preloadIntroRecordings} from "@/world/adventure/intro-recordings";
 import {completeBeaconCall,inFirstSignalRange,reassembledBeaconCall,storyMission,fieldCall} from "@/world/adventure/beacon-story";
 import "./adventure.css";
 import "./beacon-story.css";
-import "./refine.css";
-import "./starwing.css";
+import "./expedition.css";
 import "./shrine-dialogs.css";
 
 export type AdventureProject = {id: "painbomber"|"zhiji"|"virtualpad"; name:string; type:string; summary:string; href:string; image?:string};
@@ -60,40 +58,23 @@ function TabletContents({closeLabel, onClose, heading, children}: {
   </>;
 }
 
-function Compass({frame,target,locale,onOpen}:{frame:AdventureFrame;target:(typeof PLACES)[number];locale:string;onOpen:(opener:HTMLElement)=>void}) {
-  const label=locale==="en"?target.en:target.label;
-  const distance=Math.round(Math.hypot(target.x-frame.x,target.z-frame.z));
-  const angle=objectiveBearing(frame,target,frame.heading)*180/Math.PI;
-  return <button className="adv-compass" onClick={event=>onOpen(event.currentTarget)} aria-label={`${locale==="en"?"Next beacon":"下一个信标"}：${label}，${distance}m`}>
-    <svg viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="44" className="adv-compass__plate"/>
-      <circle cx="50" cy="50" r="35" className="adv-compass__ring"/>
-      <g transform={`rotate(${frame.heading*180/Math.PI} 50 50)`}><text x="50" y="21">N</text><text x="50" y="88">S</text><text x="86" y="54">E</text><text x="14" y="54">W</text></g>
-      <g transform={`rotate(${angle} 50 50)`}><image href="/images/adventure/needle-jewel-overlay.webp" x="6" y="6" width="88" height="88" className="adv-compass__needle-art"/></g>
-      <image href="/images/adventure/hud-bezel.webp" x="-4" y="-4" width="108" height="108" className="adv-hud-bezel"/>
+function Wayfinder({frame, target, locale, mission, onOpen}: {
+  frame: AdventureFrame; target: (typeof PLACES)[number]; locale: string;
+  mission: string; onOpen: (opener: HTMLElement) => void;
+}) {
+  const distance = Math.round(Math.hypot(target.x - frame.x, target.z - frame.z));
+  const angle = objectiveBearing(frame, target, frame.heading) * 180 / Math.PI;
+  return <button type="button" className="adv-compass" onClick={event=>onOpen(event.currentTarget)}
+    aria-label={locale==="en" ? `Open map · ${target.en}, ${distance} m` : `打开地图 · ${target.label}，${distance} 米`}>
+    <svg viewBox="-22 -22 44 44" aria-hidden="true">
+      <path d="M0-20 20 0 0 20-20 0Z" fill="#0b282ab3" stroke="currentColor" strokeOpacity=".52"/>
+      <g transform={`rotate(${angle})`}>
+        <path fill="currentColor" d="M0-14 7 9 0 4-7 9Z"/>
+        <path fill="#b17e40" d="M0-14 7 9 0 4Z"/>
+      </g>
     </svg>
-    <small className="adv-compass__caption">{label}<b>{distance}m</b></small>
+    <span className="adv-compass__caption"><strong>{mission}</strong><b>{distance} m</b></span>
   </button>;
-}
-
-function MiniMap({frame, found, target, locale, trails}:{frame:AdventureFrame;found:string[];target:(typeof PLACES)[number];locale:string;trails:TrailPoint[][]}) {
-  const scale=46/48;
-  const sx=(x:number)=>50+x*scale, sy=(z:number)=>50+z*scale;
-  const en=locale==="en";
-  const worldName=useTranslations("world")("title");
-  const routeTo = useMemo(() => createTrailNavigation(trails), [trails]);
-  const route = useMemo(() => routeTo({x:frame.x, z:frame.z}, target).map(([x,z], i) =>
-    `${i ? "L" : "M"}${(50+x*scale).toFixed(2)} ${(50+z*scale).toFixed(2)}`).join(" "), [routeTo, frame.x, frame.z, target, scale]);
-  return <div className="adv-minimap" role="img" aria-label={en?`${worldName} map. Next beacon: ${target.en}.`:`${worldName}地图。下一个信标：${target.label}。`}>
-    <svg viewBox="0 0 100 100" role="img" aria-hidden="true">
-      <defs><radialGradient id="mapGlow"><stop stopColor="#e8c68f" stopOpacity=".75"/><stop offset="1" stopColor="#e8c68f" stopOpacity="0"/></radialGradient></defs>
-      <circle cx="50" cy="50" r="46" className="adv-minimap__rim"/><BasinChart scale={scale} radius={45.4} clipId="minimap-survey-clip"/>
-      <g clipPath="url(#minimap-survey-clip)"><path d={route} className="adv-minimap__route-bed"/><path d={route} className="adv-minimap__route"/></g><circle cx={sx(target.x)} cy={sy(target.z)} r="4" className="adv-minimap__objective"/>
-      {PLACES.map(p=><circle key={p.id} cx={sx(p.x)} cy={sy(p.z)} r={p.id === "beacon" ? 2.6 : 2} className={`adv-minimap__place ${found.includes(p.id)?"is-found":""}`} />)}
-      <circle cx={sx(frame.x)} cy={sy(frame.z)} r="10" fill="url(#mapGlow)"/><g transform={`translate(${sx(frame.x)} ${sy(frame.z)}) rotate(${-frame.heading*180/Math.PI})`}><path d="M-3.8 -6.5Q0 -8.5 3.8 -6.5L0 0Z" fill="#e5c78e" opacity=".48"/><circle r="1.8" className="adv-minimap__player"/></g>
-      <image href="/images/adventure/hud-bezel.webp" x="-5" y="-5" width="110" height="110" className="adv-hud-bezel"/>
-    </svg><span className="adv-minimap__label">{locale==="en"?"FIELD MAP / 01":"地图 / 01"}</span>
-  </div>;
 }
 
 export function AdventureRoot({locale, projects, trails, initialTextEdition, archive, children}:Props) {
@@ -174,6 +155,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   const [mode,setMode] = useState<"title"|"prologue"|"explore"|"transition"|"finale"|"text">(initialTextEdition ? "text" : "title"); const [ready,setReady]=useState(false); const [loading,setLoading]=useState(0);
   const [openingStatus, setOpeningStatus] = useState<"loading" | "ready" | "failed">("loading");
   const openingReady = openingStatus === "ready";
+  const [cleanView,setCleanView]=useState(false);
   const [flight,setFlight]=useState<FlightStatus>(null);
   const ride=flight==="loading"?null:flight;
   const [frame,setFrame]=useState<AdventureFrame>({x:0,z:20,heading:0,nearest:null,distance:99,moving:false,mode:"title",fps:0});
@@ -546,7 +528,11 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     if(process.env.NODE_ENV==="development"&&(e.defaultPrevented||canvas.current?.hasAttribute("data-intro-preview")))return;
     const target=e.target instanceof Element?e.target:null;if(e.key==="Escape"){if(mode==="title"&&!projectOpen&&!aboutOpen&&!mapOpen){e.preventDefault();recordVisit("skip-opening");start(true);return;}if(mode==="prologue"){e.preventDefault();closePrologue();return;}if(projectOpen){e.preventDefault();closeDialog("project");return;}if(aboutOpen){e.preventDefault();closeDialog("about");return;}if(mapOpen){e.preventDefault();if(atlasArchive)returnFromAtlasArchive();else closeDialog("map");return;}if(pauseOpen){e.preventDefault();closeDialog("pause");return;}if(mode==="explore"){e.preventDefault();openDialog("pause");return;}}if(target?.closest("input,textarea,select,[contenteditable=true],iframe,a,button"))return;if(mode==="title"&&!entryRequest.current&&!projectOpen&&!aboutOpen&&!mapOpen&&!e.repeat&&(e.code==="Enter"||e.code==="Space")){
       if(openingReady){e.preventDefault();openThroughGate(muted);return;}
-    }if(e.key.toLowerCase()==="m"&&mode==="explore"&&!mapOpen&&!aboutOpen&&!projectOpen&&!pauseOpen){e.preventDefault();openMap(true);}};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[mapOpen,atlasArchive,returnFromAtlasArchive,aboutOpen,projectOpen,pauseOpen,mode,openMap,openDialog,closeDialog,closePrologue,start,recordVisit,openingReady,muted,openThroughGate]);
+    }
+    if(mode==="explore"&&!mapOpen&&!aboutOpen&&!projectOpen&&!pauseOpen&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+      if(e.key.toLowerCase()==="m"){e.preventDefault();openMap(true);}
+      if(e.key.toLowerCase()==="h"&&!e.repeat){e.preventDefault();setCleanView(current=>!current);}
+    }};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[mapOpen,atlasArchive,returnFromAtlasArchive,aboutOpen,projectOpen,pauseOpen,mode,openMap,openDialog,closeDialog,closePrologue,start,recordVisit,openingReady,muted,openThroughGate]);
   useEffect(()=>{const media=window.matchMedia("(min-width: 801px) and (pointer: fine)");const sync=()=>setDesktopLive(media.matches);sync();media.addEventListener("change",sync);return()=>media.removeEventListener("change",sync);},[]);
   const inspectStation=useCallback((fraction:number)=>{const id=projectOpen as Exclude<PlaceId,"beacon">|null;controls.current?.inspectStation(liveInspection&&desktopLive&&id?id:null,liveInspection&&desktopLive?fraction:undefined);},[desktopLive,liveInspection,projectOpen]);
   useEffect(()=>{if(!projectOpen||!liveInspection||!desktopLive)controls.current?.inspectStation(null);},[desktopLive,liveInspection,projectOpen]);
@@ -604,6 +590,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     progress.reset();
     progress.markIntroSeen();
     setFound([]);
+    setCleanView(false);
     setTransmission(null);
     openingCallCapture.current=null;
     setOpeningSignal(false);
@@ -627,8 +614,6 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     openMap(false);
   };
   const storyTarget=nextObjective(frame,found);
-  // Keep the final recording and the way home visible at the last station.
-  const inspecting=desktopLive&&found.length<3&&nearest&&canInteract&&!ride&&nearest.id!=="beacon";
   const below=ride&&PLACES.find(p=>Math.hypot(frame.x-p.x,frame.z-p.z)<15);
   const region=below?(isZh?below.label:below.en):t("翡翠星谷","Emerald Star Valley");
   const overProject=below&&projects.find(project=>project.id===below.id);
@@ -642,13 +627,13 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   const joystickDown=(e:React.PointerEvent<HTMLDivElement>)=>{e.currentTarget.setPointerCapture(e.pointerId);joystickMove(e);};
   const joystickMove=(e:React.PointerEvent<HTMLDivElement>)=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))return;const r=e.currentTarget.getBoundingClientRect();const dx=(e.clientX-(r.left+r.width/2))/(r.width*.42);const dy=(e.clientY-(r.top+r.height/2))/(r.height*.42);const m=Math.hypot(dx,dy)||1;e.currentTarget.style.setProperty("--stick-x",`${dx/m*Math.min(1,m)*30}px`);e.currentTarget.style.setProperty("--stick-y",`${dy/m*Math.min(1,m)*30}px`);controls.current?.move(Math.max(-1,Math.min(1,dx/m*Math.min(1,m))),Math.max(-1,Math.min(1,-dy/m*Math.min(1,m))));};
   const joystickUp=(e:React.PointerEvent<HTMLDivElement>)=>{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);e.currentTarget.style.setProperty("--stick-x","0px");e.currentTarget.style.setProperty("--stick-y","0px");controls.current?.move(0,0);};
-  return <div className={`adventure-root is-${mode}${liveInspection&&desktopLive?" is-inspection-open":""}`} data-locale={locale} data-natural-landing={landing?"true":undefined} onPointerDownCapture={event=>{const target=event.target instanceof Element?event.target:null;if(target?.closest(".adv-touch__buttons button:nth-child(3)"))controls.current?.atlasTick();}} onClickCapture={event=>{
+  return <div className={`adventure-root is-${mode}${liveInspection&&desktopLive?" is-inspection-open":""}`} data-locale={locale} data-clean={desktopLive&&mode==="explore"&&cleanView||undefined} data-natural-landing={landing?"true":undefined} onPointerDownCapture={event=>{const target=event.target instanceof Element?event.target:null;if(target?.closest(".adv-touch__buttons button:nth-child(3)"))controls.current?.atlasTick();}} onClickCapture={event=>{
     const target=event.target instanceof Element?event.target:null;
     const link=target?.closest<HTMLAnchorElement>("a[data-visit-project],a[data-visit-text]");
     if (link?.dataset.visitProject) recordVisit(visitProjectAction("link",link.dataset.visitProject));
     if (link?.hasAttribute("data-visit-text")) recordVisit("text-edition-open");
     const control=target?.closest("button,a,[role=button],[role=radio],input[type=radio]") as HTMLButtonElement|HTMLAnchorElement|HTMLInputElement|null;if(control&&!control.hasAttribute("disabled")&&!(control instanceof HTMLInputElement&&control.disabled)&&control.getAttribute("aria-disabled")!=="true"&&!target?.closest(".adv-touch__buttons button:nth-child(3),.adv-ritual__gate"))controls.current?.atlasTick(control.closest(".adv-ritual") ? "entry" : undefined);}}>
-    <div className="adventure-canvas" ref={canvas} role="group" aria-label={t("三维世界","Three-dimensional world")} aria-describedby="adv-world-instructions" aria-hidden={mode!=="prologue"&&mode!=="explore"}/><p id="adv-world-instructions" className="adv-sr-only" hidden={mode==="text"}>{t("三维世界：使用 W A S D 移动，Shift 奔跑，空格跳跃，Q 扫描，E 交互，M 打开地图。移动鼠标照亮地形，按住拖动环顾。","Three-dimensional world: use W A S D to move, Shift to run, Space jump, Q scan, E interact, and M open the map. Move the pointer to illuminate the terrain; hold and drag to look around.")}{desktopLive&&t("按 F 召唤星翎或返航，A D 转向，W S 升降。","Press F to ride or return, A D to steer, W S to climb and dive.")}</p><div className="adv-vignette" />
+    <div className="adventure-canvas" ref={canvas} role="group" aria-label={t("三维世界","Three-dimensional world")} aria-describedby="adv-world-instructions" aria-hidden={mode!=="prologue"&&mode!=="explore"}/><p id="adv-world-instructions" className="adv-sr-only" hidden={mode==="text"}>{t("三维世界：使用 W A S D 移动，Shift 奔跑，空格跳跃，Q 扫描，E 交互，M 打开地图。移动鼠标照亮地形，按住拖动环顾。","Three-dimensional world: use W A S D to move, Shift to run, Space jump, Q scan, E interact, and M open the map. Move the pointer to illuminate the terrain; hold and drag to look around.")}{desktopLive&&t("按 F 召唤星翎或返航，A D 转向，W S 升降。H 隐藏或显示界面。","Press F to ride or return, A D to steer, W S to climb and dive. H toggles the interface.")}</p><div className="adv-vignette" />
     {mode==="prologue"&&<section className="adv-gravity" aria-label={t("引力序章","Gravity prologue")} data-phase={prologuePhase}>
       <div className="adv-gravity__top"><span>{t("起源 / 01","GENESIS / 01")}</span><div><button className="adv-intro-sound" aria-label={muted?t("开启声音","Enable sound"):t("关闭声音","Mute sound")} onClick={toggleMute}><AdventureIcon name={muted?"sound-off":"sound-on"}/><span>{muted?t("开启声音","SOUND ON"):t("关闭声音","SOUND OFF")}</span></button><button disabled={pendingEntry==="land"} onClick={closePrologue}>{pendingEntry==="land"?t("山谷载入中","LOADING THE LAND"):t("直接探索","SKIP TO THE LAND")} <AdventureIcon name="external"/></button></div></div>
       <div className="adv-gravity__caption" aria-live="polite">
@@ -668,7 +653,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         <option value="low">{t("低","Low")}</option>
       </select>
     </label><a href={`/${locale}?text=1`} data-visit-text>{t("文字版","TEXT")}</a><a href={locale==="en"?"/zh":"/en"}>{locale==="en"?"中":"EN"}</a></div>}
-    {(mode==="title" || (mode==="prologue" && prologuePhase!=="transit"))&&<LoadingRitual departing={mode!=="title"} locale={isZh?"zh":"en"} loading={loading} ready={ready} requested={worldRequested} hydrated={hydrated} pendingEntry={pendingEntry} returning={returning} openingReady={openingReady} onRetryOpening={openingStatus==="failed"?()=>showPrologue():undefined} onSkip={keyboard=>{recordVisit("continue-exploring");start(keyboard);}} onGateEntry={openThroughGate} onWarmEntry={warmAdventureEngine}
+    {(mode==="title" || (mode==="prologue" && prologuePhase!=="transit"))&&<LoadingRitual departing={mode!=="title"} locale={isZh?"zh":"en"} loading={loading} ready={ready} requested={worldRequested} hydrated={hydrated} pendingEntry={pendingEntry} returning={returning} openingReady={openingReady} onRetryOpening={openingStatus==="failed"?()=>showPrologue():undefined} onSkip={keyboard=>{recordVisit(returning?"continue-exploring":"skip-opening");start(keyboard);}} onGateEntry={openThroughGate} onWarmEntry={warmAdventureEngine}
       directory={<>
         <button type="button" onClick={event=>openMap(true,event.currentTarget)}>{t("查看作品","Projects")}</button>
         <button type="button" onClick={event=>openAbout(true,event.currentTarget)}>{t("关于与联系","About & contact")}</button>
@@ -698,30 +683,58 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       </div>
     </section>}
     {mode==="transition"&&<BeaconRelay connected={relayCount} locale={locale}/>}
-    {mode==="explore"&&<><header className="adv-hud">
-      {ride?<div className="adv-air" data-phase={ride.phase}>
-        <div>{ride.phase==="returning"?t("正在返航","Returning home"):ride.phase==="turning"?t("谷边气流 · 自动转向","Rim current · Turning back"):t("星翎 · 翱翔","Starwing · Soaring")}</div>
-        <strong>{region}</strong>
-        {overProject&&<div>{overProject.name}</div>}
-        <small>{ride.altitude} m　·　{ride.seconds} s</small>
-      </div>:<div className="adv-hud__mission"><span className="adv-kicker">{callStatus}</span><strong>{finaleSeen?t("归途灯塔已点亮","THE RETURN BEACON IS LIT"):inspecting
-        ? t("按 E 查看作品","Press E to inspect"):storyMission(storyTarget,locale)}</strong>
-      {signalLine&&<p className="adv-storyline adv-storyline--signal" role="status" data-state={firstSignalHeard?"received":"waiting"}>
-        {firstSignalHeard ? radio.reply : <>
-          <span className="adv-storyline__call">{openingSignal ? radio.incoming : radio.lostBeacon}</span>
-          <span className="adv-storyline__prompt">{desktopLive
-            ? t("按 Q 发出信号，跟着蝶群去右侧岔路。","Press Q to send a signal. Follow the butterflies to the right fork.")
-            : t("点扫描，等罗盘回信。","Scan to hear the wayfinder’s reply.")}</span>
-        </>}
-      </p>}<div className="adv-progress" role="status" aria-live="polite" aria-atomic="true" aria-label={t("探索进度","Expedition progress")}><button className="adv-call-trigger" type="button" onClick={event=>openCallLog(event.currentTarget)} aria-label={t("查看灯塔通联记录", "Open beacon call log")}>
-        <BeaconContactStrip connected={found}/><small>{found.length} / 3 {t("已发现","FOUND")}</small>
-      </button></div></div>}<Compass frame={frame} target={inspecting?nearest:storyTarget} locale={locale} onOpen={opener=>openMap(true,opener)}/><div className="adv-hud__tools"><button onClick={event=>openAbout(true,event.currentTarget)}>{t("关于","ABOUT")}</button><button onClick={event=>openMap(true,event.currentTarget)}>{t("地图","MAP")} <kbd>M</kbd></button><button onClick={toggleMute} aria-label={muted?t("开启声音","Enable sound"):t("静音","Mute")}><AdventureIcon name={muted?"sound-off":"sound-on"}/></button><button className="adv-desktop-pause" onClick={event=>openDialog("pause",event.currentTarget)} aria-label={t("打开暂停菜单","Open pause menu")}><AdventureIcon name="pause"/></button></div></header>
+    {mode==="explore"&&<>
+      <header className="adv-hud">
+        {ride ? <div className="adv-air" data-phase={ride.phase} data-ending={ride.seconds<=7||undefined}>
+          <strong>{region}</strong>
+          {overProject && <div>{overProject.name}</div>}
+          <small>{ride.phase==="returning"?t("正在返航","Returning home"):ride.phase==="turning"?t("谷边气流 · 自动转向","Rim current · Turning back"):`${ride.altitude} m　 /　${ride.seconds} s`}</small>
+          <span><i style={{transform:`scaleX(${ride.seconds / 42})`}}/></span>
+        </div> : <div className="adv-hud__mission">
+          <div className="adv-progress" role="status" aria-live="polite" aria-atomic="true">
+            <button className="adv-call-trigger" type="button" onClick={event=>openCallLog(event.currentTarget)}
+              aria-label={t("查看灯塔通联记录", "Open beacon call log")}>
+              <span className="adv-kicker">{callStatus}</span>
+              <small>{found.length} / 3</small>
+            </button>
+          </div>
+          <Wayfinder frame={frame} target={storyTarget} locale={locale} onOpen={opener=>openMap(true,opener)}
+            mission={finaleSeen?t("归途灯塔已点亮","THE RETURN BEACON IS LIT"):storyMission(storyTarget,locale)} />
+          {signalLine&&<p key={String(firstSignalHeard)} className="adv-storyline adv-storyline--signal" role="status" data-state={firstSignalHeard?"received":"waiting"}>
+            {firstSignalHeard ? radio.reply : <>
+              <span>{openingSignal ? radio.incoming : radio.lostBeacon}</span>
+              <span className="adv-storyline__prompt">{desktopLive
+                ? t("按 Q 发出信号，跟着蝶群去右侧岔路。","Press Q to send a signal. Follow the butterflies to the right fork.")
+                : t("点扫描，等待回信。","Scan to hear the wayfinder’s reply.")}</span>
+            </>}
+          </p>}
+        </div>}
+        <nav className="adv-hud__tools">
+          <button onClick={event=>openAbout(true,event.currentTarget)}>{t("关于","ABOUT")}</button>
+          <button onClick={event=>openMap(true,event.currentTarget)}>{t("地图","MAP")} <kbd>M</kbd></button>
+          <button onClick={toggleMute} aria-label={muted?t("开启声音","Enable sound"):t("静音","Mute")}><AdventureIcon name={muted?"sound-off":"sound-on"}/></button>
+          <button className="adv-desktop-pause" onClick={event=>openDialog("pause",event.currentTarget)} aria-label={t("打开暂停菜单","Open pause menu")}><AdventureIcon name="pause"/></button>
+        </nav>
+      </header>
       {(desktopLive||flight)&&<button type="button" className="adv-summon" aria-keyshortcuts="F" disabled={ride?.phase==="returning"} onClick={e=>{e.currentTarget.blur();controls.current?.toggleFlight();}}>
-        <svg viewBox="0 0 40 36" aria-hidden="true" fill="currentColor"><path d="M2 4Q17 10 20 23Q23 10 38 4L28 15L35 12L25 21L30 20L20 30L10 20L15 21L5 12L12 15Z"/><path d="m20 6 2 5-2 5-2-5Z"/></svg>
-        {flight==="loading"?t("正在呼唤…","Calling…"):ride?t("返回起点","Return home"):t("骑乘星翎飞行","Fly with Starwing")} <kbd>F</kbd>
+        <StarwingMark/>{flight==="loading"?t("正在呼唤…","Calling…"):ride?t("返回起点","Return home"):t("骑龙 · 星翎","Ride Starwing")} <kbd>F</kbd>
       </button>}
-      {ride?<div className="adv-flight-keys"><span><kbd>A D</kbd> {t("转向","Steer")}</span><span><kbd>W S</kbd> {t("升降","Rise / dive")}</span><span><kbd>SHIFT</kbd> {t("加速","Boost")}</span><span>{t("拖动环顾","Drag to look")}</span></div>:<>
-      <BeaconFieldTransmission record={anyDialogOpen?null:transmission} destination={storyTarget} locale={locale}/><div className="adv-hud__location"><span className="adv-kicker">{t("当前区域","CURRENT REGION")}</span><strong>{t("翡翠雨林","EMERALD RAINFOREST")}</strong></div><MiniMap trails={trails} frame={frame} found={found} target={storyTarget} locale={locale}/>{nearest&&<button className="adv-nearby" onClick={()=>canInteract?controls.current?.interact():controls.current?.travel(frame.nearest!)}><span className="adv-nearby__signal"><AdventureIcon name="beacon"/></span><span><small>{t("附近信标","NEARBY BEACON")} / {nearest.number}</small><strong>{isZh?nearest.label:nearest.en}</strong><em>{canInteract?(nearest.id==="beacon"?t("按 E 唤醒归途","PRESS E TO AWAKEN"):t("按 E 进入档案","PRESS E TO ENTER")):t("导航前往","TRAVEL TO")}</em></span></button>}<div className="adv-controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> {t("移动","MOVE")}</span><span><kbd>SHIFT</kbd> {t("奔跑","RUN")}</span><span><kbd>SPACE</kbd> {t("跳跃","JUMP")}</span><span><kbd>Q</kbd> {t("扫描","SCAN")}</span><span><kbd>E</kbd> {t("交互","INTERACT")}</span><span>{t("指向照明 · 单击扫描 · 拖动环顾","AIM TO LIGHT · CLICK TO SCAN · DRAG TO LOOK")}</span></div><div className="adv-touch"><div className="adv-stick" onPointerDown={joystickDown} onPointerMove={joystickMove} onPointerUp={joystickUp} onPointerCancel={joystickUp}><span className="adv-stick__thumb">·</span></div><div className="adv-touch__buttons"><button aria-label={t("扫描","SCAN")} onClick={()=>controls.current?.scan()}><AdventureIcon name="scan"/><small>{t("扫描","SCAN")}</small></button><button aria-label={t("跳跃","JUMP")} onClick={()=>controls.current?.jump()}><AdventureIcon name="jump"/><small>{t("跳跃","JUMP")}</small></button><button aria-label={t("奔跑","RUN")} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);controls.current?.setRunning(true);}} onPointerUp={()=>controls.current?.setRunning(false)} onPointerCancel={()=>controls.current?.setRunning(false)}><AdventureIcon name="run"/><small>{t("奔跑","RUN")}</small></button><button aria-label={t("交互","USE")} onClick={()=>controls.current?.interact()}>E<small>{t("使用","USE")}</small></button></div><button className="adv-touch__pause" onClick={event=>openDialog("pause",event.currentTarget)} aria-label={t("打开暂停菜单","Open pause menu")}><AdventureIcon name="pause"/></button></div></>}{secret&&!mapOpen&&<div className="adv-secret" role="status">{secret}</div>}</>}
+      {ride?<div className="adv-controls adv-flight-keys">
+        <span><kbd>A D</kbd> {t("转向","Steer")}</span><span><kbd>W S</kbd> {t("升降","Rise / dive")}</span>
+        <span><kbd>Shift</kbd> {t("加速","Boost")}</span><span>{t("拖动环顾","Drag to look")}</span>
+        <span><kbd>H</kbd> {t("隐藏界面","Hide UI")}</span>
+      </div>:<>
+        <BeaconFieldTransmission record={anyDialogOpen?null:transmission} destination={storyTarget} locale={locale}/>
+        {nearest&&canInteract&&<button className="adv-nearby" onClick={()=>controls.current?.interact()}>
+          <strong>{isZh?nearest.label:nearest.en}</strong>
+          <em>{nearest.id==="beacon"?t("按 E 唤醒归途","PRESS E TO AWAKEN"):t("按 E 查看作品","PRESS E TO INSPECT")}</em>
+        </button>}
+        <div className="adv-controls">
+          <span><kbd>W A S D</kbd> {t("移动","Move")}</span><span>{t("拖动环顾","Drag to look")}</span>
+          <span><kbd>Q</kbd> {t("扫描","Scan")}</span><span><kbd>H</kbd> {t("隐藏界面","Hide UI")}</span>
+          <span><kbd>Esc</kbd> {t("帮助","Help")}</span>
+        </div>
+        <div className="adv-touch"><div className="adv-stick" onPointerDown={joystickDown} onPointerMove={joystickMove} onPointerUp={joystickUp} onPointerCancel={joystickUp}><span className="adv-stick__thumb">·</span></div><div className="adv-touch__buttons"><button aria-label={t("扫描","SCAN")} onClick={()=>controls.current?.scan()}><AdventureIcon name="scan"/><small>{t("扫描","SCAN")}</small></button><button aria-label={t("跳跃","JUMP")} onClick={()=>controls.current?.jump()}><AdventureIcon name="jump"/><small>{t("跳跃","JUMP")}</small></button><button aria-label={t("奔跑","RUN")} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);controls.current?.setRunning(true);}} onPointerUp={()=>controls.current?.setRunning(false)} onPointerCancel={()=>controls.current?.setRunning(false)}><AdventureIcon name="run"/><small>{t("奔跑","RUN")}</small></button><button aria-label={t("交互","USE")} onClick={()=>controls.current?.interact()}>E<small>{t("使用","USE")}</small></button></div><button className="adv-touch__pause" onClick={event=>openDialog("pause",event.currentTarget)} aria-label={t("打开暂停菜单","Open pause menu")}><AdventureIcon name="pause"/></button></div></>}{secret&&!mapOpen&&<div className="adv-secret" role="status">{secret}</div>}</>}
     {mode==="finale"&&<section className="adv-finale">
       <ShrineFrame variant="finale" vine="tr" />
       <div className="adv-finale__backdrop" aria-hidden="true" data-asset-slot="finale-beacon-awakened">
@@ -736,7 +749,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         </header>
         <ShrineDivider />
         <div className="adv-finale__transcript">
-          <p className="adv-finale__signal"><span className="adv-storyline__label">{t("拼回的原文 / RESTORED CALL","RESTORED CALL")}</span>{reassembledBeaconCall(locale)}</p>
+          <p className="adv-finale__signal"><span className="adv-storyline__label">{t("复原的通话","RESTORED CALL")}</span>{reassembledBeaconCall(locale)}</p>
           <p className="adv-finale__signal">{completeBeaconCall(locale)}</p>
         </div>
         <div className="adv-finale__actions"><button className="adv-button adv-button--primary" onClick={()=>{setMode("explore");controls.current?.start();}}>{t("返回大陆","RETURN TO THE LAND")} <AdventureIcon name="external"/></button><button className="adv-button" onClick={event=>openAbout(true,event.currentTarget)}>{t("联系 Zack Shi","CONTACT ZACK SHI")} <AdventureIcon name="external"/></button></div>
@@ -745,10 +758,10 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     </section>}
     <dialog ref={pauseDialog} className="adv-dialog adv-dialog--pause" aria-labelledby="adv-pause-heading" onCancel={()=>closeDialog("pause")}>
       <TabletContents closeLabel={t("关闭暂停菜单","Close pause menu")} onClose={()=>closeDialog("pause")} heading={<>
-        <span className="adv-kicker">{t("远征日志 / 暂停","FIELD JOURNAL / PAUSED")}</span>
+        <span className="adv-kicker">{worldHeading}</span>
         <h2 id="adv-pause-heading">{t("暂停探索","PAUSED")}</h2>
       </>}>
-        <ShrineDivider />
+        <div className="adv-pause-menu">
         <div className="adv-pause-actions">
           <button className="adv-button adv-button--primary" onClick={()=>closeDialog("pause")}>{t("继续探索","RESUME EXPEDITION")}</button>
           <button className="adv-button" onClick={event=>openAbout(true,event.currentTarget)}>{t("关于与联系","ABOUT & CONTACT")}</button>
@@ -764,15 +777,17 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
           <button className="adv-button adv-button--primary" onClick={restart}>{t("确定清除并开始","RESET & START")}</button>
           <button className="adv-button" onClick={()=>setRestartConfirm(false)}>{t("取消","CANCEL")}</button>
         </div>}
+        </div>
+        <div className="adv-settings">
         <div className="adv-help">
           <strong>{t("操作说明","CONTROLS")}</strong>
-          {desktopLive&&<p><kbd>F</kbd> {t("召唤星翎或返航。A / D 转向，W / S 升降，Shift 加速。飞行 42 秒后回到起点。","Call Starwing or return. A / D to steer, W / S to rise or dive, Shift to boost. Return after 42 seconds.")}</p>}
+          {desktopLive&&<p><kbd>H</kbd> {t("隐藏或显示界面","Toggle interface")}　<kbd>F</kbd> {t("骑龙或返航。A / D 转向，W / S 升降，Shift 加速。42 秒后自动返航。","Call Starwing or return. A / D to steer, W / S to rise or dive, Shift to boost. Return after 42 seconds.")}</p>}
           <p><kbd>W A S D</kbd> {t("移动","move")} · <kbd>SHIFT</kbd> {t("奔跑","run")} · <kbd>SPACE</kbd> {t("跳跃","jump")} · <kbd>Q</kbd> {t("扫描","scan")} · <kbd>E</kbd> {t("交互","interact")} · <kbd>M</kbd> {t("地图","map")}</p>
           <p>{t("移动鼠标照亮地形与装置，单击落点扫描。拖动环顾，滚轮调整镜头距离。","Point to illuminate terrain and instruments. Click to scan that spot, drag to look around, and scroll to adjust camera distance.")}</p>
         </div>
         <fieldset className="adv-quality">
-          <legend>{t("画质 / QUALITY","QUALITY")}</legend>
-          <p>{desktopLive||quality==="smooth"?t("高（流畅）使用画面重建来提高行走帧率。","High (Smooth) uses image reconstruction to improve frame rates while exploring."):t("自动档会根据帧率调整画质。","Auto adjusts visual quality based on the frame rate.")}</p>
+          <legend>{t("画质","QUALITY")}</legend>
+          <p>{desktopLive||quality==="smooth"?t("帧率较低时，可选「高（流畅）」。","Try High (Smooth) if movement stutters."):t("自动档会根据帧率调整画质。","Auto adjusts visual quality based on the frame rate.")}</p>
           {(["auto","high","smooth","low"] as const).filter(value=>value!=="smooth"||desktopLive||quality==="smooth").map(value=>
             <label key={value}>
               <input type="radio" name="adventure-quality" checked={quality===value} onChange={()=>chooseQuality(value)}/>
@@ -781,6 +796,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
           )}
         </fieldset>
         <button className="adv-button adv-pause-sound" onClick={toggleMute}>{muted?t("开启声音","ENABLE SOUND"):t("关闭声音","MUTE SOUND")}</button>
+        </div>
       </TabletContents>
     </dialog>
     <dialog ref={mapDialog} className="adv-dialog adv-dialog--map" aria-labelledby="adv-map-heading" onCancel={event=>{
@@ -788,14 +804,13 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     }}>
       <TabletContents closeLabel={t("关闭地图","Close map")} onClose={()=>closeDialog("map")} heading={
         <div className="adv-dialog__head">
-          <span className="adv-kicker">{`${t("子午仪地图","FIELD ATLAS")} / ${worldHeading}`}</span>
-          <h2 id="adv-map-heading">{t("子午仪地图","MERIDIAN ATLAS")}</h2>
-          <p>{ready?t("转动子午仪，循着信标前往。也可以直接打开作品档案。","Follow a beacon, or open its project archive directly."):t("大陆仍在载入，地图准备好后即可前往。","The land is still loading; travel will be available when it is ready.")}</p>
+          <span className="adv-kicker">{worldHeading}</span>
+          <h2 id="adv-map-heading">{t("地图与作品","Atlas & projects")}</h2>
+          <p>{ready?t("拖动指针规划路线，或点击信标直接前往。","Drag the needle to trace a route or click a beacon to travel."):t("地形正在载入，你可以先查看作品。","You can browse projects while the valley loads.")}</p>
         </div>
       }>
-        <ShrineDivider />
         <div className="adv-atlas-layout">
-          {mapOpen&&<FieldAtlas initialDestination={storyTarget} archiveOpen={atlasArchive} diagnostics={debug}
+          {mapOpen&&<FieldAtlas trails={trails} initialDestination={storyTarget} archiveOpen={atlasArchive} diagnostics={debug}
             x={frame.x} z={frame.z} heading={frame.heading} found={found} locale={locale} disabled={!ready}
             onTravel={travelFromMap} onTick={()=>controls.current?.atlasTick()}
             onArchive={()=>{recordVisit("archive-open");setAtlasArchive(true);}}
@@ -820,7 +835,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
                   <span>{p.number}</span>
                   <Image className={item?"adv-project-icon":"adv-project-icon adv-project-icon--beacon"}
                     src={item?.image??`/images/projects/${p.id}-icon.png`} alt="" width={42} height={42} unoptimized/>
-                  <div><small>{isZh?p.label:p.en}</small><strong>{item?.name ?? t("归途灯塔","RETURN BEACON")}</strong></div>
+                  <div><small>{item ? (isZh?p.label:p.en) : t("终章","FINALE")}</small><strong>{item?.name ?? t("归途灯塔","RETURN BEACON")}</strong></div>
                   {item&&<button className="adv-map-list__view" onClick={event=>openDialog("project",event.currentTarget,p.id)}>
                     {t("查看作品","VIEW WORK")}
                   </button>}
@@ -838,18 +853,17 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     <dialog ref={aboutDialog} className="adv-dialog adv-dialog--about" aria-labelledby="adv-about-heading" onCancel={()=>closeDialog("about")}>
       <TabletContents closeLabel={t("关闭关于","Close about")} onClose={()=>closeDialog("about")} heading={
         <div className="adv-about-header">
-          <TravelerSeal locale={locale} size="md" />
+          <StarwingMark/>
           <div>
-            <span className="adv-kicker">{t("个人档案 / ZACK SHI","PERSONAL ARCHIVE / ZACK SHI")}</span>
-            <h2 id="adv-about-heading">{t("旅人手记","TRAVELER'S NOTES")}</h2>
+            <span className="adv-kicker">{t("ZACK SHI　/　AI 产品经理","AI PRODUCT MANAGER")}</span>
+            <h2 id="adv-about-heading">{t("师贞祎","Zack Shi")}</h2>
           </div>
         </div>
       }>
-        <ShrineDivider />
+        <div className="adv-about-copy">{children}</div>
         <button className="adv-button adv-about-journey" onClick={event=>{
           recordVisit("archive-open");setAtlasArchive(true);openMap(true,event.currentTarget);
         }}>{t("查看个人经历","View experience")} <AdventureIcon name="external"/></button>
-        <div className="adv-about-copy">{children}</div>
         <div className="adv-about-foot">
           <div className="adv-qr">
             <Image loading="lazy" src="/images/generated-ui/wechat-qr.png" width={128} height={128} unoptimized alt={t("微信二维码","WeChat QR code")}/>
@@ -869,7 +883,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         ? <ArchiveInspection project={project} place={projectPlace} locale={locale} onClose={()=>closeDialog("project")}
             onRotate={radians=>controls.current?.rotateInspection(radians)} onStageFraction={setInspectionFraction}/>
         : <TabletContents closeLabel={t("关闭作品","Close project")} onClose={()=>closeDialog("project")} heading={
-            <span className="adv-kicker">{t("信标 /","BEACON /")} {projectPlace.number}</span>
+            <span className="adv-kicker">{projectPlace.number}　/　{isZh?projectPlace.label:projectPlace.en}</span>
           }>
             <ProjectRecord project={project} place={projectPlace} locale={locale} recovered={found.includes(project.id)} />
           </TabletContents>

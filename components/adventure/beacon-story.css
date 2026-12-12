@@ -1,37 +1,4 @@
-.adv-storyline{max-width:36rem;margin:8px 0 0;color:#d8c293;font:11px/1.65 var(--font-ui);letter-spacing:.035em;text-wrap:balance}.adv-storyline__label{display:block;color:#a99776;font-size:8px;letter-spacing:.14em;text-transform:uppercase}.adv-story-fragment{margin:18px 0 4px;padding:11px 14px;border-left:1px solid #d0ad70;background:linear-gradient(90deg,#d0ad7012,transparent);color:#e6d8b9}.adv-story-fragment__label{display:block;margin-bottom:5px;color:#bda16c;font:8px/1.2 var(--font-ui);letter-spacing:.16em}.adv-story-fragment p{margin:4px 0;font:15px/1.55 var(--font-display)}.adv-story-fragment small{color:#a99a7b;font:10px/1.5 var(--font-ui)}.adv-finale__signal{max-width:32rem;margin:0 auto 22px;color:#d9bd82;font:14px/1.65 var(--font-display);letter-spacing:.03em;text-wrap:balance}.adv-finale__signal .adv-storyline__label{margin-bottom:6px}@media(max-width:720px){.adv-storyline{font-size:10px}.adv-story-fragment p{font-size:14px}}
-
-.adv-storyline--signal {
-  max-width: min(18rem, 30vw);
-  margin: 3px 0 6px;
-  padding: 6px 10px;
-  border-left: 1px solid #cfaa6b8c;
-  background: linear-gradient(90deg, #0a1714db, #0a171474 82%, transparent);
-  color: #fff0d4;
-  font-size: 13px;
-  text-wrap: pretty;
-}
-
-.adv-storyline__prompt {
-  display: block;
-  margin-top: 4px;
-  color: #c8d9cc;
-  font-size: 12px;
-}
-
-.adv-call-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 3px 3px 3px 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-.adv-call-trigger:focus-visible,
-.adv-call-log summary:focus-visible {
-  outline: 1px solid #dfbd84;
-  outline-offset: 4px;
-}
+.adv-story-fragment{margin:18px 0 4px;padding:11px 14px;border-left:1px solid #d0ad70;background:linear-gradient(90deg,#d0ad7012,transparent);color:#e6d8b9}.adv-story-fragment__label{display:block;margin-bottom:5px;color:#bda16c;font:8px/1.2 var(--font-ui);letter-spacing:.16em}.adv-story-fragment p{margin:4px 0;font:15px/1.55 var(--font-display)}.adv-story-fragment small{color:#a99a7b;font:10px/1.5 var(--font-ui)}@media(max-width:720px){.adv-story-fragment p{font-size:14px}}
 .adv-call-contacts {
   display: inline-grid;
   grid-template-columns: repeat(3, 25px);
@@ -52,7 +19,6 @@
   background: #534029;
   color: #ffe2af;
 }
-.adv-call-trigger:hover .adv-call-contacts > span { border-color: #daa870; }
 
 .adv-call-log {
   margin: 21px 0 3px;
@@ -116,7 +82,6 @@
   text-wrap: pretty;
 }
 .adv-beacon-relay__transcript li:last-child { color: #fff1d8; }
-.adv-finale .adv-finale__signal { color: #efdbac; text-shadow: 0 1px 5px #050608; }
 
 @keyframes adv-radio-in {
   from { opacity: 0; transform: translateY(5px); }
@@ -166,100 +131,4 @@
 
 @media (prefers-reduced-motion: reduce) {
   .adv-field-transmission__card { animation: none; }
-}
-
-/* The ending leaves the landscape and the reconstructed name in view. */
-@media (min-width: 900px) {
-  .adventure-root .adv-finale {
-    inset: auto clamp(26px, 4.5vw, 68px) clamp(22px, 4vh, 54px) auto;
-    width: min(35rem, 44vw);
-    max-height: calc(100% - 52px);
-    overflow-y: auto;
-    padding: 20px clamp(18px, 2vw, 28px);
-    align-content: start;
-    justify-items: start;
-    gap: 7px;
-    text-align: left;
-    background: linear-gradient(145deg, #141c24f5, #0a1016fa);
-    border: 1px solid #bca1734d;
-    box-shadow: 0 16px 52px #03070b75;
-  }
-
-  .adventure-root .adv-finale h2 {
-    margin: 0;
-    font-size: clamp(27px, 2.6vw, 39px);
-    line-height: 1.14;
-    letter-spacing: -.025em;
-    text-wrap: balance;
-  }
-
-  .adventure-root .adv-finale p {
-    margin: 0;
-    color: #d4cab9;
-    font: 13px/1.55 var(--font-ui);
-    text-wrap: pretty;
-  }
-
-  .adventure-root .adv-finale .adv-finale__signal {
-    color: #f0dfbe;
-  }
-
-  .adventure-root .adv-finale .adv-finale__signal:has(.adv-storyline__label) {
-    padding-top: 8px;
-    border-top: 1px solid #ddbb8040;
-  }
-
-  .adventure-root .adv-finale__actions {
-    margin: 6px 0 3px;
-    flex-wrap: wrap;
-  }
-
-  .adventure-root .adv-finale .adv-button {
-    padding: 9px 12px;
-  }
-
-  .adventure-root .adv-finale .contact-links {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-    gap: 8px 15px;
-  }
-}
-
-/* A short, narrow window keeps the journal below the reconstructed name. */
-@media (max-width: 899px) and (max-height: 720px) {
-  .adventure-root .adv-finale {
-    inset: auto max(14px, 4vw) max(10px, 2vh);
-    display: block;
-    max-height: 56%;
-    overflow-y: auto;
-    padding: 14px clamp(16px, 3vw, 24px);
-    text-align: left;
-    background: linear-gradient(145deg, #141c24f5, #0a1016fa);
-    border: 1px solid #bca1734d;
-    scrollbar-width: thin;
-  }
-
-  .adventure-root .adv-finale h2 {
-    margin: 5px 0 7px;
-    font-size: clamp(22px, 3.4vw, 31px);
-    line-height: 1.12;
-  }
-
-  .adventure-root .adv-finale p {
-    max-width: none;
-    margin: 6px 0;
-    font: 13px/1.5 var(--font-ui);
-    text-wrap: pretty;
-  }
-
-  .adventure-root .adv-finale__actions {
-    width: auto;
-    margin: 9px 0;
-    flex-flow: row wrap;
-  }
-
-  .adventure-root .adv-finale .contact-links {
-    display: flex;
-    justify-content: flex-start;
-  }
 }

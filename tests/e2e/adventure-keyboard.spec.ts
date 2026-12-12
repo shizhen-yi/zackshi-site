@@ -18,7 +18,7 @@ const desktopTab = (browserName: string) =>
 
 test("the entry gate gives the canvas keyboard focus and continues into exploration", async ({page, browserName}) => {
   const tabKey = desktopTab(browserName);
-  await page.goto("/zh", {waitUntil: "domcontentloaded"});
+  await page.goto("/zh?debug=1", {waitUntil: "domcontentloaded"});
   const canvas = page.locator(".adventure-canvas canvas");
   const host = await waitForMetalOpening(page);
   await expect(canvas).toBeFocused();
@@ -28,10 +28,10 @@ test("the entry gate gives the canvas keyboard focus and continues into explorat
     await expect(host).toHaveAttribute("data-prologue-phase", "charged", {timeout: 10_000});
   } finally { await page.keyboard.up("Space"); }
   await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout: 45_000});
-  const player = page.locator(".adv-minimap__player").locator("..");
-  const before = await player.getAttribute("transform");
+  const player = page.locator(".adventure-canvas canvas");
+  const before = await player.getAttribute("data-position");
   await page.keyboard.down("w");
-  try { await expect.poll(() => player.getAttribute("transform"), {timeout: 10_000}).not.toBe(before); } finally { await page.keyboard.up("w"); }
+  try { await expect.poll(() => player.getAttribute("data-position"), {timeout: 10_000}).not.toBe(before); } finally { await page.keyboard.up("w"); }
   const callLogTrigger = page.getByRole("button", {name: "查看灯塔通联记录"});
   const atlas = page.locator("dialog.adv-dialog--map");
   await page.keyboard.press(tabKey);

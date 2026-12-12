@@ -118,8 +118,8 @@ test("looking up a project in the atlas and inspecting it at its station have di
   await expect(archive.getByRole("heading",{name:"VirtualPad"})).toBeVisible();
   await expect(archive.locator(".adv-story-fragment")).toBeVisible();
   await expect(page.locator(".adv-hud")).toBeHidden();
-  const marker=page.locator(".adv-minimap__player").locator("..");
-  const position=await marker.getAttribute("transform");
+  const marker=page.locator(".adventure-canvas canvas");
+  const position=await marker.getAttribute("data-position");
   await archive.getByRole("button",{name:"向右旋转"}).click();
   await page.keyboard.press("ArrowLeft");
   // Keep the next animation frame pending long enough to place focus as a
@@ -145,7 +145,7 @@ test("looking up a project in the atlas and inspecting it at its station have di
   await page.keyboard.press("Escape");
   await expect(archive).toBeHidden();
   await expect(page.locator(".adv-hud")).toBeVisible();
-  await expect(marker).toHaveAttribute("transform",position!);
+  await expect(marker).toHaveAttribute("data-position",position!);
   await expect(page.locator(".adv-progress small")).toHaveText(/1 \/ 3/);
   const callLogTrigger = page.getByRole("button", {name:"查看灯塔通联记录"});
   await callLogTrigger.focus();
@@ -621,4 +621,24 @@ test("Starwing loads on request, pauses in flight, and lands without discovering
   await travelToMarker(page,2,/双界控制台/);
   await expect(panel).toHaveCount(0);
   expect(requests).toHaveLength(1);
+});
+
+test("the title offers work and contact before play, and H clears the scene without pausing it", async ({page})=>{
+  await page.goto("/zh?debug=1",{waitUntil:"domcontentloaded"});
+  const gate = page.locator(".adv-ritual[data-enter-gate][data-hydrated]");
+  await gate.getByRole("button",{name:"关于与联系"}).click();
+  await expect(page.locator(".adv-dialog--about a[href^='mailto:']")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await gate.getByRole("button",{name:"查看作品"}).click();
+  await page.locator(".adv-map-list__view").first().click();
+  await expect(page.locator(".adv-dialog--project").getByRole("link",{name:"打开项目"})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await gate.getByRole("button",{name:"跳过序章"}).click();
+  await expect(page.locator(".adv-summon")).toBeVisible({timeout:45_000});
+  await page.keyboard.press("h");
+  await expect(page.locator(".adv-hud")).toBeHidden();
+  await expect(page.locator(".adv-summon")).toBeHidden();
+  await expect(page.locator(".adventure-canvas canvas")).toHaveAttribute("data-paused","false");
+  await page.keyboard.press("h");
+  await expect(page.locator(".adv-hud")).toBeVisible();
 });
