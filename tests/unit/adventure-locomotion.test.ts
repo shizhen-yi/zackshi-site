@@ -1,7 +1,8 @@
 import {describe, expect, it} from 'vitest';
 import {buildBasinGeometry} from '../../world/adventure/basin-geometry';
 import {BASIN_INSET, createBasinHeightSampler, createWalkingHeight} from '../../world/adventure/basin-height';
-import {stepLocomotion, type LocomotionObstacle} from '../../world/adventure/locomotion';
+import {LOCOMOTION_CONSTANTS, stepLocomotion, type LocomotionObstacle} from '../../world/adventure/locomotion';
+import {LOOKOUT, LOOKOUT_PILLARS} from '../../world/adventure/navigation';
 import {terrainHeight, WORLD_RADIUS} from '../../world/adventure/terrain';
 
 const flat = () => 0;
@@ -40,6 +41,21 @@ describe('adventure locomotion', () => {
     const wall: LocomotionObstacle[] = [{x: 2, z: 0, r: .8, height: 2}];
     const result = run({x: 0, y: 0, z: 0}, 0, {x: 20, z: 0}, 1, wall);
     expect(result.position.x).toBeLessThan(2 - .8 + 0.001);
+  });
+
+  it('blocks the authored lookout pillars without trapping the center path', () => {
+    const walk = (x:number,z:number) => stepLocomotion({
+      position:LOOKOUT, velocityY:0, dt:1, desiredDxDz:{x,z}, groundHeight:()=>LOOKOUT.y,
+      obstacles:LOOKOUT_PILLARS, worldRadius:Infinity,
+    }).position;
+    expect(LOOKOUT_PILLARS).toHaveLength(4);
+    for(const pillar of LOOKOUT_PILLARS) {
+      const dx=pillar.x-LOOKOUT.x, dz=pillar.z-LOOKOUT.z;
+      const p=walk(dx,dz);
+      const stop=Math.hypot(dx,dz)-pillar.r-LOCOMOTION_CONSTANTS.playerRadius;
+      expect(Math.hypot(p.x-LOOKOUT.x,p.z-LOOKOUT.z)).toBeCloseTo(stop,4);
+    }
+    expect(walk(0,3).z).toBeCloseTo(LOOKOUT.z+3);
   });
 
   it('keeps the capsule inside the boundary and slides along a wall', () => {

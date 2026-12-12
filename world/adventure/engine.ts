@@ -21,7 +21,7 @@ import {createPrologue, type PrologueController} from './prologue';
 import {prologueParticleCount} from './formation';
 import {landmarkEcho} from './landmark-sound';
 import {BEACON_BROADCAST_TIME, BEACON_RELAY_TIMES, BEACON_STORIES, inFirstSignalRange} from './beacon-story';
-import {FLIGHT,LOOKOUT,nextObjective} from './navigation';
+import {FLIGHT,LOOKOUT,LOOKOUT_PILLARS,nextObjective} from './navigation';
 import {WAYFINDER_POSITION} from './trail-wayfinder';
 import {createAdventureAudio} from './audio-mixer';
 import {createIntroImpactPass} from './intro-impact-pass';
@@ -332,7 +332,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   if(model)model.traverse(object=>{if(object instanceof THREE.Mesh)for(const material of (Array.isArray(object.material)?object.material:[object.material]))installed.registerExplorerMaterial(material);});
   await installed.ready;
   if(disposed||fatal)return;
-  allSolids.push(...installed.colliders);
+  allSolids.push(...installed.colliders,...LOOKOUT_PILLARS);
   loadWatchdog.progress('world-installed',1);
   loadDiagnostics?.mark('world-ready');
  };

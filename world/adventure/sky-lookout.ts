@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {applyArchitecturalStone,dressedPillarGeometry} from './architectural-stone';
 import type {ShrineStoneRelief} from './shrine-stone-relief';
-import {LOOKOUT} from './navigation';
+import {LOOKOUT,LOOKOUT_PILLARS} from './navigation';
 
 /** Two opaque batches share the valley's carved stone, with raised brass inlay. */
 export function createSkyLookout(relief?:ShrineStoneRelief){
@@ -39,9 +39,9 @@ export function createSkyLookout(relief?:ShrineStoneRelief){
     kite.moveTo(-.27,.6);kite.lineTo(0,length);kite.lineTo(.27,.6);kite.lineTo(0,.36);
     add(new THREE.ShapeGeometry(kite).rotateX(-Math.PI/2).rotateY(a).translate(0,.045,0),i%2?jade:gold,metal);
   }
-  for(const side of [-1,1])for(const facing of [-1,1]){
-    const x=side*rx*.77,z=facing*rz*.61;
-    add(profile([[.52,-.4],[.52,.23],[.34,.33],[.28,1.4],[.44,1.52],[.44,1.67],[0,1.67]],8).translate(x,0,z),'#51686b');
+  for(const pillar of LOOKOUT_PILLARS){
+    const x=pillar.x-LOOKOUT.x,z=pillar.z-LOOKOUT.z;
+    add(profile([[pillar.r,-.4],[pillar.r,.23],[.34,.33],[.28,1.4],[.44,1.52],[.44,1.67],[0,1.67]],8).translate(x,0,z),'#51686b');
     for(const y of [.35,1.43])add(new THREE.CylinderGeometry(.362,.362,.088,8).translate(x,y,z),gold,metal);
     add(new THREE.OctahedronGeometry(.26).scale(1,1.9,1).translate(x,1.98,z),'#89fcdc',metal);
   }

@@ -9,6 +9,17 @@ export const FLIGHT = {radius:46, outerRadius:88, northRadius:155, floor:26, cru
 // out of PlaceId/discovery state; flight may opt into it as a safe lookout.
 export const LOOKOUT = {x:1.5,y:72,z:-121,rx:9.5,rz:4.3,range:22};
 
+// Authored once so the rendered corner pillars and the walking solver cannot
+// drift apart when the overlook proportions change.
+export const LOOKOUT_PILLARS = [-1,1].flatMap(side=>[-1,1].map(facing=>({
+  x:LOOKOUT.x+side*LOOKOUT.rx*.77,
+  z:LOOKOUT.z+facing*LOOKOUT.rz*.61,
+  r:.52,
+  // The cap is an octahedron of radius .26 scaled 1.9 on Y and centred at
+  // 1.98, so its visible top is just under 2.48m above the terrace.
+  height:LOOKOUT.y+2.48,
+})));
+
 /** The return beacon becomes the objective only after every project is found. */
 const returnBeacon=PLACES.find(place=>place.id==='beacon')!;
 
