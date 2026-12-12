@@ -1,19 +1,19 @@
 import * as THREE from 'three';
-import {batchParts, cutSlab, stoneSector, type InstrumentKit, type InstrumentMotion} from './landmark-instruments';
+import {batchParts, cutSlab, inlay, stoneSector, type InstrumentKit, type InstrumentMotion} from './landmark-instruments';
 
 const TAU = Math.PI * 2;
 
 /** An oblique fault continues across all seven faces. The cut faces and the
  * thin exposed mineral bed use the signal material, the mantle stays jade. */
 function fracturedCore(parent: THREE.Group, signal: THREE.Material) {
-  const mineral = new THREE.MeshStandardMaterial({color: '#538f80', emissive: '#10392f',
-    emissiveIntensity: .45, roughness: .26, metalness: .28, flatShading: true, vertexColors: true});
+  const mineral = new THREE.MeshStandardMaterial({color: '#176354', emissive: '#062d27',
+    emissiveIntensity: .45, roughness: .17, metalness: .33, flatShading: true, vertexColors: true});
   // Fine, oblique growth bands continue across the facets in crystal space.
   // Their density changes near each fault instead of following the light.
   mineral.onBeforeCompile=shader=>{
-    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vMineral;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nvMineral=position;');
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vMineral;')
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vMineral, vEye;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvMineral=position; vEye=-(modelViewMatrix*vec4(position,1.)).xyz*mat3(modelViewMatrix);');
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vMineral, vEye;')
       .replace('#include <color_fragment>',`#include <color_fragment>
         float strata=vMineral.y*.78-vMineral.x*.50+.12*vMineral.z;
         float bands=.5+.5*sin(strata*31.+.7*sin(strata*17.));
@@ -25,10 +25,17 @@ function fracturedCore(parent: THREE.Group, signal: THREE.Material) {
         // away from the eye and around the fault cut, so the crystal reads as
         // translucent jade lit from within rather than a painted solid.
         float graze=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),2.2);
-        float fault=exp(-abs(vMineral.y-.24)*1.5);
-        totalEmissiveRadiance+=mix(vec3(.07,.34,.29),vec3(.52,.96,.86),graze)*(.10+.58*graze+.40*fault);`);
+        // Refract towards a second faceted heart in object space.
+        vec3 n=normalize(cross(dFdx(vMineral),dFdy(vMineral)));
+        vec3 ray=refract(-normalize(vEye),n,.66);
+        vec3 heart=vMineral+ray*max(0.,dot(-vMineral,ray));
+        float cut=abs(heart.x)+.43*abs(heart.y)+abs(heart.z);
+        float vein=abs(fract((cut+.33*heart.y)*1.84)-.5);
+        float fire=exp(-cut*3.8)+.18*(1.-smoothstep(.01,.046,vein));
+        float fault=exp(-abs(vMineral.y-vMineral.x*.62-vMineral.z*.12-.24)*4.);
+        totalEmissiveRadiance+=vec3(.03,.84,.52)*(fire+.46*fault)+vec3(.51,1.,.94)*graze;`);
   };
-  mineral.customProgramCacheKey=()=> 'fractured-jade-strata-v1';
+  mineral.customProgramCacheKey=()=> 'fractured-jade-heart-v2';
   const shell: number[] = [], colors: number[] = [], light: number[] = [];
   const facets = [.62,.94,.74,1,.69,.88,.74];
   const section = (height: number, radius: number, tilt: number, dx=0) =>
@@ -82,8 +89,8 @@ export function buildPainbomber(parent: THREE.Group, kit: InstrumentKit): Instru
     const a=i*TAU/12;
     foot.push(stoneSector(2.42,5.36,a+.009,a+TAU/12-.009,.48,.09));
     if(i%4!==1){
-      bearings.push(stoneSector(4.75,4.88,a+.033,a+TAU/12-.033,.020,.006).translate(0,.477,0));
-      channels.push(stoneSector(4.795,4.838,a+.073,a+TAU/12-.073,.012,.003).translate(0,.493,0));
+      bearings.push(inlay(4.72,4.91,a+.033,a+TAU/12-.033,.486));
+      channels.push(inlay(4.785,4.84,a+.073,a+TAU/12-.073,.493));
     }
   }
   foot.push(new THREE.CylinderGeometry(2.65,3.24,.65,12).translate(0,.33,0));
@@ -117,9 +124,13 @@ export function buildPainbomber(parent: THREE.Group, kit: InstrumentKit): Instru
       blocks.push(stoneSector(r-width,r+width,a+.011,b-.011,h,.065).translate(0,-h/2,0));
       // Shallow turquoise channels on both cheeks, interrupted at each radial joint.
       for(const side of [-1,1]){
-        const y=side*(h/2+.004);
-        traces.push(stoneSector(r-.039,r+.039,a+.037,b-.037,.012,.002).translate(0,y-.006,0));
-        if(lock)pins.push(stoneSector(r-.17,r+.17,a+.09,a+.133,.029,.004).translate(0,y-.014,0));
+        const y=side*(h/2+.006);
+        pins.push(inlay(r-width+.078,r-width+.11,a+.033,b-.033,y),
+          inlay(r+width-.11,r+width-.078,a+.033,b-.033,y));
+        const joint=lock?.086:.032;
+        traces.push(inlay(r-.032,r+.032,a+joint,b-joint,y));
+        if(lock) for (const angle of [a+.060,b-.060])
+          pins.push(inlay(r-.198,r+.198,angle-.014,angle+.014,y+side*.006));
       }
     }
     batchParts(rotor,kit.stone,blocks,name+'Voussoirs');
@@ -132,7 +143,7 @@ export function buildPainbomber(parent: THREE.Group, kit: InstrumentKit): Instru
   gimbal('PainbomberInnerRing',2.34,.51,.76,12,.20);
   const crystal=new THREE.Group(); crystal.name='PainbomberFracturedCrystal';
   crystal.userData.dynamicShadow=true; parent.add(crystal);
-  const fissure=kit.teal.clone(); fissure.color.set('#287a67'); fissure.emissive.set('#40af98');
+  const fissure=kit.teal.clone(); fissure.color.set('#287a67'); fissure.emissive.set('#63f2ca');
   fracturedCore(crystal,fissure);
   return (time,dt,approach,signal)=>{
     const wake=1+.57*approach+.20*signal;

@@ -1,40 +1,50 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {applyArchitecturalStone} from './architectural-stone';
-import type {ShrineStoneRelief} from './shrine-stone-relief';
 
 export type InstrumentMotion = (time: number, dt: number, approach: number, signal: number) => void;
 export type InstrumentKit = Record<'stone' | 'dark' | 'bronze' | 'teal', THREE.MeshStandardMaterial>;
 
-export function createInstrumentKit(ground: number, map?: THREE.Texture, normalMap?: THREE.Texture, shrineRelief?: ShrineStoneRelief): InstrumentKit {
-  function masonry(color: string) {
-    const material = new THREE.MeshStandardMaterial({
-      color, map: map ?? null, normalMap: normalMap ?? null, normalScale: new THREE.Vector2(1.1, 1.1),
-      // Reserve most of the glow for the inlaid signals.
-      roughness: .88, metalness: .02, envMapIntensity: .72, emissive: '#171812', emissiveIntensity: .12,
-    });
-    applyArchitecturalStone(material, ground, shrineRelief, {tileScale: 0.38, albedoMix: 0.34, grooveGlow: 0.12});
-    const dress=material.onBeforeCompile;
-    material.onBeforeCompile=(shader,renderer)=>{
-      dress.call(material,shader,renderer);
-      shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
-        // Moss collects on damp footing stones. The rock scan breaks up
-        // the boundary into fine islands; moving sky dials stay dry.
-        vec3 m=vDressedStoneWorld;
-        float mossField=.50+.23*sin(m.x*2.4+m.z*.86+sin(m.z*2.7))
-                           +.15*sin(m.z*3.2-m.x*1.3)+.65*(stoneGrain-.34);
-        float moss=smoothstep(.47,.75,mossField)*(1.-smoothstep(.38,1.32,aboveFooting));
-        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.43,.67,.32),moss*.90);
-        #include <roughnessmap_fragment>`);
+export function createInstrumentKit(ground: number, map?: THREE.Texture, normalMap?: THREE.Texture): InstrumentKit {
+  // The grain belongs to each moving piece. Only the damp line is fixed to the valley.
+  function masonry(color:string) {
+    const material = new THREE.MeshStandardMaterial({color, map: map ?? null, normalMap: normalMap ?? null,
+      roughness:.74, emissive:'#141b19', emissiveIntensity:.49});
+    material.onBeforeCompile=shader=>{
+      shader.uniforms.uFooting={value:ground};
+      shader.vertexShader=shader.vertexShader
+        .replace('#include <common>', `#include <common>
+          uniform float uFooting;
+          varying vec2 vChisel;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          float bevel = 1. - smoothstep(.04,.23,abs(abs(normal.y)-.707));
+          vChisel=vec2((modelMatrix*vec4(position,1.)).y-uFooting,bevel);`);
+      shader.fragmentShader=shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vChisel;')
+        .replace('#include <map_fragment>', `
+          #ifdef USE_MAP
+            vec3 rock=texture2D(map,vMapUv).rgb;
+            float grain=smoothstep(.055,.28,rock.g);
+            float damp=1.-smoothstep(.22,.97,vChisel.x+1.4*(grain-.5));
+            vec3 stone=diffuseColor.rgb*(.21+1.12*grain);
+            stone*=mix(vec3(1.),vec3(.48,.70,.38),damp);
+            diffuseColor.rgb=stone+vChisel.y*(.018+.088*grain)*vec3(1.,.84,.56)*(1.-.58*damp);
+          #endif`);
     };
-    material.customProgramCacheKey=()=> shrineRelief ? 'archive-masonry-contact-v1-shrine-relief' : 'archive-masonry-contact-v1';
+    material.customProgramCacheKey=()=>'instrument-cut-stone-v2';
     return material;
   }
   return {
-    stone: masonry('#918875'), dark: masonry('#4c524b'),
-    bronze: new THREE.MeshStandardMaterial({color: '#765735', metalness: .72, roughness: .34, envMapIntensity: .62}),
-    teal: new THREE.MeshStandardMaterial({color: '#173e39', emissive: '#43aa99', emissiveIntensity: .62, roughness: .58}),
+    stone:masonry('#61625a'), dark:masonry('#464e4b'),
+    bronze:new THREE.MeshStandardMaterial({color:'#ab8357',metalness:.60,roughness:.31,emissive:'#291c10'}),
+    teal:new THREE.MeshStandardMaterial({color:'#10302d',emissive:'#46ceb6',emissiveIntensity:.62,roughness:.46}),
   };
+}
+
+// Flush inlay needs only its exposed face. A positive height faces up.
+export function inlay(inner:number, outer:number, start:number, end:number, y:number) {
+  const span=end-start;
+  return new THREE.RingGeometry(inner,outer,Math.ceil(span/.13),1,y>0?-end:start,span)
+    .rotateX(y>0?-Math.PI/2:Math.PI/2).translate(0,y,0);
 }
 
 /** An annular voussoir, bevelled on the bed, crown and exposed ends. */

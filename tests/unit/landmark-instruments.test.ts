@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import * as THREE from 'three';
 import {buildStationInstrument,stationFooting,VIRTUALPAD_ENTRY_YAW} from '../../world/adventure/legacy-landmarks';
-import {createInstrumentKit} from '../../world/adventure/landmark-instruments';
+import {createInstrumentKit,inlay} from '../../world/adventure/landmark-instruments';
 import {footprintClearance, SOLIDS, terrainHeight} from '../../world/adventure/terrain';
 
 describe('landmark instrument bodies', () => {
@@ -47,6 +47,19 @@ describe('landmark instrument bodies', () => {
     materials.forEach(material=>material.dispose());
     expect(triangles).toBeLessThanOrEqual(35000);
     expect(draws).toBeLessThanOrEqual(60);
+  });
+
+  it('shows both sides of a rotating inlay at the same angle without buried faces', () => {
+    const angle=.37, x=3*Math.cos(angle), z=3*Math.sin(angle);
+    for (const side of [-1,1]) {
+      const strip=inlay(2.9,3.1,.22,.52,.20*side);
+      const mesh=new THREE.Mesh(strip,new THREE.MeshBasicMaterial());
+      const ray=new THREE.Raycaster(new THREE.Vector3(x,side,z),new THREE.Vector3(0,-side,0));
+      expect(ray.intersectObject(mesh)[0]?.distance).toBeCloseTo(.8);
+      expect(strip.getAttribute('position').count).toBeLessThanOrEqual(8);
+      mesh.material.dispose();
+      strip.dispose();
+    }
   });
 
   it('turns the engraved key faces toward the southwest entry', () => {

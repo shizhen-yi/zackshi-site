@@ -39,6 +39,12 @@ export function createExplorerSightline() {
       shader.uniforms.uExplorerSegment = segment;
       shader.uniforms.uExplorerVisibility = visibility;
       shader.fragmentShader = shader.fragmentShader
+        .replace('#include <opaque_fragment>', `
+          if (uExplorerVisibility.z > 0.) {
+            float offset = abs(vViewPosition.z - uExplorerVisibility.z);
+            outgoingLight = mix(outgoingLight, vec3(.016,.060,.059), .72*smoothstep(.75,9.,offset));
+          }
+          #include <opaque_fragment>`)
         .replace('#include <common>', `#include <common>
           uniform vec4 uExplorerSegment;
           uniform vec3 uExplorerVisibility;
@@ -46,7 +52,11 @@ export function createExplorerSightline() {
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
           float explorerDepth = uExplorerVisibility.x;
           float plantDepth = vViewPosition.z;
-          if (plantDepth < uExplorerVisibility.z) discard;
+          if (uExplorerVisibility.z > 0.) {
+            // Keep a fringe of leaves at the outer edge of the lens.
+            float rim = smoothstep(.33,.50,length(vViewPosition.xy)/max(plantDepth,.01));
+            if (plantDepth < uExplorerVisibility.z * (1.-.52*rim)) discard;
+          }
           if (${!inspectionOnly} && plantDepth < explorerDepth - .20 && plantDepth > .02) {
             vec2 onExplorer = -vViewPosition.xy * (explorerDepth / plantDepth);
             vec2 alongBody = uExplorerSegment.zw - uExplorerSegment.xy;

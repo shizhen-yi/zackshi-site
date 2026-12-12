@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {applyArchitecturalStone} from './architectural-stone';
 import {SOLIDS, footprintClearance, BEACON_FOOTPRINTS, PLACES, terrainHeight} from './terrain';
 import {TRAIL_ROUTES, trailCurve} from './stone-trails';
 import {createTrailNeighborhood} from './trail-neighborhood';
@@ -31,9 +32,9 @@ type XZ = {x: number; z: number};
 // Supporting ruins share the arch's warm, weathered stone language.  The
 // green is deliberately a dark patina rather than a bright painted accent;
 // it should read as an embedded trace in the stone once lit by the world.
-const LIMESTONE = new THREE.Color('#c7b99f');
-const SHADED_STONE = new THREE.Color('#8d8472');
-const PALE_STONE = new THREE.Color('#d0c2a8');
+const LIMESTONE = new THREE.Color('#a4a59a');
+const SHADED_STONE = new THREE.Color('#747971');
+const PALE_STONE = new THREE.Color('#d6c7a4');
 const PATINA = new THREE.Color('#4b8779');
 const PLACE_BY_ID = new Map(PLACES.map(place => [place.id, place]));
 const footprints = new Map(SOLIDS.map(solid=>[solid.id,solid]));
@@ -163,24 +164,13 @@ function addWall(builder: Builder, colliders: ForecourtCollider[], id: Station, 
 }
 
 function addPage(builder: Builder, id: Station, center: XZ, width: number, depth: number, angle: number, color: THREE.Color) {
-  const points: [XZ, XZ, XZ, XZ] = [
-    localPoint(center.x, center.z, -width / 2, -depth / 2, angle),
-    localPoint(center.x, center.z, width / 2, -depth / 2, angle),
-    localPoint(center.x, center.z, width / 2, depth / 2, angle),
-    localPoint(center.x, center.z, -width / 2, depth / 2, angle),
-  ];
-  addGroundQuad(builder, id, points, color);
-  // A narrow, grounded perimeter makes the page read as a solid architectural
-  // slab while keeping the paving itself within the terrain tolerance.
-  const edge = .055;
-  for (let i = 0; i < 4; i += 1) {
-    const a = points[i], b = points[(i + 1) % 4];
-    const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1;
-    const nx = -dz / len * edge, nz = dx / len * edge;
-    addGroundQuad(builder, id, [
-      {x: a.x + nx, z: a.z + nz}, {x: b.x + nx, z: b.z + nz},
-      {x: b.x - nx, z: b.z - nz}, {x: a.x - nx, z: a.z - nz},
-    ], PALE_STONE, .034);
+  // A narrow open joint and chamfered corners separate the two paving stones.
+  const point=(x:number,z:number)=>localPoint(center.x,center.z,x,z,angle);
+  const x=width/2, z=depth/2;
+  for(const sign of [-1,1]){
+    const end=sign*(x-.14), joint=.034*sign;
+    addGroundQuad(builder,id,[point(joint,-z),point(end,-z),point(end,z),point(joint,z)],color);
+    addGroundQuad(builder,id,[point(end,-z),point(sign*x,.13-z),point(sign*x,z-.13),point(end,z)],color);
   }
 }
 
@@ -224,8 +214,8 @@ function buildStation(id: Station, builder: Builder, colliders: ForecourtCollide
     // its long axis. Leave the centre open for the original approach trail.
     const yaw=BEACON_FOOTPRINTS.virtualpad.yaw;
     for (const side of [-1,1]) {
-      const center=localPoint(place.x,place.z,side*4.08,-4.72,-yaw);
-      addPage(builder,id,center,2.10,.83,-yaw,side<0?LIMESTONE:PALE_STONE);
+      const center=localPoint(place.x,place.z,side*3.79,-3.99,-yaw);
+      addPage(builder,id,center,3.06,.84,-yaw,SHADED_STONE);
       const rail=localPoint(place.x,place.z,side*4.48,4.62,-yaw);
       addWall(builder,colliders,id,rail,1.42,.30,.40,-yaw,SHADED_STONE);
     }
@@ -244,6 +234,7 @@ function makeMesh(builder: Builder, map?: THREE.Texture, normalMap?: THREE.Textu
   });
   if (map) material.map = map;
   if (normalMap) material.normalMap = normalMap;
+  applyArchitecturalStone(material,0);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.castShadow = true; mesh.receiveShadow = true;
   return mesh;

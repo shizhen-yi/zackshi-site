@@ -511,13 +511,28 @@ function makePathLights(parent: THREE.Group) {
 }
 
 function makeRuins(parent: THREE.Group) {
-  const stone = mat('#687278', 0.91, 0.08), trim = mat(GOLD, 0.38, 0.7), dark = mat('#3b474e', 0.96, 0.03);
+  const stone = mat('#756e60', .84, .02), trim = mat('#ad7b44', .42, .55), dark = mat('#454944', .96, .03);
+  const scan=(parent.userData.stoneMap as THREE.Texture).clone();
+  scan.repeat.set(1.1,1.4);
+  stone.map=scan;
+  parent.userData.extraTextures.push(scan);
+  applyArchitecturalStone(stone,0);
   const fragments = [[-34, -30, 4.4], [-31, -31, 2.6], [31, -7, 3.3], [34, -3, 2.2], [-14, 29, 2.8]];
-  const pillar=new THREE.InstancedMesh(new THREE.CylinderGeometry(.48,.65,1,12),stone,fragments.length);
-  const base=new THREE.InstancedMesh(new RoundedBoxGeometry(1.55,.34,1.55,3,.1),dark,fragments.length);
-  const cap=new THREE.InstancedMesh(new THREE.TorusGeometry(.57,.07,6,16),trim,fragments.length);
-  const band=new THREE.InstancedMesh(new THREE.TorusGeometry(.54,.035,6,16),trim,fragments.length);const d=new THREE.Object3D();
-  fragments.forEach(([x,z,h],i)=>{const y=ground(x,z),rot=(x+z)*.07;d.position.set(x,y+.17,z);d.rotation.set(0,rot,0);d.scale.set(1,1,1);d.updateMatrix();base.setMatrixAt(i,d.matrix);d.position.set(x,y+h*.5,z);d.scale.set(1,h,1);d.updateMatrix();pillar.setMatrixAt(i,d.matrix);d.position.set(x,y+h,z);d.scale.set(1,1,1);d.rotation.x=Math.PI/2;d.updateMatrix();cap.setMatrixAt(i,d.matrix);d.position.set(x,y+h*.72,z);d.updateMatrix();band.setMatrixAt(i,d.matrix);});
+  const profile=[[.66,0],[.66,.16],[.54,.21],[.50,.72],[.50,.85],[.64,.89],[.64,.98],[.57,1],[0,1]];
+  const pillar=new THREE.InstancedMesh(dressedPillarGeometry(profile.map(([r,h])=>new THREE.Vector2(r,h)),10),stone,fragments.length);
+  const base=new THREE.InstancedMesh(new RoundedBoxGeometry(1.55,.34,1.55,1,.1),dark,fragments.length);
+  const cap=new THREE.InstancedMesh(new THREE.TorusGeometry(.622,.045,6,16),trim,fragments.length);
+  const band=new THREE.InstancedMesh(new THREE.TorusGeometry(.492,.035,6,16),trim,fragments.length);
+  const d=new THREE.Object3D();
+  fragments.forEach(([x,z,h],i)=>{
+    const y=ground(x,z);
+    d.rotation.set(0,(x+z)*.07,0);
+    d.position.set(x,y+.17,z); d.updateMatrix(); base.setMatrixAt(i,d.matrix);
+    d.position.y=y; d.scale.y=h; d.updateMatrix(); pillar.setMatrixAt(i,d.matrix);
+    d.scale.y=1; d.rotation.set(Math.PI/2,0,0);
+    d.position.y=y+h*.93; d.updateMatrix(); cap.setMatrixAt(i,d.matrix);
+    d.position.y=y+h*.72; d.updateMatrix(); band.setMatrixAt(i,d.matrix);
+  });
   [pillar,base,cap,band].forEach(mesh=>{mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);});
 }
 

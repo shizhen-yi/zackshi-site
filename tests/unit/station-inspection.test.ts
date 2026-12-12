@@ -51,6 +51,20 @@ describe('station inspection', () => {
       expect(focus.z).toBeCloseTo(place.z);
       expect(vertices.every(point => -vertex.copy(point).applyMatrix4(shot.camera.matrixWorldInverse).z > shot.camera.near)).toBe(true);
     }
+    // The gate piers continue below ground. Only the part above the plinth
+    // needs to fit on screen when looking at the back of the console.
+    const exposed = vertices.filter(p=>p.y>=model.position.y);
+    for (const [width,height,fraction] of [[801,600,.60],[1440,720,.62],[1920,1080,.67]]) {
+      shot.resize(fraction);
+      for (let step=0;step<12;step++) {
+        shot.rotate(Math.PI/6);
+        shot.update(.05,width,height);
+        expect(exposed.every(point=>{
+          const {x,y}=vertex.copy(point).project(shot.camera);
+          return x>=-1 && x<=2*fraction-1 && Math.abs(y)<=1;
+        })).toBe(true);
+      }
+    }
     const original = shot.camera.position.clone();
     shot.rotate(.45); expect(shot.update(.05, 1440, 900)).toBe(true);
     expect(shot.camera.position.distanceTo(original)).toBeGreaterThan(2);

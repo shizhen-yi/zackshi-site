@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {batchParts, cutSlab, shaft, stoneSector, type InstrumentKit, type InstrumentMotion} from './landmark-instruments';
+import {batchParts, cutSlab, inlay, shaft, stoneSector, type InstrumentKit, type InstrumentMotion} from './landmark-instruments';
 
 type Path = ReadonlyArray<readonly [number, number]>;
 const glyphs: readonly (readonly Path[])[]=[
@@ -44,7 +44,6 @@ export function buildVirtualpad(parent: THREE.Group,kit:InstrumentKit):Instrumen
   }
   batchParts(parent,kit.stone,masonry,'VirtualPadPierArcade');
   batchParts(parent,kit.dark,shadowStone,'VirtualPadPierShoes');
-  batchParts(parent,kit.bronze,rails,'VirtualPadPivotHeads');
 
   // A monumental gate stands behind the deck so the console reads as an altar
   // under its own portal rather than a slab lying on the grass. The piers run
@@ -55,25 +54,25 @@ export function buildVirtualpad(parent: THREE.Group,kit:InstrumentKit):Instrumen
   for(const x of [-pierX,pierX]){
     gateStone.push(cutSlab(gatePier,gateDepth,.09).translate(x,0,gateZ));
     for(const face of [-1,1]){
-      const z=gateZ+face*(gateDepth/2+.015);
-      for(const dx of [-.21,0,.21]){
-        gateLights.push(shaft(new THREE.Vector3(x+dx,.42,z),new THREE.Vector3(x+dx,pierH-.42,z),.034,6));
-      }
+      const z=gateZ+face*(gateDepth/2+.09);
+      gateLights.push(shaft(new THREE.Vector3(x,.50,z),new THREE.Vector3(x,pierH-.35,z),.039,6));
+      for(const dx of [-.28,.28]) rails.push(new THREE.BoxGeometry(.054,pierH-.74,.034)
+        .translate(x+dx,pierH*.5,z));
     }
+    for(const y of [.33,pierH-.14]) rails.push(keyFace(1.35,1.06,.12,.025).translate(x,y,gateZ));
   }
-  // Nine bevelled voussoirs close the arch, with a cyan seam running the intrados.
+  // Inlay follows the nine voussoirs on both faces, clear of the joints.
   for(let i=0;i<9;i++){
-    const a0=Math.PI*i/9+.018, a1=Math.PI*(i+1)/9-.018;
+    const a0=Math.PI*i/9+.004, a1=Math.PI*(i+1)/9-.004;
     gateStone.push(stoneSector(gateInner,gateOuter,a0,a1,gateDepth,.07).rotateX(-Math.PI/2).translate(0,pierH,gateZ+gateDepth/2));
-  }
-  const seam=(gateInner+gateOuter)/2;
-  for(const face of [-1,1]){
-    const z=gateZ+face*(gateDepth/2+.015);
-    for(let i=0;i<30;i++){
-      const a0=Math.PI*i/30, a1=Math.PI*(i+1)/30;
-      gateLights.push(shaft(new THREE.Vector3(seam*Math.cos(a0),pierH+seam*Math.sin(a0),z),new THREE.Vector3(seam*Math.cos(a1),pierH+seam*Math.sin(a1),z),.042,6));
+    for(const face of [-1,1]){
+      const line=(r:number,w:number)=>inlay(r-w,r+w,a0+.028,a1-.028,face*(gateDepth/2+.009))
+        .rotateX(-Math.PI/2).translate(0,pierH,gateZ);
+      gateLights.push(line((gateInner+gateOuter)/2,.042));
+      rails.push(line(gateInner+.16,.035),line(gateOuter-.16,.035));
     }
   }
+  batchParts(parent,kit.bronze,rails,'VirtualPadGateAndPivots');
   batchParts(parent,kit.stone,gateStone,'VirtualPadGate');
   batchParts(parent,kit.teal,gateLights,'VirtualPadGateInlays');
 
@@ -119,8 +118,8 @@ export function buildVirtualpad(parent: THREE.Group,kit:InstrumentKit):Instrumen
     const node=new THREE.Group(); node.name='VirtualPadRuneFragment'+(i+1); node.userData.dynamicShadow=true;
     node.position.set(x,y,z); node.scale.setScalar(size); node.rotation.set(.08,(i-1)*-.17,lean); parent.add(node);
     const contour=outline.map(([u,v],j)=>[u+(j===2?.16*(i-1):0),v*(i===1?1:.90)] as [number,number]);
-    batchParts(node,kit.stone,[cutSlab(contour,.40,.085)],'VirtualPadRuneStone');
-    const field=cutSlab(contour.map(([u,v])=>[u*.78,v*.79]),.032,.025);
+    batchParts(node,kit.bronze,[cutSlab(contour,.40,.085)],'VirtualPadRuneStone');
+    const field=cutSlab(contour.map(([u,v])=>[u*.925,v*.925]),.032,.025);
     const marks:THREE.BufferGeometry[]=[];
     for(const face of [-1,1]){
       marks.push(...inscribe(glyphs[i],.90,new THREE.Vector3(0,0,face*.332),false,.058));

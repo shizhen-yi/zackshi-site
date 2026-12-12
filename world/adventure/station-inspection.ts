@@ -7,12 +7,12 @@ export type ArchiveStation = Exclude<PlaceId, 'beacon'>;
 // Survey angles follow the three paths through the canopy. At archive size
 // the lens fits the expanded foundation in the portion beside the text.
 const FRAMES = {
-  virtualpad: {heading: VIRTUALPAD_ENTRY_YAW + Math.PI * 7 / 6, elevation: .36, height: 4.20, halfWidth: 7.4, halfHeight: 5.5},
-  zhiji: {heading: 4 - Math.PI / 2, elevation: .365, height: 3.97, halfWidth: 5.0, halfHeight: 4.9},
-  painbomber: {heading: 5.8 + Math.PI / 6, elevation: .22, height: 4.57, halfWidth: 5.7, halfHeight: 5.2},
+  virtualpad: {heading: VIRTUALPAD_ENTRY_YAW + Math.PI - .49, elevation: .36, height: 3.75, halfWidth: 7.4, halfHeight: 5.65},
+  zhiji: {heading: .92, elevation: .388, height: 3.69, halfWidth: 5.0, halfHeight: 4.9},
+  painbomber: {heading: -.148, elevation: .21, height: 4.12, halfWidth: 5.7, halfHeight: 5.2},
 } as const;
 
-const LENS = 58;
+const LENS = 48;
 const HALF_LENS = Math.tan(THREE.MathUtils.degToRad(LENS / 2));
 
 /** A second viewpoint in the same valley. Walking camera, avatar and time stay put. */
@@ -51,7 +51,7 @@ export function createStationInspection(id: ArchiveStation, walk: THREE.Perspect
       if (Math.abs(desiredAngle-angle)<.001) angle=desiredAngle;
       const visible = THREE.MathUtils.clamp(fraction,.32,1);
       const aspect = width/height;
-      const range = 1.4 + Math.max(shot.halfWidth/(HALF_LENS*aspect*visible*.82),shot.halfHeight/(HALF_LENS*.82));
+      const range = 2.3 + Math.max(shot.halfWidth/(HALF_LENS*aspect*visible*.82),shot.halfHeight/(HALF_LENS*.82));
       camera.position.set(target.x+Math.sin(angle)*range, target.y+Math.tan(shot.elevation)*range, target.z+Math.cos(angle)*range);
       sight.lookAt(camera.position,target,camera.up);
       orientation.setFromRotationMatrix(sight);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {batchParts, cutSlab, shaft, stoneSector, type InstrumentKit, type InstrumentMotion} from './landmark-instruments';
+import {batchParts, cutSlab, inlay, shaft, stoneSector, type InstrumentKit, type InstrumentMotion} from './landmark-instruments';
 
 const TAU=2*Math.PI;
 const v=(x:number,y:number,z:number)=>new THREE.Vector3(x,y,z);
@@ -8,7 +8,8 @@ export function buildZhiji(parent: THREE.Group, kit: InstrumentKit): InstrumentM
   const masonry:THREE.BufferGeometry[]=[], sandstone:THREE.BufferGeometry[]=[], brass:THREE.BufferGeometry[]=[];
   for(let i=0;i<16;i++){
     const a=TAU*i/16;
-    masonry.push(stoneSector(2.53,4.82,a+.012,a+TAU/16-.012,.42,.08));
+    masonry.push(stoneSector(2.53,4.82,a+.007,a+TAU/16-.007,.42,.08));
+    brass.push(inlay(4.29,4.35,a+.04,a+TAU/16-.04,.427));
   }
   sandstone.push(new THREE.CylinderGeometry(2.7,3.38,.54,16).translate(0,.27,0));
   // Three buttresses rise to the fixed azimuth table. The air between their
@@ -36,18 +37,24 @@ export function buildZhiji(parent: THREE.Group, kit: InstrumentKit): InstrumentM
     for(let i=1;i<joints.length;i++){
       const [a,b]=joints[i-1], [d,c]=joints[i];
       // Leave a hairline at each joint after applying the bevel.
-      const corners=[a.clone().lerp(d,.069),b.clone().lerp(c,.069),c.clone().lerp(b,.069),d.clone().lerp(a,.069)];
+      const corners=[a.clone().lerp(d,.036),b.clone().lerp(c,.036),c.clone().lerp(b,.036),d.clone().lerp(a,.036)];
       masonry.push(cutSlab(corners.map(p=>[p.x,p.y]),.44,.032).translate(0,0,-.58));
-      if(i%2===0){
+      for(const z of [-.832,-.328]){
         const from=a.clone().lerp(b,.50), to=d.clone().lerp(c,.50);
         const lo=from.clone().lerp(to,.20), hi=from.clone().lerp(to,.80);
-        brass.push(shaft(v(lo.x,lo.y,-.325),v(hi.x,hi.y,-.325),.032,6));
+        brass.push(shaft(v(lo.x,lo.y,z),v(hi.x,hi.y,z),.043,6));
       }
     }
-    brass.push(shaft(v(side*.58,8.23,-.58),v(side*.29,8.34,0),.07));
+    brass.push(shaft(v(side*.62,8.23,-.58),v(side*.47,8.34,0),.07));
   }
-  const lens=new THREE.TorusGeometry(.34,.080,8,32).rotateX(Math.PI/2).translate(0,8.34,0);
-  brass.push(lens);
+  // The sight and its two reticles stay on the beam axis.
+  brass.push(new THREE.TorusGeometry(.52,.062,6,32).translate(0,8.34,0),
+    new THREE.TorusGeometry(.27,.043,6,24).translate(0,8.34,0),
+    new THREE.CylinderGeometry(.42,.88,1.34,12).translate(0,2.39,0));
+  for(let i=0;i<8;i++){
+    const x=Math.cos(i*TAU/8), y=Math.sin(i*TAU/8);
+    brass.push(shaft(v(.27*x,8.34+.27*y,0),v(.59*x,8.34+.59*y,0),.027,6));
+  }
   batchParts(parent,kit.stone,masonry,'ZhijiMeridianMasonry');
   batchParts(parent,kit.dark,sandstone,'ZhijiPedestal');
   batchParts(parent,kit.bronze,brass,'ZhijiZenithSight');
@@ -60,19 +67,21 @@ export function buildZhiji(parent: THREE.Group, kit: InstrumentKit): InstrumentM
     for(let i=0;i<sectors;i++){
       const a=i*TAU/sectors;
       rim.push(stoneSector(r-.64,r,a+.009,a+TAU/sectors-.009,.36,.06));
+      calibration.push(inlay(r-.56,r-.525,a+.050,a+TAU/sectors-.050,.366));
       for(let j=0;j<3;j++){
         const theta=a+(j+.35)*TAU/(3*sectors), len=j===0?.46:.20;
         const tick=new THREE.BoxGeometry(len,.018,j===0?.072:.038)
           .translate(r-.07-len/2,.37,0).rotateY(-theta);
         (i%3===0 && j===0 ? indices : calibration).push(tick);
       }
-      if(i%3===0) indices.push(stoneSector(r-.061,r-.020,a+.06,a+TAU/sectors-.07,.065,.008).translate(0,.22,0));
+      if(i%3===0) indices.push(inlay(r-.18,r-.128,a+.10,a+TAU/sectors-.055,.368));
     }
     for(let i=0;i<3;i++){
       const a=i*TAU/3+.27;
       calibration.push(shaft(v(0,.12,0),v(Math.cos(a)*(r-.55),.12,Math.sin(a)*(r-.55)),.065));
     }
     calibration.push(new THREE.CylinderGeometry(.34,.40,.23,16).translate(0,.14,0));
+    indices.push(inlay(.23,.28,0,TAU,.262));
     batchParts(rotor,kit.stone,rim,name+'Ring');
     batchParts(rotor,kit.bronze,calibration,name+'Scale');
     batchParts(rotor,kit.teal,indices,name+'Cardinals');
@@ -92,9 +101,7 @@ export function buildZhiji(parent: THREE.Group, kit: InstrumentKit): InstrumentM
   batchParts(pointer,kit.teal,[shaft(v(2.92,.071,0),v(3.67,.071,0),.036,6)],'ZhijiIndexLine');
   // The opaque foot collimates the ray. A translucent, tapered shell and
   // vertex alpha let its upper tip dissolve above the physical sight.
-  const collimator=new THREE.CylinderGeometry(.42,.88,1.34,12).translate(0,2.39,0);
-  batchParts(parent,kit.bronze,[collimator],'ZhijiCollimator');
-  const glow=new THREE.MeshBasicMaterial({color:'#53c5ac',vertexColors:true,transparent:true,depthWrite:false,toneMapped:true});
+  const glow=new THREE.MeshBasicMaterial({color:'#8affe5',vertexColors:true,transparent:true,depthWrite:false,toneMapped:true});
   const beam = (lower:number,upper:number,alpha:number)=>{
     const geo=new THREE.CylinderGeometry(upper,lower,6.20,20,6,true);
     geo.translate(0,6.22,0);
@@ -106,7 +113,7 @@ export function buildZhiji(parent: THREE.Group, kit: InstrumentKit): InstrumentM
     geo.setAttribute('color',new THREE.Float32BufferAttribute(rgba,4));
     return geo;
   };
-  const column=batchParts(parent,glow,[beam(.12,.055,.90),beam(.28,.20,.17)],'ZhijiLightColumn');
+  const column=batchParts(parent,glow,[beam(.049,.022,.97),beam(.28,.13,.15)],'ZhijiLightColumn');
   column.castShadow=false; column.receiveShadow=false; column.renderOrder=2;
   return (time,dt,approach,signal)=>{
     for(const disk of disks) disk.rotor.rotation.y+=dt*disk.rate*(1+.6*approach+.18*signal);
