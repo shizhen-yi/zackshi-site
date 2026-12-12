@@ -66,7 +66,17 @@ export function createTerrainTileDraw(mesh: THREE.Mesh, columns: number, prepare
         uncovered ||= !coverage[i];
       }
       const {start,count} = full.drawRange;
-      if (!visibleCount || visibleCount === source.length || start !== 0 || count < source.length) {
+      if (!visibleCount) {
+        // Keep the callback alive: it also draws the mountain and other layers.
+        // Hide only this mesh for the duration, since its geometry can be shared
+        // with the prepared landscape and must not inherit a zero draw range.
+        const wasVisible = mesh.visible;
+        mesh.visible = false;
+        try { draw(); }
+        finally { mesh.visible = wasVisible; }
+        return;
+      }
+      if (visibleCount === source.length || start !== 0 || count < source.length) {
         draw();
         return;
       }

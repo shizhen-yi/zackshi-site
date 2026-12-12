@@ -497,7 +497,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    finally{shadow.autoUpdate=auto;shadow.needsUpdate=pending;}
    return;
   }
-  if(!usesHighQuality(qualityMode)&&!autoArrival()){
+  const depthFirst=usesHighQuality(qualityMode)||autoArrival()||(desktopAuto()&&mode==='explore');
+  if(!depthFirst){
    composer.render();
    return;
   }

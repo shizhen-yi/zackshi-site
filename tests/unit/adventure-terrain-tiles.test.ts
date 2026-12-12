@@ -42,3 +42,21 @@ test('the cached index covers a nearby view and refreshes on a same-sized move',
  clipped.dispose();
  ground.dispose();
 });
+
+test('keeps the shared draw callback alive while hiding an entirely offscreen tile mesh', () => {
+ const columns = 24, rows = 24;
+ const ground = new THREE.PlaneGeometry(columns,rows,columns,rows);
+ const mesh = new THREE.Mesh(ground);
+ const tiles = prepareTerrainTileBounds(ground,columns,rows)!;
+ const clipped = createTerrainTileDraw(mesh,columns,tiles)!;
+ const camera = new THREE.OrthographicCamera(-3,3,3,-3,.1,100);
+ camera.position.set(80,80,12); camera.lookAt(80,80,0); camera.updateMatrixWorld();
+ let callbackCalls = 0;
+ clipped.draw(camera,()=>{callbackCalls += 1; expect(mesh.visible).toBe(false);});
+ expect(callbackCalls).toBe(1);
+ expect(mesh.visible).toBe(true);
+ expect(()=>clipped.draw(camera,()=>{throw new Error('render failed');})).toThrow('render failed');
+ expect(mesh.visible).toBe(true);
+ expect(ground.drawRange.count).toBe(Infinity);
+ clipped.dispose(); ground.dispose();
+});

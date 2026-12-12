@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {shelfTreeGeometry} from './mountain-water';
 import {skyGardenDawnStart} from './sky-garden-dawn';
+import {createForestVisibility} from './forest-visibility';
 
 type Crag = {
   x: number; y: number; z: number; width: number; depth: number; drop: number; seed: number;
@@ -310,6 +311,7 @@ export function buildSkyGardens(clock:{value:number},scan?:THREE.Texture,prepare
   rock.name='SuspendedCliffs';
   const hangingRoots=new THREE.Mesh(roots,new THREE.MeshStandardMaterial({color:'#354b28',roughness:.96}));
   hangingRoots.name='HangingGardenRoots';
-  root.add(rock,makeGrove(),hangingRoots,fallingWater(water,clock));
-  return root;
+  const planting=makeGrove();
+  root.add(rock,planting,hangingRoots,fallingWater(water,clock));
+  return Object.assign(root,{prepareView:createForestVisibility(planting)});
 }

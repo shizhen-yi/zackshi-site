@@ -956,6 +956,7 @@ export function buildAlienBiome(
 
   let springs: ReturnType<typeof buildCanopySprings> | undefined;
   let rivers: ReturnType<typeof buildMountainWater> | undefined;
+  let skyGardens: ReturnType<typeof buildSkyGardens> | undefined;
   let wildlife: ((time: number, player: THREE.Vector3 | undefined, dt: number, reveal: number) => void) | undefined;
   const biomeColliders = [...colliders];
   const ferns = buildGlassFanFerns(height,clock,fernVisitor,woodMaterial,returnWave,livingSignal,prepared?.ferns);
@@ -974,7 +975,7 @@ export function buildAlienBiome(
       springs = buildCanopySprings(clock,height,forest,livingSignal);
       root.add(springs.root);
     },
-    () => root.add(buildSkyGardens(clock,parent.userData.stoneMap as THREE.Texture|undefined,prepared?.skyGardens)),
+    () => { skyGardens=buildSkyGardens(clock,parent.userData.stoneMap as THREE.Texture|undefined,prepared?.skyGardens); root.add(skyGardens); },
     () => root.add(ferns.root),
     ...ferns.stages,
     () => root.add(buildForestLight(height,clock)),
@@ -1051,6 +1052,7 @@ export function buildAlienBiome(
     update, stages, colliders: biomeColliders, setExplorerSightline: sightline.update,
     prepareView(camera: THREE.Camera, adaptDetail: boolean, arrivalRasterHeight?: number) {
       rivers?.prepareView(camera,arrivalRasterHeight);
+      skyGardens?.prepareView(camera);
       eye.setFromMatrixPosition(camera.matrixWorld);
       root.worldToLocal(eye);
       const zoom = Math.max(1, camera.projectionMatrix.elements[5] / 2.1);
