@@ -143,15 +143,30 @@
 /* Pause and controls */
 .adv-dialog--pause { width:min(942px,calc(100vw - 56px)) }
 .adv-pause-actions {display:grid;gap:4px}
+.adv-pause-actions .adv-button:lang(en) {text-transform:uppercase}
 .adv-pause-actions .adv-button {text-align:left;min-height:44px;padding:11px 20px}
 .adv-pause-actions .adv-button:not(.adv-button--primary) {border-color:transparent;border-bottom-color:#92e6ce29;color:var(--ivory)}
 .adv-pause-actions .adv-button:not(.adv-button--primary):hover {color:var(--jade)}
 .adv-help strong,.adv-quality legend {color:var(--gold);font:500 14px/1.5 var(--font-ui);letter-spacing:.12em}
-.adv-help p,.adv-quality p {margin-top:10px;color:var(--shrine-copy);font:15px/1.8 var(--font-ui)}
-.adv-help kbd {color:var(--ivory);font:500 13px/1.2 var(--font-ui)}
-.adv-quality,.adv-restart-confirm {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:20px 0;padding:13px 0;border-top:1px solid #92e6ce4d}
+.adv-help__heading,.adv-help strong {display:flex;align-items:center;gap:10px}
+.adv-help__heading {justify-content:space-between;color:var(--shrine-light);font:14px/1.5 var(--font-ui);font-variant-numeric:tabular-nums}
+.adv-help .adv-wing {width:32px}
+.adv-help ul {list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin:15px 0 12px;padding:0}
+.adv-help li {display:grid;grid-template-columns:74px 1fr;gap:12px;align-items:center;color:var(--shrine-ivory);font:15px/1.35 var(--font-ui)}
+.adv-help kbd {padding:4px 6px;text-align:center;border:1px solid #e9c78870;background:#e9c7880a;color:var(--shrine-gold);font:500 13px/1.2 var(--font-ui)}
+.adv-help p,.adv-quality p {color:var(--shrine-copy);font:14px/1.6 var(--font-ui);margin:0;text-wrap:pretty}
+.adv-quality {display:grid;grid-template-columns:1fr 1fr 1.35fr 1fr;gap:0;margin:19px 0 14px;padding:12px 0 0;border:none;border-top:1px solid #92e6ce38}
 .adv-quality legend {padding-right:14px}
-.adv-quality input {margin-right:9px}
+.adv-quality label {position:relative;display:grid;place-items:center;text-align:center;cursor:pointer;color:var(--shrine-copy);border:1px solid #92e6ce30;font:14px/1.35 var(--font-ui);min-height:38px}
+.adv-quality input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.adv-quality label:hover {background:#92e6ce0c;color:var(--shrine-light)}
+.adv-quality label:has(:checked) {color:var(--shrine-light);background:#92e6ce1f;border-color:#92e6ce9e}
+.adv-quality label:has(:focus-visible) {outline:2px solid var(--shrine-light);outline-offset:2px;z-index:1}
+.adv-quality p {grid-column:1/-1;margin-top:8px;font-size:13px}
+.adv-restart-confirm {display:flex;flex-wrap:wrap;gap:7px 12px;margin-top:17px;padding:14px;border:1px solid #92e6ce30}
+.adv-restart-confirm p {width:100%;color:var(--shrine-ivory)}
+.adv-pause-sound {width:100%;display:flex;align-items:center;justify-content:center;gap:9px}
+.adv-pause-sound .adv-icon {width:18px;height:18px}
 @media(min-width:801px) {
   .adv-dialog--pause .adv-dialog__scroll {display:grid;grid-template-columns:1fr 1.6fr;gap:clamp(24px,4vw,60px)}
   .adv-dialog--map .adv-dialog__head {display:grid;grid-template-columns:auto 1fr;align-items:end;gap:0 24px}
@@ -159,20 +174,19 @@
   .adv-dialog--map .adv-dialog__head p {text-align:right}
   .adv-dialog--map .adv-dialog__scroll {padding-top:26px}
 }
-.adv-quality p { color: var(--shrine-copy); font: 12px/1.7 var(--font-ui); }
-.adv-help kbd { display: inline-block; padding: 3px 5px; border: 1px solid #e9c78870; color: var(--shrine-ivory); font: 600 9px/1.2 var(--font-ui); }
-.adv-quality, .adv-restart-confirm { display: grid; gap: 7px 12px; margin: 17px 0 0; padding: 14px; border: 1px solid #92e6ce30; color: var(--shrine-copy); }
-.adv-quality p { grid-column: 1 / -1; margin: 0; }
-.adv-quality label { color: var(--shrine-copy); font: 15px/1.4 var(--font-ui);cursor:pointer; accent-color: var(--shrine-light); }
-.adv-quality label:has(:checked) { color: var(--shrine-light); }
-.adv-restart-confirm { display: flex; flex-wrap: wrap; }
-.adv-restart-confirm p { width: 100%; color: var(--shrine-ivory); }
-.adv-pause-sound { width: 100%; }
-@media (min-width: 801px) and (max-height: 640px) {
-  /* Keep the presets and Resume together in a short desktop window. */
-  .adv-settings { display: flex; flex-direction: column; }
-  .adv-quality { margin-top: 0; }
-  .adv-help { order: 1; margin-top: 18px; }
+@media (max-width:920px) {
+  .adv-help li {grid-template-columns:66px 1fr;gap:8px;font-size:14px}
+  .adv-quality {grid-template-columns:1fr 1fr}
+}
+@media (min-width:801px) and (max-height:640px) {
+  .adv-help ul {gap:6px 14px;margin:10px 0}
+  .adv-quality {margin:12px 0;padding-top:8px}
+}
+
+@media (min-width:801px) and (max-height:560px) {
+  .adv-settings {display:flex;flex-direction:column}
+  .adv-quality {margin-top:0}
+  .adv-help {order:1;margin-top:18px}
 }
 
 /* The finale sits in the camera's lower-right negative space. It never owns

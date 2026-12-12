@@ -1,5 +1,7 @@
 import {PLACES, type Point} from './terrain';
 
+export const FLIGHT = {radius:46, floor:26, ceiling:48, cruise:35, duration:42, lift:2.6, landingRange:15};
+
 /** The return beacon becomes the objective only after every project is found. */
 const returnBeacon=PLACES.find(place=>place.id==='beacon')!;
 

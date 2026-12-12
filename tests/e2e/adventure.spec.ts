@@ -589,6 +589,9 @@ test("keyboard pause is available after entering the walkable world", async ({pa
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", {name: /暂停探索|PAUSED/})).toBeVisible();
   await expect(page.getByRole("button", {name: /继续探索|RESUME EXPEDITION/})).toBeVisible();
+  const help=page.locator(".adv-dialog--pause .adv-help");
+  await expect(help).toContainText("W A S D");
+  await expect(help).toContainText("42 秒");
 });
 
 test("a cancelled summon stays on the ground and the next flight opens its course in the atlas", async ({page}) => {
@@ -637,6 +640,11 @@ test("Starwing loads on request, pauses in flight, and lands without discovering
   await page.keyboard.press('Escape');
   await expect(canvas).toHaveAttribute('data-paused','true');
   const paused=await canvas.getAttribute('data-position');
+  const help=page.locator(".adv-dialog--pause .adv-help");
+  const seconds=(await panel.locator("small").innerText()).match(/\d+ s/)![0];
+  await expect(help).toContainText(seconds);
+  await expect(help).toContainText("返回起点");
+  await expect(help).not.toContainText("W A S D");
   await page.keyboard.press('f');
   await expect(panel).toHaveAttribute('data-phase','flying');
   expect(await canvas.getAttribute('data-position')).toBe(paused);
@@ -667,6 +675,9 @@ test("Starwing can land at a project and open its exhibit on a second interactio
   await page.keyboard.up("d");
   const land=page.getByRole("button",{name:/双界控制台.*降落/});
   await expect(land).toBeVisible({timeout:10_000});
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".adv-dialog--pause .adv-help")).toContainText("降落在双界控制台");
+  await page.keyboard.press("Escape");
   await page.keyboard.press("e");
   await expect(panel).toHaveAttribute("data-phase","landing");
   await expect(land).toHaveCount(0);

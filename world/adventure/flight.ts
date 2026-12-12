@@ -1,10 +1,10 @@
 import {MathUtils, Vector3} from 'three';
-import {nextObjective} from './navigation';
+import {FLIGHT, nextObjective} from './navigation';
 import {PLACES, terrainHeight, type PlaceId, type Point} from './terrain';
 
 const {clamp, damp, lerp, smootherstep} = MathUtils;
 const angle = (a:number) => Math.atan2(Math.sin(a), Math.cos(a));
-export const FLIGHT = {radius:46, floor:26, ceiling:48, cruise:35, duration:42, lift:2.6};
+export {FLIGHT} from './navigation';
 export type FlightReadout = {
   phase:'rising'|'flying'|'turning'|'returning'|'landing';
   seconds:number; altitude:number; station?:PlaceId; objective:ReturnType<typeof nextObjective>;
@@ -60,7 +60,7 @@ export class ValleyFlight {
   private stationInReach() {
     if (this.recall || this.time < FLIGHT.lift) return;
     const {x,z}=this.position;
-    return PLACES.find(p=>Math.hypot(x-p.x,z-p.z)<15);
+    return PLACES.find(p=>Math.hypot(x-p.x,z-p.z)<FLIGHT.landingRange);
   }
 
   landAtStation() {

@@ -16,7 +16,7 @@ import {createProgress} from "@/world/state/progress";
 import {visitProjectAction} from "@/world/state/visit-events";
 import {PLACES, stationInRange, type PlaceId} from "@/world/adventure/terrain";
 import type {TrailPoint} from "@/world/adventure/trail-navigation";
-import {nextObjective,objectiveBearing} from "@/world/adventure/navigation";
+import {FLIGHT,nextObjective,objectiveBearing} from "@/world/adventure/navigation";
 import {isQualityMode,type QualityMode} from "@/world/adventure/quality";
 import type {AdventureControls, AdventureFrame, FlightStatus} from "@/world/adventure/types";
 import {AdventureIcon, StarwingMark} from "./AdventureIcons";
@@ -56,6 +56,38 @@ function TabletContents({closeLabel, onClose, heading, children}: {
     <header className="adv-dialog__masthead">{heading}</header>
     <div className="adv-dialog__scroll">{children}</div>
   </>;
+}
+
+function TravelControls({flight, station, t}: {
+  flight: FlightStatus; station: string | undefined; t: (zh:string, en:string)=>string;
+}) {
+  const ride = flight === "loading" ? null : flight;
+  const landing = ride?.phase === "landing";
+  const descending = landing || ride?.phase === "returning";
+  const keys = descending ? [] : ride ? [
+    ["A D", t("转向","Steer")], ["W S", t("爬升 / 俯冲","Climb / dive")],
+    ["Shift", t("加速","Boost")], [t("拖动","Drag"), t("环顾","Look around")],
+    ["E", t("站点降落","Land at station")], ["F", t("返回起点","Return home")],
+  ] : [
+    ["W A S D", t("移动","Move")], ["Shift", t("奔跑","Run")],
+    ["Space", t("跳跃","Jump")], ["Q", t("扫描","Scan")],
+    ["F", flight === "loading" ? t("取消呼唤","Cancel call") : t("骑龙 · 星翎","Ride Starwing")], ["E", t("交互","Interact")],
+  ];
+  const tip = landing && station ? t(`正在飞向${station}，落地后按 E 交互。`,`Landing at ${station}. Press E after touchdown to interact.`)
+    : descending ? t("星翎正在带你返回起飞处。","Starwing is taking you back to your starting point.")
+    : !ride ? t(`单击扫描，拖动环顾，滚轮缩放。星翎每次可飞 ${FLIGHT.duration} 秒。`,`Click to scan, drag to look and scroll to zoom. Flights last ${FLIGHT.duration} seconds.`)
+    : station ? t(`按 E 降落在${station}，落地后再按 E 交互。`,`Press E to land at ${station}, then E again to interact.`)
+    : t(`进入站点 ${FLIGHT.landingRange} 米内可按 E 降落。时间耗尽后，星翎会自动返航。`,`Press E within ${FLIGHT.landingRange} m of a station to land. When time runs out, Starwing flies you home.`);
+  return <div className="adv-help">
+    <div className="adv-help__heading">
+      <strong>{ride ? <><StarwingMark/>{t("星翎","STARWING")}</> : t("徒步操作","ON FOOT")}</strong>
+      {ride && !descending && <span>{t("高度","Alt.")} {ride.altitude} m　·　{t("剩余","Time left")} {ride.seconds} s</span>}
+    </div>
+    <ul>{[...keys, ["M", t("地图","Map")], ["H", t("界面开关","Toggle UI")]].map(([key,label]) =>
+      <li key={key}><kbd>{key}</kbd>{label}</li>
+    )}</ul>
+    <p>{tip}</p>
+  </div>;
 }
 
 function Wayfinder({frame, target, locale, mission, onOpen}: {
@@ -711,7 +743,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
             <Wayfinder frame={frame} target={storyTarget} locale={locale} onOpen={opener=>openMap(true,opener)}
               mission={isZh?storyTarget.label:storyTarget.en}/>}
           <small>{ride.phase==="landing"?t("正在降落","Landing"):ride.phase==="returning"?t("正在返航","Returning home"):ride.phase==="turning"?t("谷边气流 · 自动转向","Rim current · Turning back"):`${t("高度","Alt.")} ${ride.altitude} m　 /　${ride.seconds} s`}</small>
-          {!descending&&<span><i style={{transform:`scaleX(${ride.seconds / 42})`}}/></span>}
+          {!descending&&<span><i style={{transform:`scaleX(${ride.seconds / FLIGHT.duration})`}}/></span>}
         </div> : <div className="adv-hud__mission">
           <div className="adv-progress" role="status" aria-live="polite" aria-atomic="true">
             <button className="adv-call-trigger" type="button" onClick={event=>openCallLog(event.currentTarget)}
@@ -805,23 +837,26 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         </div>}
         </div>
         <div className="adv-settings">
-        <div className="adv-help">
+        {desktopLive ? pauseOpen && <TravelControls flight={flight} station={below ? region : undefined} t={t}/> : <div className="adv-help">
           <strong>{t("操作说明","CONTROLS")}</strong>
-          {desktopLive&&<p><kbd>H</kbd> {t("隐藏或显示界面","Toggle interface")}　<kbd>F</kbd> {t("骑龙或返航。A / D 转向，W / S 升降，Shift 加速。飞近站点按 E 降落，落地后再按 E 交互。42 秒后自动返航。","Call Starwing or return. A / D to steer, W / S to rise or dive, Shift to boost. Press E near a station to land, then E to interact. Return after 42 seconds.")}</p>}
           <p><kbd>W A S D</kbd> {t("移动","move")} · <kbd>SHIFT</kbd> {t("奔跑","run")} · <kbd>SPACE</kbd> {t("跳跃","jump")} · <kbd>Q</kbd> {t("扫描","scan")} · <kbd>E</kbd> {t("交互","interact")} · <kbd>M</kbd> {t("地图","map")}</p>
           <p>{t("移动鼠标照亮地形与装置，单击落点扫描。拖动环顾，滚轮调整镜头距离。","Point to illuminate terrain and instruments. Click to scan that spot, drag to look around, and scroll to adjust camera distance.")}</p>
-        </div>
+        </div>}
         <fieldset className="adv-quality">
           <legend>{t("画质","QUALITY")}</legend>
-          <p>{desktopLive||quality==="smooth"?t("帧率较低时，可选「高（流畅）」。","Try High (Smooth) if movement stutters."):t("自动档会根据帧率调整画质。","Auto adjusts visual quality based on the frame rate.")}</p>
           {(["auto","high","smooth","low"] as const).filter(value=>value!=="smooth"||desktopLive||quality==="smooth").map(value=>
             <label key={value}>
               <input type="radio" name="adventure-quality" checked={quality===value} onChange={()=>chooseQuality(value)}/>
-              {{auto:t("自动 Auto","Auto"),high:t("高 High","High"),smooth:t("高（流畅）","High (Smooth)"),low:t("低 Low","Low")}[value]}
+              {{auto:t("自动","Auto"),high:t("高","High"),smooth:t("高（流畅）","High (Smooth)"),low:t("低","Low")}[value]}
             </label>
           )}
+          <p>{quality==="auto" ? t("自动根据帧率调整画面清晰度。","Auto adjusts resolution to match the frame rate.")
+            : quality==="high" && desktopLive ? t("若画面卡顿，试试「高（流畅）」。","Try High (Smooth) if movement stutters.")
+            : quality==="smooth" ? t("保留高画质光影，优先保证流畅度。","Keeps high-quality lighting and favors smoother motion.")
+            : quality==="low" ? t("减少特效，降低显卡负担。","Fewer effects reduce the load on your graphics card.")
+            : t("优先保留画面细节。","Prioritizes detail.")}</p>
         </fieldset>
-        <button className="adv-button adv-pause-sound" onClick={toggleMute}>{muted?t("开启声音","ENABLE SOUND"):t("关闭声音","MUTE SOUND")}</button>
+        <button className="adv-button adv-pause-sound" onClick={toggleMute}><AdventureIcon name={muted?"sound-off":"sound-on"}/>{muted?t("开启声音","ENABLE SOUND"):t("关闭声音","MUTE SOUND")}</button>
         </div>
       </TabletContents>
     </dialog>

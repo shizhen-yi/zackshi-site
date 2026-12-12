@@ -47,7 +47,7 @@ function expectCanvasMatchesLayout(state: CanvasState) {
 
 async function setQuality(page: import("@playwright/test").Page, value: "high" | "smooth" | "low") {
   await page.getByRole("button", {name: "打开暂停菜单"}).click();
-  await page.getByRole("radio", {name: {high:"高 High", smooth:"高（流畅）", low:"低 Low"}[value]}).check();
+  await page.getByRole("radio", {name: {high:"高", smooth:"高（流畅）", low:"低"}[value], exact:true}).check();
   const resume = page.getByRole("button", {name: "继续探索", exact: true});
   await expect(resume).toBeInViewport({ratio: 1});
   await resume.click();
@@ -365,7 +365,7 @@ test("replaying the metal opening uses the selected bevels, clearcoat and partic
     return (await readProbe()).frame;
   };
   const mission = page.locator(".adventure-root.is-explore .adv-hud__mission");
-  const replayWith = async (quality: "低 Low" | "高 High") => {
+  const replayWith = async (quality: "低" | "高") => {
     await page.getByRole("button", {name:"打开暂停菜单"}).click();
     const pause = page.locator("dialog.adv-dialog--pause");
     await pause.getByRole("radio", {name:quality, exact:true}).check();
@@ -377,14 +377,14 @@ test("replaying the metal opening uses the selected bevels, clearcoat and partic
   const high = await frame();
   await skipMetalOpening(page);
   await expect(mission).toBeVisible({timeout:35_000});
-  const low = await replayWith("低 Low");
+  const low = await replayWith("低");
   await page.keyboard.down("Space");
   try {
     await expect(page.locator(".adv-gravity")).toHaveAttribute("data-phase","charged",{timeout:12_000});
   } finally { await page.keyboard.up("Space"); }
   await expect(mission).toBeVisible({timeout:40_000});
   const {releaseCount:lowRelease, chipDraw, starDraw} = await readProbe();
-  const highAgain = await replayWith("高 High");
+  const highAgain = await replayWith("高");
   await testInfo.attach("rendered-opening-quality", {
     body:JSON.stringify({high,low,lowRelease,chipDraw,starDraw,highAgain,errors}), contentType:"application/json",
   });
