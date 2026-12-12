@@ -1042,7 +1042,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    if(landed||!flight.landingAt){camera.position.copy(landingEye);smoothLook.copy(landingAim);}
    ridingPose?.restore();
    if(model)model.rotation.y=avatarYaw;
-   if(mount)mount.root.visible=false;
+   if(mount)mount.root.visible=mount.shade.visible=false;
    flight=undefined;lookoutPan=0;contact.visible=true;clearInput();updateNearest();
   }
   options.onFlight?.(null);
@@ -1094,12 +1094,12 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
      new GLTFLoader().loadAsync('/models/adventure/starwing.glb'),import('./sky-lookout')
     ]);
     if(disposed||request!==summonId){disposeObject(dragon);return;}
-    const rig=rigStarwing(dragon);
+    const rig=rigStarwing(dragon,contact);
     await prepareFlight(dragon);
     if(disposed||request!==summonId){disposeObject(dragon);return;}
     overlook=createSkyLookout(scene.getObjectByName('AdventureEnvironment')?.userData.shrineRelief);
     scene.add(overlook);
-    mount=rig;player.add(dragon);shadowCache.registerDynamic(dragon);
+    mount=rig;player.add(dragon,rig.shade);shadowCache.registerDynamic(dragon);
    }catch{
     if(!disposed&&request===summonId){
      endFlight();options.onSecret(options.locale==='zh'?'星翎暂时没有回应，请再试一次。':'Starwing is out of reach. Try again.');
@@ -1112,6 +1112,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   clearSonar();clearInput();
   landingEye.copy(camera.position);landingAim.copy(smoothLook);
   flight=new ValleyFlight(player.position,valley?Math.PI:yaw,found,valley?.point);flight.summon();
+  mount.settle(flight.origin,flight.yaw,playerGround);
   options.onFlight?.(flight.readout());audio.play('scan');
  }
  function updateFlight(ride:ValleyFlight,dt:number){
@@ -1843,7 +1844,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    audio.step(stone,side*.08,running,wet);
    if(debug)canvas.dataset.footstep=JSON.stringify({sequence:++footsteps,stone,wet,water,x,z,side});
   }
-  contact.position.set(player.position.x,playerGround(player.position.x,player.position.z)+.025,player.position.z);contact.scale.setScalar(1+jumpHeight*.12);
+  contact.position.set(player.position.x,playerGround(player.position.x,player.position.z)+(valley?.055:.025),player.position.z);contact.scale.setScalar(1+jumpHeight*.12);
   if(mode!=='explore'||travelling)cameraReturn=0;
   if(flight)updateFlight(flight,dt);
   else if(mode==='explore'&&!travelling){
