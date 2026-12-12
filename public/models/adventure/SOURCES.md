@@ -104,9 +104,14 @@ front/side visual QA remains required. The machine-readable run is recorded at
 
 ## starwing.glb
 
-Original feathered sky dragon for Emerald Star Valley. Modeled and rigged in
-Blender 5.1. The dorsal plumage uses an original imagegen concept sheet as
-its UV texture. The model contains two skinned primitives, 7,524 triangles,
-one embedded WebP texture and no baked motion clips. The shoulder, wrist,
-tip, neck and tail joints are posed at runtime in `world/adventure/starwing.ts`.
-The desktop flight command requests this file on first use.
+Starwing is an original armored dragon for Emerald Star Valley, modeled
+and rigged in Blender 5.1. The projected texture on the scales and wing
+membranes comes from the original ImageGen dragon concept. The deployed
+GLB has 13 joints, two skinned primitives, 13,052 triangles and one
+embedded WebP texture. It has no baked animation clips.
+
+The first desktop summon loads the model. `world/adventure/starwing.ts`
+drives the wings, head and tail in response to flight, while
+`world/adventure/riding-pose.ts` poses the explorer separately.
+The illustrated cover `public/images/adventure/starwing-valley.webp`
+was created with ImageGen using the design and rendered model as references.
