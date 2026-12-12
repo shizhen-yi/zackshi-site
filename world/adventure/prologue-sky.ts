@@ -4,6 +4,7 @@ export const ADVENTURE_SKY_FRAGMENT = `
 varying vec3 vWorld;
 uniform float uTime;
 uniform float uReveal;
+uniform float uCanopyFlight;
 uniform vec2 uOpening;
 uniform vec3 uSunDirection;
 
@@ -92,13 +93,16 @@ void main(){
   float sunward=smoothstep(-.16,.75,dot(d.xz,normalize(sun.xz)));
   float horizon=1.-smoothstep(.025,.32,abs(d.y-.035));
   c+=vec3(.28,.129,.030)*horizon*sunward;
+  // The cloud veil thins above the forest, exposing the same ringed planet
+  // from the opening. Its position remains fixed throughout the climb.
+  c=mix(c,c*vec3(.54,.81,1.12)+vec3(.32,.11,.018)*horizon,uCanopyFlight);
   c=orbitingWorld(c,d,normalize(vec3(.23,.38,-1.)),.166,1.);
   c=orbitingWorld(c,d,normalize(vec3(-.38,.34,-1.)),.033,0.);
   if(d.y>.018 && d.y<.96){
     vec2 uv=d.xz/max(.12,d.y)*1.2+uTime*.002;
     vec2 cloudShape=uv*vec2(.68,1.27)+vec2(.44*sin(uv.y*.61),.19*sin(uv.x*.77));
     float cloud=n(cloudShape)*.55+n(cloudShape*2.15)*.29+n(cloudShape*4.2)*.15;
-    float mask=smoothstep(.39,.65,cloud)*smoothstep(.020,.13,d.y)*(1.-smoothstep(.72,.96,d.y));
+    float mask=(1.-.69*uCanopyFlight)*smoothstep(.39,.65,cloud)*smoothstep(.020,.13,d.y)*(1.-smoothstep(.72,.96,d.y));
     float exposed=smoothstep(.46,.72,cloud+.085*sunward);
     vec3 cloudShade=mix(vec3(.31,.53,.70),vec3(.68,.64,.60),sunward);
     vec3 cloudLight=mix(vec3(.94,1.10,1.18),vec3(1.32,1.11,.86),sunward*(.52+.36*horizon));

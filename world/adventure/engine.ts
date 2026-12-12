@@ -225,7 +225,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  const fill=new THREE.DirectionalLight('#bcf2ff',.96);fill.position.set(28,30,48);scene.add(fill);
  let studioEnvironment:THREE.WebGLRenderTarget|undefined;
  const openingSky={value:new THREE.Vector2()},skyReveal={value:1};
- const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{uOpening:openingSky,uReveal:skyReveal,uTime:{value:0},uSunDirection:{value:sun.position.clone().normalize()}},vertexShader:`varying vec3 vWorld;void main(){vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:ADVENTURE_SKY_FRAGMENT});
+ const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{uOpening:openingSky,uReveal:skyReveal,uCanopyFlight:{value:0},uTime:{value:0},uSunDirection:{value:sun.position.clone().normalize()}},vertexShader:`varying vec3 vWorld;void main(){vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:ADVENTURE_SKY_FRAGMENT});
  const sky=new THREE.Mesh(new THREE.SphereGeometry(700,40,24),skyMat);
  // Opaque terrain writes depth first, so hidden cloud pixels are rejected.
  // The sky still precedes all transparent particles and character surfaces.
@@ -1011,7 +1011,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   if(flight){flight.returnHome();return;}
   if(summoning){endFlight();return;}
   if(!matchMedia('(min-width: 801px) and (pointer: fine)').matches)return;
-  if(!grounded||Math.hypot(player.position.x,player.position.z)>42){
+  const canLift=()=>grounded&&Math.hypot(player.position.x,player.position.z)<=42;
+  if(!canLift()){
    options.onSecret(options.locale==='zh'?'在谷心平地上呼唤星翎。':'Call Starwing from the valley floor.');return;
   }
   // Keep the model out of entry and mobile downloads. Ignore a late result after a
@@ -1029,7 +1030,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
     }
     return;
    }
-   if(paused||hidden||fatal||!grounded||Math.hypot(player.position.x,player.position.z)>42){endFlight();return;}
+   if(paused||hidden||fatal||!canLift()){endFlight();return;}
    summoning=false;
   }
   clearSonar();clearInput();contact.visible=false;
@@ -1044,12 +1045,12 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   player.position.copy(p);player.rotation.set(ride.pitch,ride.yaw,bank,'YXZ');
   mount!.pose(ride,dt);ridingPose?.apply(ride.spread);
   // The boom rises with the rider. Interpolate the offset, never the altitude twice.
-  const reveal=THREE.MathUtils.smootherstep(ride.time,2.1,6);
+  const reveal=THREE.MathUtils.smootherstep(ride.time,2.9,6.7);
   const view=ride.yaw+orbit-.32*(1-reveal),back=Math.max(11.15,14.6/camera.aspect);
-  desiredCamera.set(Math.sin(view)*back,3.1+reveal*2.25+tilt,Math.cos(view)*back);
+  desiredCamera.set(Math.sin(view)*back,2.65+reveal*2.7+tilt,Math.cos(view)*back);
   walkAim.subVectors(departureEye,ride.origin);
   camera.position.lerpVectors(walkAim,desiredCamera,height).add(p);
-  lookTarget.copy(p);lookTarget.y+=1.42;
+  lookTarget.copy(p);lookTarget.y+=1.42+.53*(1-reveal);
   walkAim.subVectors(departureAim,ride.origin).add(p);
   smoothLook.lerpVectors(walkAim,lookTarget,height);
   camera.fov=THREE.MathUtils.damp(camera.fov,60+ride.speed*.48,4,dt);camera.updateProjectionMatrix();
@@ -1757,6 +1758,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    // let the far ridges recede into blue air above the canopy.
    const daylight=mode==='explore'?camBlend:0;
    const altitude=flight?.height??0;
+   skyMat.uniforms.uCanopyFlight.value=altitude;
    mist.density=.00465+.0004*daylight+.00197*altitude;
    sun.intensity=5.18+daylight*.92;
    hemi.intensity=1.86-daylight*.27;

@@ -154,6 +154,12 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       preparedRenderer.current = createAdventureRenderer();
     }).catch(() => {});
   }, []);
+  const releaseWarmRenderer=useCallback(()=>{
+    warmGeneration.current++;
+    preparedRenderer.current?.forceContextLoss();
+    preparedRenderer.current?.dispose();
+    preparedRenderer.current=null;
+  },[]);
   const focusEntryCanvas = useRef(false);
   const [pendingEntry, setPendingEntry] = useState<"name" | "land" | null>(null);
   const selectEntry = useCallback((choice: "name" | "land" | null, keyboard = false) => {
@@ -350,12 +356,9 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       cancelPreparation?.();
       preparedTitle.current?.abort.abort();
       preparedTitle.current = null;
-      warmGeneration.current++;
-      preparedRenderer.current?.forceContextLoss();
-      preparedRenderer.current?.dispose();
-      preparedRenderer.current = null;
+      releaseWarmRenderer();
     };
-  }, [hydrated, progress, reduced, worldRequested]);
+  }, [hydrated, progress, reduced, releaseWarmRenderer, worldRequested]);
   useEffect(()=>{
     if(!canvas.current)return;
     let disposed=false;
@@ -624,7 +627,8 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     openMap(false);
   };
   const storyTarget=nextObjective(frame,found);
-  const inspecting=desktopLive&&nearest&&canInteract&&!ride&&nearest.id!=="beacon";
+  // Keep the final recording and the way home visible at the last station.
+  const inspecting=desktopLive&&found.length<3&&nearest&&canInteract&&!ride&&nearest.id!=="beacon";
   const below=ride&&PLACES.find(p=>Math.hypot(frame.x-p.x,frame.z-p.z)<15);
   const region=below?(isZh?below.label:below.en):t("翡翠星谷","Emerald Star Valley");
   const overProject=below&&projects.find(project=>project.id===below.id);

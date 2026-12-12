@@ -19,3 +19,9 @@
   .adv-hud__mission .adv-storyline {max-width:23em}
   .adv-hud__mission .adv-storyline__prompt {color:#ffe1a1}
 }
+
+/* Leave the planet and the bridge clear during the reveal. */
+@media (prefers-reduced-motion:no-preference) {
+  .adv-air + .adv-compass:not(:focus-visible,:hover) {animation:adv-rise-compass 1s 4.5s backwards}
+  @keyframes adv-rise-compass {from {opacity:0}}
+}
