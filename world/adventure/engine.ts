@@ -715,6 +715,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  player.position.set(SPAWN.x,terrainHeight(SPAWN.x,SPAWN.z),SPAWN.z);scene.add(player);
  let model:THREE.Group|undefined,mixer:THREE.AnimationMixer|undefined,footing:ReturnType<typeof createExplorerFooting>|undefined;
  let flight:ValleyFlight|undefined, mount:ReturnType<typeof rigStarwing>|undefined;
+ let updateGear:ReturnType<typeof attachExpeditionGear>;
  let ridingPose:ReturnType<typeof createRidingPose>|undefined;
  let summoning=false, summonId=0;
  let overlook:ReturnType<typeof import('./sky-lookout').createSkyLookout>|undefined;
@@ -909,7 +910,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    }
   });
   const box=new THREE.Box3().setFromObject(model);const h=box.max.y-box.min.y;model.scale.setScalar(1.87/h);model.position.y=-box.min.y*(1.87/h);
-  player.add(model);attachExpeditionGear(model);
+  player.add(model);updateGear=attachExpeditionGear(model);
   if(!mobile)ridingPose=createRidingPose(model);
   mixer=new THREE.AnimationMixer(model);footing=createExplorerFooting(model);
   // One blend-capable shader handles the close-camera fade. At normal
@@ -2063,6 +2064,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    else scanGeo.setDrawRange(0,0);
    scan.visible=sonarPulses.length>0||sonarEcho.pendingSeconds>=0||u.echoOpacity.value>0;
   }
+  updateGear?.(found.size,scanAge);
   const temporalViewportHeight=grassCoverage&&temporalAvailable&&wantsTemporal()?Math.floor(visibleSize.y*sceneRatio(renderer.getPixelRatio())):0;
   if(overlook){
    overlook.group.visible=mode==='explore';
