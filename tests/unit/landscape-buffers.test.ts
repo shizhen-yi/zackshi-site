@@ -5,7 +5,7 @@ import {buildMountainGeometry} from "../../world/adventure/distant-mountains";
 import {prepareGrass} from "../../world/adventure/field-dressing";
 import {prepareGroundMasks} from "../../world/adventure/ground-masks";
 import {prepareBasinRocks} from "../../world/adventure/basin-rock-geometry";
-import {packLandscape, unpackLandscape} from "../../world/adventure/landscape-buffers";
+import {packLandscape, packVegetation, unpackLandscape} from "../../world/adventure/landscape-buffers";
 import {buildSkyGardens, prepareSkyGardens} from "../../world/adventure/sky-gardens";
 import {buildFoothillTreeGeometry} from "../../world/adventure/mountain-water";
 import {buildGlassFanFerns,prepareGlassFanFerns} from '../../world/adventure/glass-fan-ferns';
@@ -145,6 +145,21 @@ describe("prepared landscape buffers", () => {
     expect(groundMasks.weather.byteLength).toBe(0);
     expect(Buffer.from(received.mask).equals(mask)).toBe(true);
     expect(Buffer.from(received.weather).equals(weather)).toBe(true);
+  });
+
+  it("transfers shared vegetation storage once when the forest is built separately", () => {
+    const geometry = new THREE.PlaneGeometry(1, 1);
+    const {data, transfer} = packVegetation({
+      patches: [
+        {key: "0,0", layer: "bark", geometry},
+        {key: "0,1", layer: "bark", geometry},
+      ],
+      colliders: [], insects: [],
+    });
+    const {patches} = structuredClone(data, {transfer});
+    expect(geometry.getAttribute("position").array.byteLength).toBe(0);
+    expect(patches[0].geometry.index).toBe(patches[1].geometry.index);
+    expect(patches[0].geometry.attributes.position.array.length).toBe(12);
   });
 
   it("transfers vegetation meshes, wind bounds and ecosystem placement", () => {
