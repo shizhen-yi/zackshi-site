@@ -24,7 +24,7 @@ export interface AdventureOptions {
  onBeaconRelay?:(connected:number)=>void;
 }
 export interface AdventureControls {
- toggleFlight:()=>void;
+ toggleFlight:(guided?:boolean)=>void;
  setDiscoveries:(ids:readonly string[],finaleSeen?:boolean,firstReplyReceived?:boolean)=>void;
  start:()=>void;showTitle:()=>void;move:(x:number,y:number)=>void;look:(x:number,y:number)=>void;
  inspectStation:(id:Exclude<PlaceId,'beacon'>|null,viewFraction?:number)=>void;rotateInspection:(radians:number)=>void;

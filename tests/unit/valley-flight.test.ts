@@ -17,6 +17,45 @@ function advance(flight: ValleyFlight, seconds: number, keys: ReadonlySet<string
 }
 
 describe('ValleyFlight', () => {
+  it.each([[0,20,0],[0,-42,0],[0,42,Math.PI],[42,0,-Math.PI/2],[-42,0,Math.PI/2]])(
+    'guides a launch at (%i, %i) to the lookout from yaw %f without landing for the rider', (x,z,yaw) => {
+      const ride=new ValleyFlight(new Vector3(x,terrainHeight(x,z),z),yaw);
+      ride.summon();
+      advance(ride,1.6);
+      expect(ride.mount(true)).toBe(true);
+      while (!ride.canLandOnBridge && ride.time < FLIGHT.duration) {
+        expect(ride.readout().station).toBeUndefined();
+        ride.step(.05,empty,false);
+        const p=ride.position;
+        expect(Math.hypot(p.x,p.z)).toBeLessThan(flightBoundaryAt(p.x,p.z,p.y));
+      }
+      expect(ride.canLandOnBridge).toBe(true);
+      expect(ride.position.y).toBeGreaterThan(LOOKOUT.y);
+      advance(ride,4);
+      expect(ride.guided).toBe(false);
+      expect(ride.landingOnBridge).toBe(false);
+      expect(ride.landOnBridge()).toBe(true);
+      expect(ride.touchdown.toArray()).toEqual([LOOKOUT.x,LOOKOUT.y,LOOKOUT.z]);
+    });
+
+  it('lets a rider leave the guided course without resetting time or the return point', () => {
+    const start=new Vector3(0,0,20);
+    const ride=new ValleyFlight(start,0);
+    ride.summon();
+    advance(ride,2);
+    ride.mount(true);
+    advance(ride,4);
+    expect(ride.readout().guided).toBe(true);
+    advance(ride,.7,hold('ArrowRight'));
+    advance(ride,.3);
+    expect(ride.readout().guided).toBe(false);
+    expect(ride.yaw).toBeLessThan(-.5);
+    expect(ride.time).toBeCloseTo(5);
+    ride.returnHome();
+    advance(ride,8);
+    expect(ride.position).toEqual(start);
+  });
+
   it.each(PLACES)('can commit to a landing at $id after takeoff', place => {
     const origin=new Vector3(place.x,1,place.z+8);
     const ride=new ValleyFlight(origin,.52);

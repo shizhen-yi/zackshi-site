@@ -806,6 +806,7 @@ test("Starwing waiting summon cancels when the explorer walks away", async ({pag
 });
 
 test("flying past the lookout clears the arrival prompt together with the landing action", async ({page}) => {
+  await page.setViewportSize({width:801,height:600});
   await beginAdventure(page, "en");
   await callAndMountStarwing(page);
   const panel=page.locator(".adv-air");
@@ -815,6 +816,9 @@ test("flying past the lookout clears the arrival prompt together with the landin
   try {
     await expect(land).toBeVisible({timeout:55_000});
     await expect(panel).toContainText("Arrived");
+    const home = await page.locator(".adv-summon").boundingBox();
+    const landing = await land.boundingBox();
+    expect(home && landing && home.x + home.width < landing.x).toBe(true);
     await expect(land).toBeHidden({timeout:20_000});
     expect(await panel.innerText()).not.toContain("Arrived");
     await page.keyboard.press("e");
@@ -880,6 +884,45 @@ test("Starwing W plus Shift crosses the falls, lands on the lookout and returns 
   await expect.poll(async()=>{const [x,,z]=await readPosition();return Math.hypot(x-origin[0],z-origin[2]);},{timeout:30_000}).toBeLessThan(.75);
   await expect(page.locator(".adv-air")).toHaveCount(0,{timeout:15_000});
   await expect(page.locator(".adv-progress small")).toHaveText(/0 \/ 3/);
+});
+
+test("Starwing can guide the rider from a different starting heading to Twin Falls", async ({page}) => {
+  await beginAdventure(page);
+  await travelToMarker(page,2,/双界控制台/);
+  await page.keyboard.press("f");
+  const panel=page.locator(".adv-air");
+  await expect(panel).toHaveAttribute("data-phase","perched",{timeout:30_000});
+  await expect(page.locator(".adv-guided")).toBeVisible();
+  await page.keyboard.press("q");
+  await expect(panel).toHaveAttribute("data-guided");
+  await expect(panel).toHaveAttribute("data-phase","flying",{timeout:20_000});
+  const lookout=page.locator(".adv-nearby");
+  await expect(lookout).toBeVisible({timeout:55_000});
+  await expect(lookout).toContainText("双瀑观景台");
+  await page.keyboard.press("e");
+  await expect(page.locator("[data-lookout]")).toBeVisible({timeout:20_000});
+  await page.keyboard.press("f");
+  await expect(panel).toHaveAttribute("data-phase","perched",{timeout:30_000});
+  await expect(page.locator(".adv-guided")).toHaveCount(0);
+});
+
+test("a single steering tap takes over Starwing's guided flight after a pause", async ({page}) => {
+  await page.setViewportSize({width:801,height:600});
+  await beginAdventure(page,"en");
+  await page.keyboard.press("f");
+  await page.getByRole("button",{name:/Fly to Twin Falls/}).click();
+  const air=page.locator(".adv-air");
+  await expect(air).toHaveAttribute("data-phase","flying",{timeout:20_000});
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".adv-help")).toContainText("Take control");
+  await page.keyboard.press("ArrowRight");
+  await expect(air).toHaveAttribute("data-guided");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ArrowRight");
+  await expect(air).not.toHaveAttribute("data-guided");
+  await expect(air.locator(".adv-compass")).toContainText("THE DUALITY STATION");
+  await page.keyboard.press("f");
+  await expect(page.locator(".adv-progress small")).toHaveText(/0 \/ 3/,{timeout:20_000});
 });
 
 test("the title offers work and contact before play, and H clears the scene without pausing it", async ({page})=>{

@@ -8,7 +8,7 @@ export {FLIGHT} from './navigation';
 export type FlightReadout = {
   phase:'calling'|'perched'|'rising'|'flying'|'turning'|'returning'|'landing';
   seconds:number; altitude:number; station?:PlaceId; objective:ReturnType<typeof nextObjective>;
-  canLandOnBridge:boolean; fromLookout:boolean;
+  canLandOnBridge:boolean; fromLookout:boolean; guided:boolean;
 };
 
 // Angles in radians along the open trail at each forecourt. Leave a clear
@@ -42,6 +42,7 @@ export class ValleyFlight {
   time=0;
   approach=1;
   waiting=false;
+  guided=false;
   bank=0;
   pitch=0;
   speed=0;
@@ -76,8 +77,9 @@ export class ValleyFlight {
 
   summon() { this.waiting=true;this.approach=0; }
 
-  mount() {
+  mount(guided=false) {
     if(!this.waiting||this.approach<1)return false;
+    this.guided=guided&&!this.home;
     this.waiting=false;
     return true;
   }
@@ -85,12 +87,12 @@ export class ValleyFlight {
   get vault() { return clamp((this.time-TAKEOFF.push)/(TAKEOFF.seat-TAKEOFF.push),0,1); }
   get seated() { return this.returning ? this.spread : smootherstep(this.vault,0,1); }
 
-  returnHome() { if(!this.waiting)this.recall=true; }
+  returnHome() { if(!this.waiting){this.guided=false;this.recall=true;} }
   get touchdown() { return this.destination?.point ?? this.overlook ?? this.home ?? this.origin; }
   get landingAt() { return this.destination?.id; }
 
   private stationInReach() {
-    if (this.recall || this.time < FLIGHT.lift) return;
+    if (this.guided || this.recall || this.time < FLIGHT.lift) return;
     const {x,z}=this.position;
     return PLACES.find(p=>Math.hypot(x-p.x,z-p.z)<FLIGHT.landingRange);
   }
@@ -110,6 +112,7 @@ export class ValleyFlight {
 
   landOnBridge() {
     if(!this.canLandOnBridge)return false;
+    this.guided=false;
     this.overlook=new Vector3(LOOKOUT.x,LOOKOUT.y,LOOKOUT.z);
     this.recall=true;
     return true;
@@ -117,7 +120,7 @@ export class ValleyFlight {
 
   readout():FlightReadout {
     return {
-      objective:this.objective, station:this.landingAt??this.stationInReach()?.id,
+      guided:this.guided, objective:this.objective, station:this.landingAt??this.stationInReach()?.id,
       canLandOnBridge:this.canLandOnBridge, fromLookout:!!this.home,
       phase:this.waiting?(this.approach<1?'calling':'perched'):this.destination||this.landingOnBridge?'landing':this.recall?'returning':this.time<FLIGHT.lift?'rising':this.turning?'turning':'flying',
       seconds:Math.max(0, Math.ceil(FLIGHT.duration-this.time)), altitude:Math.round(this.position.y)
@@ -134,7 +137,7 @@ export class ValleyFlight {
     const p=this.position, target=this.touchdown, t=this.time, {floor, ceiling, lift}=FLIGHT;
     if(!this.bridgeLaunchClear&&Math.hypot(p.x-LOOKOUT.x,p.z-LOOKOUT.z)>LOOKOUT.range)this.bridgeLaunchClear=true;
     const rise=smootherstep(t,TAKEOFF.seat,lift);
-    if(t>=FLIGHT.duration)this.recall=true;
+    if(t>=FLIGHT.duration)this.returnHome();
     if(this.recall && !this.returning && t>=lift) {
       const distance=Math.hypot(p.x-target.x,p.z-target.z);
       this.returning={point:p.clone(),yaw:this.yaw,time:t,approach:Math.max(.6,distance/15)};
@@ -172,13 +175,24 @@ export class ValleyFlight {
         turn=held('KeyA','ArrowLeft')-held('KeyD','ArrowRight');
         climb=held('KeyW','ArrowUp')-held('KeyS','ArrowDown');
         const r=Math.hypot(p.x,p.z), boundary=flightBoundaryAt(p.x,p.z,p.y);
+        // Keep the same climbing envelope and time budget as free flight.
+        // Slow down to turn onto course and gain height before the northern rim.
+        if(turn||climb||this.canLandOnBridge)this.guided=false;
+        let pace=boost?13:7.8-2.1*climb;
+        if(this.guided){
+          const bearing=angle(Math.atan2(p.x-LOOKOUT.x,p.z-LOOKOUT.z)-this.yaw);
+          turn=clamp(bearing*2,-1,1);
+          climb=1;
+          boost=true;
+          pace=clamp(boundary-r-3,0,13)*Math.max(0,Math.cos(bearing));
+        }
         // Follow the inward tangent before reaching the rim, even when flying directly outward.
         const inward=angle(Math.atan2(p.x,p.z)-this.yaw);
-        if(r>boundary-10 && Math.abs(inward)>1.65)this.turning=true;
+        if(!this.guided&&r>boundary-10 && Math.abs(inward)>1.65)this.turning=true;
         if(r<boundary-12 || Math.abs(inward)<.65)this.turning=false;
         if(this.turning)turn=Math.sign(inward);
         this.yaw+=turn*(this.turning?1.34:1.02)*dt;
-        this.speed=damp(this.speed,this.turning?6.8:boost?13:7.8-2.1*climb,3,dt);
+        this.speed=damp(this.speed,this.turning?6.8:pace,3,dt);
         p.x-=Math.sin(this.yaw)*this.speed*dt;p.z-=Math.cos(this.yaw)*this.speed*dt;
         this.vertical=damp(this.vertical,climb*6.4,4,dt);
         const proposedY=clamp(p.y+dt*this.vertical,floor,ceiling);

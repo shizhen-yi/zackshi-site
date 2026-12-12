@@ -710,6 +710,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  let ridingPose:ReturnType<typeof createRidingPose>|undefined;
  let summoning=false, summonId=0;
  let overlook:THREE.Group|undefined;
+ const reducedFlight=matchMedia('(prefers-reduced-motion: reduce)');
+ let lookoutPan=0;
  let valley:{point:THREE.Vector3;eye:THREE.Vector3;aim:THREE.Vector3;yaw:number;pitch:number}|undefined;
  const stationPitch=-.16,overlookPitch=.42;
  const landingEye=new THREE.Vector3(),landingAim=new THREE.Vector3();
@@ -1034,7 +1036,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    ridingPose?.restore();
    if(model)model.rotation.y=avatarYaw;
    if(mount)mount.root.visible=false;
-   flight=undefined;contact.visible=true;clearInput();updateNearest();
+   flight=undefined;lookoutPan=0;contact.visible=true;clearInput();updateNearest();
   }
   options.onFlight?.(null);
   if(arrival)announceArrival(arrival);
@@ -1059,11 +1061,12 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   // A timeout can fall back to normal first-use compilation.
   await Promise.allSettled(links);
  }
- async function toggleFlight(){
+ async function toggleFlight(guided=false){
   if(disposed||fatal||mode!=='explore'||paused||journey||mobile||!model)return;
+  if(guided&&(!flight?.waiting||valley||flight.approach<1))return;
   if(flight){
    if(!flight.waiting)flight.returnHome();
-   else if(!flight.mount()){endFlight();return;}
+   else if(!flight.mount(guided)){endFlight();return;}
    else{clearInput();contact.visible=false;audio.play('enter');}
    options.onFlight?.(flight.readout());
    return;
@@ -1122,9 +1125,12 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   // The boom rises with the rider. Interpolate the offset, never the altitude twice.
   const reveal=THREE.MathUtils.smootherstep(ride.time,2.9,6.7);
   // First clear the trees in profile, then leave room for the tail in the chase view.
-  const azimuth=orbit+1.09*(1-reveal)*(1-greeting);
+  // Ease over one shoulder so the rider and the landing terrace read separately.
+  const pan=ride.guided&&!reducedFlight.matches?THREE.MathUtils.smootherstep(-p.z,32,94):0;
+  if(activePointer===null)lookoutPan=THREE.MathUtils.damp(lookoutPan,pan,pan?3:1.18,dt);
+  const azimuth=orbit+1.09*(1-reveal)*(1-greeting)+lookoutPan*.78;
   const view=ride.yaw+azimuth;
-  const back=Math.max(11.28,15.2/camera.aspect)-1.35*(1-reveal)+Math.max(0,ride.pitch)*3.2+high*1.6;
+  const back=Math.max(11.28,15.2/camera.aspect)-1.35*(1-reveal)+Math.max(0,ride.pitch)*3.2+1.6*(high+reveal);
   const shoulderLift=Math.sin(azimuth)**2*2.25;
   desiredCamera.set(Math.sin(view)*back,2.52+reveal*2.46+tilt+shoulderLift+high*6,Math.cos(view)*back);
   const rising=ride.time<FLIGHT.lift;
@@ -1133,6 +1139,11 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   walkAim.subVectors(home?.eye??landingEye,base);
   camera.position.lerpVectors(walkAim,desiredCamera,boom).add(p);
   lookTarget.copy(p);lookTarget.y+=1.23+.41*(1-reveal);
+  if(lookoutPan>.001){
+   lookTarget.x+=lookoutPan*3.2*Math.cos(view);
+   lookTarget.z-=lookoutPan*3.2*Math.sin(view);
+   lookTarget.y+=lookoutPan*1.4;
+  }
   lookTarget.x+=greeting*2.8*Math.cos(ride.yaw);lookTarget.z-=greeting*2.8*Math.sin(ride.yaw);
   walkAim.subVectors(home?.aim??landingAim,base).add(p);
   smoothLook.lerpVectors(walkAim,lookTarget,boom);
@@ -1670,9 +1681,21 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    return;
   }
   if(mode!=='explore')return;
-  if(e.code==='KeyF'&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.repeat){void toggleFlight();return;}
-  if((flight?.waiting||summoning)&&!e.repeat&&movementCodes.has(e.code)&&!e.code.startsWith('Shift'))endFlight();
-  if(!e.repeat)void audio.unlock();if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.repeat)return;if(e.code==='KeyE')interact();if(e.code==='KeyQ')pulse();if(e.code==='Space')jump();
+  if((e.code==='KeyF'||(e.code==='KeyQ'&&flight?.waiting))&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.repeat){
+   void toggleFlight(e.code==='KeyQ');return;
+  }
+  if(movementCodes.has(e.code)&&!e.code.startsWith('Shift')){
+   e.preventDefault();
+   if((flight?.waiting||summoning)&&!e.repeat)endFlight();
+   // A quick tap can be released before the next simulation step.
+   if(flight?.guided&&e.code!=='Space')flight.guided=false;
+  }
+  keys.add(e.code);
+  if(e.repeat)return;
+  void audio.unlock();
+  if(e.code==='KeyE')interact();
+  if(e.code==='KeyQ')pulse();
+  if(e.code==='Space')jump();
  }
  let activePointer:number|null=null,px=0,py=0;
  function prologuePointer(e:OpeningPointer):[number,number]{const r=host.getBoundingClientRect();return [(e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2];}
