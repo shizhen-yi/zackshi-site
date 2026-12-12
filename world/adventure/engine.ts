@@ -1159,8 +1159,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   if(frameTick+dt>.1)options.onFlight?.(ride.readout());
  }
  function cancelJourney(){endFlight();valley=undefined;clearSonar();journey=undefined;journeyDestination=null;player.visible=true;contact.visible=true;}
- function resolveWalkEye(out:THREE.Vector3,pivot:THREE.Vector3,distance:number,heading=yaw,tilt=pitch){
-  setWalkEye(out,pivot,heading,tilt,distance,shoulder);
+ function resolveWalkEye(out:THREE.Vector3,pivot:THREE.Vector3,distance:number,heading=yaw,tilt=pitch,offset:number=shoulder){
+  setWalkEye(out,pivot,heading,tilt,distance,offset);
   const surfaceHeight=world?.surfaceHeight??terrainHeight;
   out.y=Math.max(out.y,(pivot.z<-WORLD_RADIUS?LOOKOUT.y:surfaceHeight(out.x,out.z))+1.1);
   const baseFraction=cameraClearanceFraction(pivot,out,allSolids,surfaceHeight);
@@ -1853,9 +1853,20 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    lookTarget.set(player.position.x,aimY,player.position.z);
    // Keep the wide, level arrival shot. Over the first stretch of trail,
    // ease above the low rocks so the fork stays visible over the shoulder.
-   const approach=mobile?0:THREE.MathUtils.smoothstep(Math.hypot(player.position.x-SPAWN.x,player.position.z-SPAWN.z),1,8);
-   const followPitch=pitch+approach*.15*THREE.MathUtils.smoothstep(pitch,stationPitch,WALK_CAMERA.pitch);
-   resolveWalkEye(desiredCamera,lookTarget,dist,yaw,followPitch);
+   const {smoothstep}=THREE.MathUtils;
+   const approach=mobile?0:smoothstep(Math.hypot(player.position.x-SPAWN.x,player.position.z-SPAWN.z),1,8);
+   // Recenter over the stones when approaching a station head-on. The
+   // normal shoulder view can put a tree or a flower bed in front of the lens.
+   const station=!mobile&&nearestDistance<17?PLACES.find(p=>p.id===nearest):undefined;
+   const facing=station ? ((player.position.x-station.x)*Math.sin(yaw)
+     +(player.position.z-station.z)*Math.cos(yaw))/Math.max(.1,nearestDistance) : 0;
+   const lift=approach*smoothstep(pitch,stationPitch,WALK_CAMERA.pitch);
+   const focus=lift*smoothstep(facing,.5,.93)*(1-smoothstep(nearestDistance,9,17));
+   const followPitch=pitch+lift*.15-focus*.30;
+   const offset=shoulder*(1-focus);
+   // The beacon sits behind a narrow gate. Keep the lens inside its pillars.
+   const pullIn=station?.id==="beacon" ? .86 : .32;
+   resolveWalkEye(desiredCamera,lookTarget,dist-(zoom-3.4)*pullIn*focus,yaw,followPitch,offset);
 
    if(!mobile)previousCameraEye.copy(camera.position);
    cameraReturn=Math.max(0,cameraReturn-dt);
@@ -1877,7 +1888,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
     cameraReturn=CAMERA_RETURN_SECONDS;
    }else camera.position.lerpVectors(lookTarget,camera.position,fraction);
    if(debugFrame)canvas.dataset.cameraRecovered=String(Boolean(recoveredEye));
-   setWalkAim(walkAim,lookTarget,yaw,camera.position,shoulder,followPitch);
+   setWalkAim(walkAim,lookTarget,yaw,camera.position,offset,followPitch);
    smoothLook.lerp(walkAim,1-Math.exp(-dt*11));camera.fov=THREE.MathUtils.damp(camera.fov,running&&moving?WALK_CAMERA.sprintFov:WALK_CAMERA.fov,4,dt);camera.updateProjectionMatrix();
   }else if(mode==='finale'){
    const previous = finaleTime;
