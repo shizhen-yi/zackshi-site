@@ -326,7 +326,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  });
  const installWorld=async(buildEnvironment:WorldBuilder,prepared?:LandscapeBuffers)=>{
   if(disposed||fatal||world)return;
-  const installed=buildEnvironment(scene,value=>{worldLoad=value;reportLoad();},manager=>{loadWatchdog.attach(manager,'world');loadDiagnostics?.attach(manager,'world');},{pulseData,wildlifeObstacles:allSolids,prepared:prepared?unpackLandscape(prepared):undefined,progressiveTextures:textureMode!=='full',preferBitmap:!(debug&&new URLSearchParams(location.search).get('images')==='html'),compressedTextures,skipUnusedMetalLighting,onTextureStreaming:snapshot=>{if(debug)host.dataset.textureStreaming=JSON.stringify(snapshot);}});
+  const installed=buildEnvironment(scene,value=>{worldLoad=value;reportLoad();},manager=>{loadWatchdog.attach(manager,'world');loadDiagnostics?.attach(manager,'world');},{pulseData,wildlifeObstacles:allSolids,prepared:prepared?unpackLandscape(prepared):undefined,progressiveTextures:textureMode!=='full',preferBitmap:!(debug&&new URLSearchParams(location.search).get('images')==='html'),compressedTextures,skipUnusedMetalLighting,onTextureStreaming:debug?snapshot=>{host.dataset.textureStreaming=JSON.stringify(snapshot);}:undefined});
   world=installed;
   player.position.y=playerGround(player.position.x,player.position.z);
   installed.setReveal(worldReveal);

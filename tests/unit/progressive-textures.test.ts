@@ -48,6 +48,34 @@ describe('progressive texture delivery', () => {
     expect(bitmap.close).toHaveBeenCalledOnce();
   });
 
+  it.each([false, true])('only reads texture chunks for live diagnostics (%s)', async diagnostics => {
+    const response = new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('tex'));
+        controller.enqueue(new TextEncoder().encode('ture'));
+        controller.close();
+      },
+    }));
+    const blob = vi.spyOn(response, 'blob');
+    const decode = vi.fn(async (image: Blob) => ({width: image.size, height: 1, close: vi.fn()}));
+    vi.stubGlobal('fetch', vi.fn(async () => response));
+    vi.stubGlobal('createImageBitmap', decode);
+    const onChange = diagnostics ? vi.fn() : undefined;
+    let time = 0;
+    const stream = createProgressiveTextures(new THREE.LoadingManager(), tiers.slice(0, 1), {
+      onChange, now: () => time += 250,
+    });
+    try {
+      const map = new THREE.Texture({width: 1, height: 1} as never);
+      stream.register(map, tiers[0].source);
+      const result = await stream.start([map]);
+      expect(blob).toHaveBeenCalledTimes(diagnostics ? 0 : 1);
+      expect(result).toMatchObject({state: 'full', receivedBytes: 7});
+      expect(await decode.mock.calls[0][0].text()).toBe('texture');
+      if (onChange) expect(onChange).toHaveBeenCalledWith(expect.objectContaining({state: 'streaming', receivedBytes: 3}));
+    } finally { stream.dispose(); vi.unstubAllGlobals(); }
+  });
+
   it('passes flipY and premultiplyAlpha to createImageBitmap', async () => {
     const fetchMock = vi.fn(async () => ({ok: true, body: null, blob: async () => new Blob(['image']), headers: {get: () => 'image/jpeg'}}));
     const bitmap = {width: 4, height: 4, close: vi.fn()};

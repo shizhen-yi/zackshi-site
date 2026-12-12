@@ -676,9 +676,13 @@ export function buildEnvironment(scene: THREE.Scene,onProgress?:(value:number)=>
   // Hold the LoadingManager open until both rock loaders have been registered.
   const bootstrapAssets = 'embedded:world-bootstrap';
   manager.itemStart(bootstrapAssets);
-  const publishTextures=(snapshot:TextureStreamingSnapshot)=>options.onTextureStreaming?.({...snapshot,startupDegraded:degraded,fullQualityReady:!degraded&&snapshot.state==='full'&&snapshot.completed===textureManifest.textures.length});
+  const {onTextureStreaming}=options;
+  const publishTextures=onTextureStreaming && ((snapshot:TextureStreamingSnapshot)=>onTextureStreaming({
+    ...snapshot,startupDegraded:degraded,
+    fullQualityReady:!degraded&&snapshot.state==='full'&&snapshot.completed===textureManifest.textures.length,
+  }));
   const textureStream=createProgressiveTextures(manager,textureManifest.textures,{enabled:options.progressiveTextures,preferBitmap:options.preferBitmap,compressedTextures:options.compressedTextures,onChange:publishTextures});
-  publishTextures(textureStream.snapshot());
+  publishTextures?.(textureStream.snapshot());
   const grass = options.prepared?.grass ?? prepareGrass();
   const dressingRoot = new THREE.Group();
   dressingRoot.name = 'FieldDressing';

@@ -15,7 +15,7 @@ export type TextureStreamingSnapshot = {
  resources:Array<{url:string;state:'queued'|'loading'|'full'|'failed'|'missing';bytes:number;targets:number;sources:number;decodedWidth:number|null;decodedHeight:number|null;decodedKind:'bitmap'|'image'|'custom'|'compressed'|null;error?:string}>;
 };
 type StreamImage = HTMLImageElement | ImageBitmap | {width:number;height:number;close?:()=>void};
-type LoadImage = (url:string,signal:AbortSignal,onBytes:(bytes:number)=>void,decodeOptions?:TextureDecodeOptions)=>Promise<StreamImage>;
+type LoadImage = typeof loadTextureImage;
 type ClosableImage = {close:()=>void};
 function closeImage(image:StreamImage) { if('close' in image && typeof image.close==='function') image.close(); }
 function imageDimensions(image:unknown) {
@@ -33,11 +33,16 @@ function decodedKind(image:StreamImage): 'bitmap'|'image'|'custom' {
 
 /** Decode to Bitmap when the group's sampler flags allow it, with an HTML
  * fallback that uses the same Blob and therefore never retries the network. */
-export async function loadTextureImage(url:string,signal:AbortSignal,onBytes:(bytes:number)=>void,decodeOptions?:TextureDecodeOptions):Promise<StreamImage> {
+export async function loadTextureImage(
+ url:string, signal:AbortSignal, onBytes:(bytes:number)=>void,
+ decodeOptions?:TextureDecodeOptions, reportChunks=false,
+):Promise<StreamImage> {
  const response=await fetch(url,{signal,cache:'force-cache'});
  if(!response.ok)throw new Error(`HTTP ${response.status}`);
  let blob:Blob;
- if(response.body){
+ // Only the diagnostics overlay needs byte updates before an image finishes.
+ // Let the browser build the Blob directly on the normal loading path.
+ if(reportChunks&&response.body){
   const reader=response.body.getReader(),parts:ArrayBuffer[]=[];let bytes=0;
   while(true){const {done,value}=await reader.read();if(done)break;parts.push(value.slice().buffer as ArrayBuffer);bytes+=value.byteLength;onBytes(bytes);}
   blob=new Blob(parts,{type:response.headers.get('content-type')??'application/octet-stream'});
@@ -77,7 +82,7 @@ export function createProgressiveTextures(
  let running:Promise<TextureStreamingSnapshot>|undefined;
  let promote:(()=>Promise<TextureStreamingSnapshot>)|undefined;
  const snapshot=():TextureStreamingSnapshot=>({state,elapsedMs:Math.round(now()-createdAt),startedAtMs:startedAt,completed:resources.filter(r=>r.state==='full').length,total:resources.length,receivedBytes:resources.reduce((n,r)=>n+r.bytes,0),resources:resources.map(r=>({...r}))});
- const publish=(force=false)=>{if(disposed)return;if(force||now()-lastEmit>200){lastEmit=now();onChange?.(snapshot());}};
+ const publish=(force=false)=>{if(disposed||!onChange)return;if(force||now()-lastEmit>200){lastEmit=now();onChange(snapshot());}};
  // The manifest contains root-relative, same-origin asset paths only. Do not
  // rewrite external URLs, model files, GLTF wrapper items or embedded images.
  manager.setURLModifier(url=>enabled&&byUrl.has(url)?byUrl.get(url)!.bootstrap:url);
@@ -157,7 +162,7 @@ export function createProgressiveTextures(
      const gpuMap = compressedTextures ? await loadCompressedWorldMap(resource.url,controller.signal,onBytes,compressedTextures) : undefined;
      // Keep the resident compressed texture if the higher tier is unavailable.
      if(resource.decodedKind==='compressed'&&!gpuMap){resource.state='full';continue;}
-     const image = gpuMap ? {width:gpuMap.width,height:gpuMap.height} : await loadImage(resource.url,controller.signal,onBytes,decodeOptions);
+     const image = gpuMap ? {width:gpuMap.width,height:gpuMap.height} : await loadImage(resource.url,controller.signal,onBytes,decodeOptions,Boolean(onChange));
      // A custom loader may resolve after its signal was aborted. Do not let a
      // timed-out result replace the bootstrap Source after the worker moved on.
      if(disposed){closeImage(image);return;}
