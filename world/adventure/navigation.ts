@@ -1,4 +1,4 @@
-import {PLACES, type Point} from './terrain';
+import {PLACES, type Point} from './places';
 
 // The basin rim remains the safe low-flight boundary. Altitude gradually
 // opens a second ring above the mountain shoulders so riders can reach the

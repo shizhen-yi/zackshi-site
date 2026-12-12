@@ -5,6 +5,7 @@ import {ArchiveJourney, type ArchiveJourneyItem} from "@/components/adventure/Ar
 import {WorldPreview, type Project} from "@/components/world/WorldPreview";
 import "@/components/world/field-index.css";
 import {ContactLinks} from "@/components/world/ContactLinks";
+import {prologueParticleCount} from "@/world/adventure/formation";
 import {surveyedTrails} from "@/world/adventure/trail-chart-data";
 import {landmarks} from "@/world/content";
 
@@ -58,9 +59,10 @@ export default async function HomePage({params, searchParams}: {params: Promise<
       </section>
     );
   }
+  // Send the desktop count as a number so reading an exhibit never imports Three.js.
   return query.original==="1" || query.stage || query.review
     ? <WorldPreview locale={locale} projects={projects}>{fieldIndex()}</WorldPreview>
-    : <AdventureRoot locale={locale} projects={projects} trails={surveyedTrails} initialTextEdition={textEdition} archive={fieldIndex(true)}>
+    : <AdventureRoot locale={locale} projects={projects} trails={surveyedTrails} desktopParticles={prologueParticleCount(false)} initialTextEdition={textEdition} archive={fieldIndex(true)}>
         <ol className="adv-route" aria-label={about("journey.heading")}>
           {journey.map(item => item.highlight && <li key={item.organization}>
             <h3>{item.organization}</h3>

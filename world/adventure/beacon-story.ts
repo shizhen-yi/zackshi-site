@@ -1,4 +1,4 @@
-import {SPAWN, type PlaceId, type Point} from './terrain';
+import {SPAWN, type PlaceId, type Point} from './places';
 
 export type BeaconStory = {
   id: Exclude<PlaceId, 'beacon'>;

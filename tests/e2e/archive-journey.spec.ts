@@ -197,6 +197,7 @@ for (const locale of ["zh", "en"]) {
     await page.goto(base+"#projects");
     await open.click();
     await project.getByRole("textbox").fill("draft for Friday");
+    expect(await page.evaluate(()=>"__THREE__" in window)).toBe(false);
     await expect(page).toHaveURL(base+"&project=painbomber#projects");
     await project.getByRole("button",{name:/Zhiji/}).click();
     const link=base+"&project=zhiji#projects";

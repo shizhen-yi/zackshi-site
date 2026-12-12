@@ -1,7 +1,7 @@
 import type {Ref} from "react";
 import {useTranslations} from "next-intl";
 import {BEACON_STORIES, beaconStory, completeBeaconCall, fieldCall} from "@/world/adventure/beacon-story";
-import {PLACES, type PlaceId} from "@/world/adventure/terrain";
+import {PLACES, type PlaceId} from "@/world/adventure/places";
 
 type Props = {id: string; locale: string};
 

@@ -113,12 +113,14 @@ for (const locale of ["zh", "en"] as const) {
     await expect(work.getByRole("heading",{name:"VirtualPad"})).toBeVisible();
     await expect(work.locator(".adv-story-fragment")).toHaveCount(0);
     await expect(page.locator(".adventure-canvas canvas")).toHaveCount(0);
+    expect(await page.evaluate(()=>"__THREE__" in window)).toBe(false);
     expect(models).toEqual([]);
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(`/${locale}?debug=1`);
     await expect(page.locator(".adv-ritual [data-work]")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page.locator(".adv-progress small")).toContainText("0 / 3",{timeout:45_000});
+    expect(await page.evaluate(()=>"__THREE__" in window)).toBe(true);
   });
 
   test(`offline desktop entry keeps the projects readable and retries after reconnecting (${locale})`, async ({context, page}) => {

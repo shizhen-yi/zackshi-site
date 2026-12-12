@@ -9,12 +9,11 @@ import {PrologueCharge} from "./PrologueCharge";
 import {atlasMarkerIcon,FieldAtlas} from "./FieldAtlas";
 import {prepareWordmark} from "@/world/adventure/prepare-wordmark";
 import {prepareOpeningTypeface} from "@/world/adventure/intro-typeface";
-import {prologueParticleCount} from "@/world/adventure/formation";
 import {prepareLandscape} from "@/world/adventure/prepare-landscape";
 import {ContactLinks} from "@/components/world/ContactLinks";
 import {createProgress} from "@/world/state/progress";
 import {visitProjectAction} from "@/world/state/visit-events";
-import {PLACES, stationInRange, type PlaceId} from "@/world/adventure/terrain";
+import {PLACES, stationInRange, type PlaceId} from "@/world/adventure/places";
 import {createTrailNavigation, travelCourse, type TrailPoint} from "@/world/adventure/trail-navigation";
 import {FLIGHT,LOOKOUT,nextObjective,objectiveBearing} from "@/world/adventure/navigation";
 import {isQualityMode,type QualityMode} from "@/world/adventure/quality";
@@ -36,7 +35,7 @@ import "./shrine-dialogs.css";
 
 export type AdventureProject = {id: "painbomber"|"zhiji"|"virtualpad"; name:string; type:string; summary:string; href:string; image?:string};
 
-type Props = {locale:string; projects:AdventureProject[]; trails:TrailPoint[][]; initialTextEdition:boolean; archive:ReactNode; children:ReactNode};
+type Props = {locale:string; projects:AdventureProject[]; trails:TrailPoint[][]; desktopParticles:number; initialTextEdition:boolean; archive:ReactNode; children:ReactNode};
 const productIds:PlaceId[] = ["painbomber", "zhiji", "virtualpad"];
 
 const loadAdventureEngine = () => import("@/world/adventure/engine");
@@ -141,7 +140,7 @@ function Wayfinder({frame, target, locale, mission, onOpen, navigate}: {
   </button>;
 }
 
-export function AdventureRoot({locale, projects, trails, initialTextEdition, archive, children}:Props) {
+export function AdventureRoot({locale, projects, trails, desktopParticles, initialTextEdition, archive, children}:Props) {
   const recordVisit = useVisitEvents(locale, initialTextEdition);
   const canvas = useRef<HTMLDivElement>(null); const controls = useRef<AdventureControls|null>(null); const mapDialog = useRef<HTMLDialogElement>(null); const aboutDialog = useRef<HTMLDialogElement>(null); const projectDialog = useRef<HTMLDialogElement>(null); const pauseDialog = useRef<HTMLDialogElement>(null); const directPrologueExit = useRef(false);
   const modalOpener = useRef<HTMLElement|null>(null);
@@ -426,7 +425,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         setLoading(0);
       };
       const compact = window.matchMedia("(pointer: coarse)").matches || canvas.current.clientWidth < 700;
-      const wordmark = !compact ? prepareWordmark(prologueParticleCount(false), startup.signal) : undefined;
+      const wordmark = !compact ? prepareWordmark(desktopParticles, startup.signal) : undefined;
       const landscape = prepareLandscape(compact, startup.signal);
       void landscape.then(buffers => { if (buffers) reportStartup(.10); }, () => {});
       void loadAdventureEngine().then(async ({mountAdventure}) => {
@@ -498,7 +497,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       entryAudio.current = null;
       if (preparedAudio) void preparedAudio.then(context => context?.close()).catch(() => {});
     };
-  },[clearShortBurst,closeAllDialogs,locale,hydrated,textEdition,worldRequested,progress,announceShortBurst,openDialog,finishDebugRecording,enterName,enterLand,recordVisit,selectEntry]);
+  },[clearShortBurst,closeAllDialogs,desktopParticles,locale,hydrated,textEdition,worldRequested,progress,announceShortBurst,openDialog,finishDebugRecording,enterName,enterLand,recordVisit,selectEntry]);
   // The real Space event can arrive in the gap between the orb click and the
   // dynamic engine import. Keep only that physical hold; the engine receives
   // it as an argument once the prologue is ready. A release/blur cancels it.

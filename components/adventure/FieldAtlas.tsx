@@ -2,7 +2,7 @@
 
 import {useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent} from "react";
 import {useTranslations} from "next-intl";
-import {PLACES, type PlaceId} from "@/world/adventure/terrain";
+import {PLACES, type PlaceId} from "@/world/adventure/places";
 import {advanceAtlasCircleProgress, TAU, type AtlasCircleProgress} from "@/world/adventure/atlas-progress";
 import {AdventureIcon} from "./AdventureIcons";
 import {travelCourse, type createTrailNavigation} from "@/world/adventure/trail-navigation";

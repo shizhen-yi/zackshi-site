@@ -1,4 +1,4 @@
-import {BASIN_CHART_EXTENT} from "@/world/adventure/terrain";
+import {BASIN_CHART_EXTENT} from "@/world/adventure/places";
 
 /** A shared north-up engraving. Each instrument keeps its own world-to-dial scale. */
 export function BasinChart({scale, radius, clipId}: {scale: number; radius: number; clipId: string}) {
