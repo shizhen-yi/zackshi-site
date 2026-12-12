@@ -23,7 +23,12 @@ export interface AdventureOptions {
  onSignal?:(source:'arch'|'wayfinder')=>void;
  onBeaconRelay?:(connected:number)=>void;
 }
+export type InstrumentReading =
+ | {id:"painbomber";seconds:number|null}
+ | {id:"zhiji";hour:9|15|null}
+ | {id:"virtualpad";ray:number;dragon:number;gate:number};
 export interface AdventureControls {
+ previewInstrument:(input:InstrumentReading)=>void;
  toggleFlight:(guided?:boolean)=>void;
  setDiscoveries:(ids:readonly string[],finaleSeen?:boolean,firstReplyReceived?:boolean)=>void;
  start:()=>void;showTitle:()=>void;move:(x:number,y:number)=>void;look:(x:number,y:number)=>void;

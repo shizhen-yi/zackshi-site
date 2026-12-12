@@ -983,7 +983,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  let stationLabel:THREE.Sprite|undefined;
  function inspectStation(id:ArchiveStation|null,viewFraction=.62){
   if(id===null){
-   if(inspection){inspection=undefined;stationLabel=undefined;syncWorldAudio();}
+   if(inspection){inspection.restore();inspection=undefined;stationLabel=undefined;syncWorldAudio();}
    return;
   }
   if(disposed||fatal||!ready||mode!=='explore')return;
@@ -991,9 +991,11 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   // Inspections draw a different camera directly into the same buffers.
   // Neither view can use the other camera's colour or depth as history.
   resetHistory();
-  inspection=createStationInspection(id,camera,viewFraction,matchMedia('(prefers-reduced-motion: reduce)').matches);
+  inspection?.restore();
+  const model=scene.getObjectByName('Landmark_'+id);
+  inspection=createStationInspection(id,camera,viewFraction,matchMedia('(prefers-reduced-motion: reduce)').matches,model);
   syncWorldAudio();
-  stationLabel=scene.getObjectByName('Landmark_'+id)?.children.find((child):child is THREE.Sprite=>child instanceof THREE.Sprite);
+  stationLabel=model?.children.find((child):child is THREE.Sprite=>child instanceof THREE.Sprite);
  }
  function renderInspection(dt:number){
   if(!inspection?.update(dt,host.clientWidth,host.clientHeight))return;
@@ -2148,7 +2150,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   }
   if(found.size<3){returnLit=false;world?.clearReturnSignal();}
   else if(mode!=='finale'&&finaleSeen!==undefined)returnLit=finaleSeen;
- },toggleFlight,inspectStation,rotateInspection:radians=>inspection?.rotate(radians),primeAudio:()=>{void audio.unlock();},atlasTick:source=>{void audio.uiTick(source);},startPrologue,skipPrologue:()=>prologue?.skip(),start,showTitle,restart,setQuality,testContextLoss:()=>{if(debug)renderer.getContext().getExtension('WEBGL_lose_context')?.loseContext();},startDebugRecording:()=>debug&&ready&&mode==='prologue'?audio.startRecording():Promise.resolve(false),stopDebugRecording:()=>audio.stopRecording(),isDebugRecording:()=>audio.isRecording(),move:(x,y)=>{if(journey)return;stick.x=clamp(x,-1,1);stick.y=clamp(y,-1,1);},look,setRunning:v=>{if(!journey)sprint=v;},jump,scan:()=>{if(!journey)pulse();},interact,travel,setPaused:v=>{if(paused===v){syncWorldAudio();return;}perf.resetWarmup();frameProfiler?.reset();paused=v;clearInput();syncWorldAudio();},setMuted:v=>audio.setMuted(v),resetCamera:()=>{if(!journey&&!flight){yaw=0;pitch=WALK_CAMERA.pitch;zoom=WALK_CAMERA.distance;}},finish,dispose:()=>{
+ },toggleFlight,inspectStation,previewInstrument:input=>inspection?.preview(input),rotateInspection:radians=>inspection?.rotate(radians),primeAudio:()=>{void audio.unlock();},atlasTick:source=>{void audio.uiTick(source);},startPrologue,skipPrologue:()=>prologue?.skip(),start,showTitle,restart,setQuality,testContextLoss:()=>{if(debug)renderer.getContext().getExtension('WEBGL_lose_context')?.loseContext();},startDebugRecording:()=>debug&&ready&&mode==='prologue'?audio.startRecording():Promise.resolve(false),stopDebugRecording:()=>audio.stopRecording(),isDebugRecording:()=>audio.isRecording(),move:(x,y)=>{if(journey)return;stick.x=clamp(x,-1,1);stick.y=clamp(y,-1,1);},look,setRunning:v=>{if(!journey)sprint=v;},jump,scan:()=>{if(!journey)pulse();},interact,travel,setPaused:v=>{if(paused===v){syncWorldAudio();return;}perf.resetWarmup();frameProfiler?.reset();paused=v;clearInput();syncWorldAudio();},setMuted:v=>audio.setMuted(v),resetCamera:()=>{if(!journey&&!flight){yaw=0;pitch=WALK_CAMERA.pitch;zoom=WALK_CAMERA.distance;}},finish,dispose:()=>{
   introPreview?.dispose();
   cancelJourney();if(disposed)return;disposed=true;preparationAbort.abort();textureUploads?.dispose();loadDiagnostics?.mark('disposed');loadDiagnostics?.close();loadingManager.abort();loadWatchdog.close();cancelAnimationFrame(raf);resize.disconnect();clearInput();window.removeEventListener('keydown',onKey);window.removeEventListener('keyup',onKey);window.removeEventListener('blur',clearInput);document.removeEventListener('visibilitychange',visibility);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',movePointer);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('pointerenter',enterPointer);canvas.removeEventListener('pointerleave',leavePointer);canvas.removeEventListener('lostpointercapture',lostPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',contextLost);mixer?.stopAllAction();if(model)mixer?.uncacheRoot(model);audio.dispose();canvas.remove();
   delete host.dataset.openingPresented;
@@ -2177,4 +2179,4 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  return api;
 }
 function disposeObject(root:THREE.Object3D){const materials=new Set<THREE.Material>(),textures=new Set<THREE.Texture>(),geometries=new Set<THREE.BufferGeometry>();root.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Points){geometries.add(o.geometry);for(const m of (Array.isArray(o.material)?o.material:[o.material])){materials.add(m);for(const v of Object.values(m))if(v instanceof THREE.Texture)textures.add(v);}}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}
-function emptyControls():AdventureControls{const noop=()=>{};return {toggleFlight:noop,setDiscoveries:noop,inspectStation:noop,rotateInspection:noop,startPrologue:noop,skipPrologue:noop,primeAudio:noop,atlasTick:noop,start:noop,showTitle:noop,restart:noop,setQuality:noop,testContextLoss:noop,startDebugRecording:async()=>false,stopDebugRecording:async()=>null,isDebugRecording:()=>false,move:noop,look:noop,setRunning:noop,jump:noop,scan:noop,interact:noop,travel:noop,setPaused:noop,setMuted:noop,resetCamera:noop,finish:noop,dispose:noop};}
+function emptyControls():AdventureControls{const noop=()=>{};return {toggleFlight:noop,setDiscoveries:noop,inspectStation:noop,previewInstrument:noop,rotateInspection:noop,startPrologue:noop,skipPrologue:noop,primeAudio:noop,atlasTick:noop,start:noop,showTitle:noop,restart:noop,setQuality:noop,testContextLoss:noop,startDebugRecording:async()=>false,stopDebugRecording:async()=>null,isDebugRecording:()=>false,move:noop,look:noop,setRunning:noop,jump:noop,scan:noop,interact:noop,travel:noop,setPaused:noop,setMuted:noop,resetCamera:noop,finish:noop,dispose:noop};}

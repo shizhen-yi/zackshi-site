@@ -72,6 +72,52 @@ describe('station inspection', () => {
     expect(walk.view).toBeNull();
   });
 
+  const readings = [
+    {id:"virtualpad",ray:3,dragon:3,gate:3},
+    {id:"painbomber",seconds:0},
+    {id:"zhiji",hour:9},
+  ] as const;
+  it.each(readings)("animates $id only on demand, then restores every moving part and shared inlay", reading=>{
+    const station=buildStationInstrument(reading.id,createInstrumentKit(0));
+    station.update(12, .05, .8, .5);
+    const pose=()=>{
+      const values:number[]=[];
+      station.root.traverse(node=>{
+        values.push(...node.position.toArray(),...node.quaternion.toArray());
+        if(node instanceof THREE.Mesh)values.push(node.material.emissiveIntensity);
+      });
+      return values;
+    };
+    const view=new THREE.PerspectiveCamera(56,1,.12,1300);
+    const rest=pose();
+    for(const reduced of [false,true]){
+      const shot=createStationInspection(reading.id,view,.64,reduced,station.root);
+      const render=()=>shot.update(.05,1440,900);
+      for(let i=0;i<15;i++)render();
+      expect(render()).toBe(false);
+      shot.preview(reading);
+      expect(render()).toBe(true);
+      const first=pose();
+      expect(first).not.toEqual(rest);
+      let frames=0;
+      while(frames<12 && render())frames++;
+      expect(frames).toBeLessThan(12);
+      expect(frames===0).toBe(reduced);
+      expect(pose()).not.toEqual(rest);
+      if(!reduced)expect(pose()).not.toEqual(first);
+      if(reading.id==="zhiji"){
+        const arm=station.root.getObjectByName("ZhijiAlidade")!;
+        const angle=arm.rotation.y;
+        shot.preview({id:"zhiji",hour:15});
+        for(let i=0;i<10;i++)render();
+        expect(Math.abs(arm.rotation.y-angle)).toBeCloseTo(Math.PI);
+      }
+      shot.restore();
+      expect(pose()).toEqual(rest);
+    }
+    station.root.traverse(node=>{if(node instanceof THREE.Mesh){node.geometry.dispose();node.material.dispose();}});
+  });
+
   it('restores foliage after returning from the archive to walking or riding', () => {
     const sightline = createExplorerSightline();
     const material = new THREE.MeshStandardMaterial();
