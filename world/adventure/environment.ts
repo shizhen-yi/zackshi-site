@@ -69,6 +69,7 @@ type Environment = {
   basinGeometry:THREE.PlaneGeometry;
   dispose(): void;
   ready: Promise<void>;
+  loadShrineRelief(): void;
   startFullQuality(): Promise<TextureStreamingSnapshot>;
   degraded(): boolean;
   setReveal(amount:number, travel?:number): void;
@@ -817,7 +818,11 @@ export function buildEnvironment(scene: THREE.Scene,onProgress?:(value:number)=>
     }
     return targets;
   }
-  return {ready,surfaceHeight,stoneUnderfoot:paving.stoneAt,basinGeometry,prepareGroundChannels,registerExplorerMaterial:material=>registerRevealMaterial(material,true),startFullQuality:()=>ready.then(()=>textureStream.start(textures)).then(snapshot=>{shrineRelief.load(()=>Boolean(root.userData.disposed));return snapshot;}),setReveal,setSurveyLight(point,amount,focus){survey.set(point,amount);surveyFocus=point&&amount>.12?focus:undefined;},surveySurfaces,formationTargets,degraded:()=>degraded,
+  const loadShrineRelief=()=>shrineRelief.load(()=>Boolean(root.userData.disposed));
+  return {ready,surfaceHeight,stoneUnderfoot:paving.stoneAt,basinGeometry,prepareGroundChannels,registerExplorerMaterial:material=>registerRevealMaterial(material,true),
+    loadShrineRelief,
+    startFullQuality:()=>ready.then(()=>textureStream.start(textures)).then(snapshot=>{loadShrineRelief();return snapshot;}),
+    setReveal,setSurveyLight(point,amount,focus){survey.set(point,amount);surveyFocus=point&&amount>.12?focus:undefined;},surveySurfaces,formationTargets,degraded:()=>degraded,
     drawVisibleTerrain(camera,draw,view){
       camera.updateWorldMatrix(true,false);
       // The cinematic aerial indices only cover the authored approach.

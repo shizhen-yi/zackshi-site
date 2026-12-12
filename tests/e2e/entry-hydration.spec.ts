@@ -1,16 +1,17 @@
 import {expect, test} from "@playwright/test";
-import {holdEngineDownload, waitForMetalOpening} from "./world-entry";
+import {holdEngineDownload, skipMetalOpening, waitForMetalOpening} from "./world-entry";
 
 test.describe.configure({timeout: 90_000});
 
 const isFullResolutionTexture = (path: string) =>
-  path.startsWith("/textures/ground-gpu/") || /(?:^|[_./-])(?:hd|2k|4k)(?:[_./-]|$)/.test(path);
+  path.endsWith(".ktx") || /(?:^|[_./-])(?:hd|2k|4k)(?:[_./-]|$)/.test(path);
 
 test("the entry gate prepares the world before requesting its full-resolution textures", async ({page}) => {
   const worldRequests: string[] = [];
   page.on("request", request => worldRequests.push(new URL(request.url()).pathname.toLowerCase()));
 
   await page.goto("/zh?replay=1", {waitUntil: "domcontentloaded"});
+  await page.locator(".adv-title-quality select").selectOption("high");
   const host = await waitForMetalOpening(page);
   await expect(page.locator(".adv-ritual__loading")).toHaveText(/^100%/, {timeout: 45_000});
   expect(worldRequests).toContain("/textures/landscape-pmrem-v1.bin.gz");
@@ -27,6 +28,31 @@ test("the entry gate prepares the world before requesting its full-resolution te
     await page.keyboard.up("Space");
   }
   await expect.poll(fullTextureRequests, {timeout: 30_000}).toBeGreaterThan(0);
+});
+
+test("desktop without ASTC keeps auto entry light and upgrades all original textures on High", async ({page}) => {
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const getExtension: (name: string) => unknown = gl.getExtension;
+    gl.getExtension = function (this: WebGL2RenderingContext, name: string) {
+      return name === "WEBGL_compressed_texture_astc" ? null : getExtension.call(this, name);
+    } as typeof gl.getExtension;
+  });
+  const requests: string[] = [];
+  page.on("request", request => requests.push(new URL(request.url()).pathname));
+  await page.goto("/zh?debug=1", {waitUntil: "domcontentloaded"});
+  await skipMetalOpening(page);
+  await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout: 45_000});
+  await expect.poll(() => requests.filter(path => path.includes("/shrine-stone-")).length).toBe(2);
+  expect(requests.filter(isFullResolutionTexture)).toEqual([]);
+
+  await page.keyboard.press("Escape");
+  await page.getByRole("radio", {name: "高", exact: true}).check();
+  await expect.poll(async () => {
+    const raw = await page.locator(".adventure-canvas").getAttribute("data-texture-streaming");
+    return JSON.parse(raw ?? "{}").completed;
+  }, {timeout: 45_000}).toBe(12);
+  expect(new Set(requests.filter(path => path.includes("_2k"))).size).toBe(12);
 });
 
 test("a slow world engine leaves the gate in its loading state until the opening is ready", async ({page}) => {

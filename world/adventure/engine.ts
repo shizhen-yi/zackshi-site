@@ -302,6 +302,12 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   // full-resolution download until the visitor has actually chosen the land.
   fullQualityRequested=true;
   if(textureMode==='bootstrap'||fullQualityStarted||disposed||fatal||!ready||!world)return;
+  // Without ASTC, Auto would fetch 27 MB of 2K originals. Keep the resident
+  // terrain maps until an HD preset is selected. Carved stone is independent.
+  if(!mobile&&textureMode!=='full'&&(qualityMode==='low'||(qualityMode==='auto'&&!compressedTextures))){
+   world.loadShrineRelief();
+   return;
+  }
   fullQualityStarted=true;
   if(packGround)groundPacker=createTextureAlphaPacker(renderer.getContext());
   const fullQualityPromise=world.startFullQuality();
@@ -687,6 +693,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
     void world?.startFullQuality();
    }
   }
+  if(fullQualityRequested&&!fullQualityStarted)requestFullQuality();
   qualityState=startingQuality(value);
   qualityElapsed=0;
   applyResolution(qualityState.ratio);
