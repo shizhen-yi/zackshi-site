@@ -13,7 +13,8 @@ test("the entry gate prepares the world before requesting its full-resolution te
   await page.goto("/zh?replay=1", {waitUntil: "domcontentloaded"});
   const host = await waitForMetalOpening(page);
   await expect(page.locator(".adv-ritual__loading")).toHaveText(/^100%/, {timeout: 45_000});
-  expect(worldRequests).toContain("/textures/landscape.hdr");
+  expect(worldRequests).toContain("/textures/landscape-pmrem-v1.bin.gz");
+  expect(worldRequests).not.toContain("/textures/landscape.hdr");
   expect(worldRequests).toContain("/models/adventure/explorer.glb");
   const fullTextureRequests = () => worldRequests.filter(isFullResolutionTexture).length;
   expect(fullTextureRequests()).toBe(0);

@@ -7,6 +7,8 @@ for (const missingHDR of [false, true]) {
     const hdrPath = "/textures/landscape.hdr";
     const pageErrors: string[] = [];
     page.on("pageerror", error => pageErrors.push(error.message));
+    // A missing prepared atlas should fall back to HDR, then to the studio.
+    await page.route("**/textures/landscape-pmrem-v1.bin.gz", route => route.fulfill({status: 404, body: ""}));
     if (missingHDR) await page.route("**" + hdrPath, route => route.fulfill({status: 404, body: ""}));
     const response = page.waitForResponse(r => new URL(r.url()).pathname === hdrPath);
     await page.goto("/zh?debug=1", {waitUntil: "domcontentloaded"});
