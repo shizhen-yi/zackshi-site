@@ -37,4 +37,23 @@ describe('canopy ray flight',()=>{
     update(0,3,true);
     expect(x()-arrival).toBeLessThan(.4);
   });
+
+  it('keeps thermals below the rider while diving back to the canopy',()=>{
+    const parent=new THREE.Group(), pose=new THREE.Matrix4();
+    const update=buildSkyRays(parent,{value:0});
+    const rays=parent.getObjectByName('SkyRayBodies') as THREE.InstancedMesh;
+    const rider=new THREE.Vector3(0,76,-40);
+    update(0,10,true,rider);
+    let peak=0;
+    for(let i=0;i<180;i++){
+      rider.y-=.21;
+      update(i/30,1/30,true,rider);
+      for(let j=2;j<rays.count;j++){
+        rays.getMatrixAt(j,pose);
+        peak=Math.max(peak,pose.elements[13]);
+        expect(pose.elements[13]).toBeLessThan(rider.y-6);
+      }
+    }
+    expect(peak).toBeGreaterThan(60);
+  });
 });

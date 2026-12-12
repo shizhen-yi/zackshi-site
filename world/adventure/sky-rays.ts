@@ -212,8 +212,12 @@ export function buildSkyRays(parent: THREE.Group, clock: {value:number}) {
       const before=thermal[index];
       const lift=visitor && index>=2 ? THREE.MathUtils.smoothstep(visitor.y,14,31)*
         (1-THREE.MathUtils.smoothstep(Math.hypot(visitor.x-x,visitor.z-z),14,48)) : 0;
-      thermal[index]=THREE.MathUtils.damp(before,lift*Math.max(0,(visitor?.y??0)-route.y-6),.86,dt);
-      const y=route.y+route.lift*Math.sin(wave)+thermal[index]+turn*turn*.32;
+      const base=route.y+route.lift*Math.sin(wave)+turn*turn*.32;
+      // A lagging updraft must not carry a ray through a diving rider.
+      const room=Math.max(0,(visitor?.y??0)-base-7);
+      const rise=THREE.MathUtils.damp(before,lift*room,.86,dt);
+      thermal[index]=visitor?Math.min(room,rise):rise;
+      const y=base+thermal[index];
       const vy=route.lift*Math.cos(wave)*route.pace*1.73+(dt>0?(thermal[index]-before)/dt:0);
       const lateral=vx*(-route.rz*cs*route.pace**2)-vz*(-route.rx*sn*route.pace**2);
       const bank=THREE.MathUtils.clamp(Math.atan2(lateral,(vx*vx+vz*vz)*1.15),-.62,.62);
