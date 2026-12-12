@@ -1049,7 +1049,7 @@ export function buildAlienBiome(
 
   const eye = new THREE.Vector3();
   return {
-    update, stages, colliders: biomeColliders, setExplorerSightline: sightline.update,
+    update, stages, colliders: biomeColliders, sightline,
     prepareView(camera: THREE.Camera, adaptDetail: boolean, arrivalRasterHeight?: number) {
       rivers?.prepareView(camera,arrivalRasterHeight);
       skyGardens?.prepareView(camera);

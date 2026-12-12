@@ -1,5 +1,5 @@
 export type CameraPoint = {x: number; y: number; z: number};
-export type CameraSolid = {x: number; z: number; r: number; height: number};
+export type CameraSolid = {x: number; z: number; r: number; height: number; fadesInForeground?: boolean};
 
 const EPSILON = 1e-9;
 const GROUND_STEP = .2;
@@ -67,7 +67,7 @@ export function cameraClearanceFraction(
   }
 
   for (const solid of solids) {
-    if (!finiteSolid(solid)) continue;
+    if (solid.fadesInForeground || !finiteSolid(solid)) continue;
     const radius = solid.r + margin;
     const ox = origin.x - solid.x, oz = origin.z - solid.z;
     const a = dx * dx + dz * dz;

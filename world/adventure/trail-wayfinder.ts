@@ -70,7 +70,7 @@ function diamondPrism() {
 }
 
 /** Physical route marker beside the first playable trail segment. */
-export function createTrailWayfinder(parent: THREE.Group, sonar: readonly THREE.Vector4[] = []) {
+export function createTrailWayfinder(parent: THREE.Group, sonar: readonly THREE.Vector4[] = [], attachSightline?: (material: THREE.Material) => void) {
   const root = new THREE.Group();
   root.name = 'TrailWayfinder';
   const groundY = terrainHeight(WAYFINDER_POSITION.x, WAYFINDER_POSITION.z);
@@ -167,13 +167,20 @@ export function createTrailWayfinder(parent: THREE.Group, sonar: readonly THREE.
   hub.receiveShadow = true;
   needleRoot.add(hub);
   const sights = createWayfinderSights(needleRoot, brass);
+  // Keep the instrument solid underfoot. At shoulder height let its face
+  // dissolve along the sightline instead of swinging the camera around it.
+  if(attachSightline){
+    const materials=new Set<THREE.Material>();
+    root.traverse(child=>{if(child instanceof THREE.Mesh)materials.add(child.material);});
+    materials.forEach(attachSightline);
+  }
   parent.add(root);
 
   let bearing = 0;
   let initialized = false;
   return {
     root,
-    collider: {x: WAYFINDER_POSITION.x, z: WAYFINDER_POSITION.z, r: 1.28, height: groundY + 1.89},
+    collider: {x: WAYFINDER_POSITION.x, z: WAYFINDER_POSITION.z, r: 1.28, height: groundY + 1.89, fadesInForeground: !!attachSightline},
     update(player: PlayerPoint, found: Set<string>, dt: number, reveal = 1) {
       const objective = nextObjective(player, found);
       const dx = objective.x - WAYFINDER_POSITION.x;

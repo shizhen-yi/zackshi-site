@@ -4,6 +4,8 @@ import {createTrailWayfinder} from '../../world/adventure/trail-wayfinder';
 import {TRAIL_ROUTES,trailCurve} from '../../world/adventure/stone-trails';
 import {nextObjective} from '../../world/adventure/navigation';
 import {SONAR_SPEED} from '../../world/adventure/sonar-discovery';
+import {cameraClearanceFraction} from '../../world/adventure/camera-clearance';
+import {stepLocomotion} from '../../world/adventure/locomotion';
 import {SPAWN} from '../../world/adventure/terrain';
 
 describe('the first trail instrument',()=>{
@@ -13,6 +15,23 @@ describe('the first trail instrument',()=>{
     const clear=Math.min(...centreline.map(p=>Math.hypot(p.x-collider.x,p.z-collider.z)));
     expect(clear).toBeGreaterThan(collider.r+1.17);
     expect(Math.hypot(root.position.x-SPAWN.x,root.position.z-SPAWN.z)).toBeLessThan(11);
+  });
+
+  it('keeps the player outside the dial without pulling the camera overhead',()=>{
+    const materials:THREE.Material[]=[];
+    const {root,collider}=createTrailWayfinder(new THREE.Group(),[],material=>materials.push(material));
+    root.traverse(child=>{if(child instanceof THREE.Mesh)expect(materials).toContain(child.material);});
+    expect(new Set(materials).size).toBe(materials.length);
+    const groundHeight=()=>collider.height-1.89;
+    const position={x:collider.x,y:groundHeight(),z:collider.z-2};
+    const walk=stepLocomotion({position,velocityY:0,desiredDxDz:{x:0,z:4},dt:1,groundHeight,
+      obstacles:[collider],worldRadius:48,jumpRequested:false});
+    expect(walk.position.z).toBeLessThan(collider.z-collider.r);
+    const pivot={...walk.position,y:groundHeight()+1.45};
+    const eye={...pivot,z:pivot.z+9,y:pivot.y+.72};
+    expect(cameraClearanceFraction(pivot,eye,[collider],groundHeight)).toBe(1);
+    const wall={...collider,fadesInForeground:false};
+    expect(cameraClearanceFraction(pivot,eye,[collider,wall],groundHeight)).toBeLessThan(.1);
   });
 
   it('projects the physical needle onto the same bearing as the map across discovery and reset',()=>{

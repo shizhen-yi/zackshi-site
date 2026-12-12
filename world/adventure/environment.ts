@@ -777,7 +777,7 @@ export function buildEnvironment(scene: THREE.Scene,onProgress?:(value:number)=>
         archDetails = buildArchDetails(root, arches);
         makeSteps(root,new THREE.Vector3(-7.2,0,9.7),new THREE.Vector3(-8,0,4),6);
         makeSteps(root,new THREE.Vector3(11.86,0,-27.41),new THREE.Vector3(8,0,-32),5,2.6);
-        wayfinder = createTrailWayfinder(root, waves);
+        wayfinder = createTrailWayfinder(root, waves, biome?.sightline.attach);
         colliders.push(wayfinder.collider);
       },
       () => {
@@ -827,7 +827,7 @@ export function buildEnvironment(scene: THREE.Scene,onProgress?:(value:number)=>
       else draw();
     },
     prepareView(camera,adaptDetail,arrivalRasterHeight){if(root.visible)biome?.prepareView(camera,adaptDetail,arrivalRasterHeight);},
-    setExplorerSightline(camera,explorer,amount){biome?.setExplorerSightline(camera,explorer,amount);},
+    setExplorerSightline(camera,explorer,amount){biome?.sightline.update(camera,explorer,amount);},
     sendTrailReply,clearTrailReply,waterFootfall(foot,time){return biome?.waterFootfall(foot,time);},pulseBeaconWitness:id=>beacon?.pulseWitness(id),sendReturnSignal:broadcast.send,clearReturnSignal:broadcast.clear,
     update(time,dt,found,cameraPosition,playerPosition,returnLit,temporalViewportHeight){
       groundTime.value=time;

@@ -1744,7 +1744,11 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    camBlend=Math.min(1,camBlend+dt*.55);
    const aimY=player.position.y+WALK_CAMERA.aimHeight;const dist=zoom+(running&&moving?.8:0);
    lookTarget.set(player.position.x,aimY,player.position.z);
-   resolveWalkEye(desiredCamera,lookTarget,dist);
+   // Keep the wide, level arrival shot. Over the first stretch of trail,
+   // ease above the low rocks so the fork stays visible over the shoulder.
+   const approach=mobile?0:THREE.MathUtils.smoothstep(Math.hypot(player.position.x-SPAWN.x,player.position.z-SPAWN.z),1,8);
+   const followPitch=pitch+approach*.15*THREE.MathUtils.smoothstep(pitch,stationPitch,WALK_CAMERA.pitch);
+   resolveWalkEye(desiredCamera,lookTarget,dist,yaw,followPitch);
 
    if(!mobile)previousCameraEye.copy(camera.position);
    cameraReturn=Math.max(0,cameraReturn-dt);
@@ -1766,7 +1770,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
     cameraReturn=CAMERA_RETURN_SECONDS;
    }else camera.position.lerpVectors(lookTarget,camera.position,fraction);
    if(debugFrame)canvas.dataset.cameraRecovered=String(Boolean(recoveredEye));
-   setWalkAim(walkAim,lookTarget,yaw,camera.position,shoulder,pitch);
+   setWalkAim(walkAim,lookTarget,yaw,camera.position,shoulder,followPitch);
    smoothLook.lerp(walkAim,1-Math.exp(-dt*11));camera.fov=THREE.MathUtils.damp(camera.fov,running&&moving?WALK_CAMERA.sprintFov:WALK_CAMERA.fov,4,dt);camera.updateProjectionMatrix();
   }else if(mode==='finale'){
    const previous = finaleTime;
