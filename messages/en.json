@@ -139,30 +139,35 @@
         "summary": "I led two enterprise agents from concept to launch and took over a core module of a third. This work serves five product lines and more than 150 people in R&D and business roles. I also took over as PM for a cross-organization R&D data project."
       },
       {
+        "project": true,
         "period": "Project · Huawei",
         "title": "R&D automation and competitor-analysis Agent",
         "organization": "Workflow + Tool Use",
         "summary": "Split a closed-software workflow into five rerunnable nodes: acquire, classify, assemble, merge, and verify. Preparation fell from about one week to 1–2 days, with near-zero manual intervention. The Agent handles 10+ comparable products across batches and supports 2–3 core releases per month."
       },
       {
+        "project": true,
         "period": "Project · Huawei",
         "title": "Long-document AIGC Agent",
         "organization": "ToB technical manuals and sales materials",
         "summary": "Designed a Plan-and-Execute plus HITL chain from table of contents to outline, body, and visuals. Draft time fell from one month to 20 minutes, with 60–70% direct adoption. Two core iterations reached stable operation across an 80+ person technical-content team."
       },
       {
+        "project": true,
         "period": "Project · Huawei",
         "title": "Product-launch red-team evaluation Agent",
         "organization": "AI red team + MCP",
         "summary": "Co-designed an AI red-team and human blue-team review with the project owner. Defined attack dimensions for compliance, risk, and user challenge review, connected an internal knowledge base through MCP, and built a validation set from 20+ historical release reviews. Coverage of historical high-risk questions rose from 50% to about 85%."
       },
       {
+        "project": true,
         "period": "Project · Huawei",
         "title": "Department-wide shared RAG foundation",
         "organization": "Shared Context",
         "summary": "Merged fragmented business-line knowledge bases and used metadata isolation to resolve same-abbreviation ambiguity. Four business Agents now share one retrieval foundation and terminology policy, with dynamic Top-K retrieval for specialist terms. New business lines no longer need separate bases."
       },
       {
+        "project": true,
         "period": "Project · Huawei",
         "title": "Cross-organization R&D data collaboration platform",
         "organization": "Project PM",
@@ -175,12 +180,14 @@
         "summary": "Worked from senior-year internship through full-time conversion on AI product planning for simulation decision support and multimodal data compliance."
       },
       {
+        "project": true,
         "period": "Project · Toyota Connected",
         "title": "CitySim-Assistant simulation decision Agent",
         "organization": "Dify · Function Calling · Golden Set",
         "summary": "Turned natural-language requests into simulation parameters with intent recognition, Function Calling, HITL, enforced JSON, RAG rules, and script fallback. A 50-case Golden Set drove automated regression and parameter accuracy rose from 75% to 90%+. Simulation time fell from 3–5 days to hours, and monthly usage reached 1,200+ across three business lines. Claude Code scripts cleaned logs and connected BI KPIs, saving about one week of engineering scheduling."
       },
       {
+        "project": true,
         "period": "Project · Toyota Connected",
         "title": "MSFP-Shield multimodal data-compliance gateway",
         "organization": "Edge de-identification + gateway policy",

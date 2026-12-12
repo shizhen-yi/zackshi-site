@@ -139,3 +139,41 @@ test("desktop no-JavaScript text links serve the complete zh/en archive without 
     await noJs.close();
   }
 });
+
+test("text readers can try each project in place and return from the rainforest", async ({page}) => {
+  const worldAssets:string[]=[];
+  page.on("request",request=>{
+    if (/\.(glb|ktx2|mp3|ogg|wav)(\?|$)/i.test(request.url())) worldAssets.push(request.url());
+  });
+  await page.goto("/zh?text=1#journey");
+  const first=page.locator("#journey details").first();
+  await first.locator("summary").press("Enter");
+  await expect(first.locator("p")).toBeVisible();
+  await page.locator('a[href="#projects"]').click();
+  const works=page.locator(".adv-text-fallback .field-work");
+  const dialog=page.locator(".adv-dialog--project");
+  for (const [index,href] of workHrefs.entries()) {
+    const open=works.nth(index).getByRole("button",{name:/体验作品/});
+    await expect(open).toBeInViewport();
+    await open.focus();
+    const before=await page.evaluate(()=>scrollY);
+    await open.press("Enter");
+    await expect(dialog.getByRole("link",{name:"打开项目"})).toHaveAttribute("href",href);
+    if (index===1) {
+      await dialog.getByRole("button",{name:"拆成日程"}).click();
+      await expect(dialog.getByRole("status")).toContainText("09:00");
+    }
+    await page.keyboard.press("Escape");
+    await expect(open).toBeFocused();
+    await expect(page).toHaveURL(/text=1#projects$/);
+    expect(await page.evaluate(()=>scrollY)).toBe(before);
+  }
+  await expect(first.locator("p")).toBeVisible();
+  expect(worldAssets).toEqual([]);
+  await page.getByRole("link",{name:"直接进入雨林"}).click();
+  await expect(page).toHaveURL(/\/zh\?explore=1$/);
+  await expect(page.locator(".adv-summon")).toBeVisible({timeout:60_000});
+  await page.goBack();
+  await expect(page.locator(".adv-text-fallback")).toBeVisible();
+  await expect(page).toHaveURL(/text=1#projects$/);
+});

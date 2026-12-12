@@ -1,5 +1,6 @@
 export type ArchiveJourneyItem = {
   period: string;
+  project?: boolean;
   title: string;
   organization: string;
   summary: string;
@@ -17,12 +18,20 @@ export function ArchiveJourney({heading, items}: ArchiveJourneyProps) {
       <ol className="adv-journey__list">
         {items.map((item) => (
           <li className="adv-journey__item" key={`${item.period}-${item.title}`}>
-            <span className="adv-journey__date">{item.period}</span>
-            <div className="adv-journey__body">
-              <h3 className="adv-journey__role">{item.title}</h3>
-              <p className="adv-journey__org">{item.organization}</p>
+            {item.project ? <details>
+              <summary>
+                <span><span className="adv-sr-only">{item.period} · </span>{item.title}</span>
+                <small>{item.organization}</small>
+              </summary>
               <p className="adv-journey__summary">{item.summary}</p>
-            </div>
+            </details> : <>
+              <span className="adv-journey__date">{item.period}</span>
+              <div className="adv-journey__body">
+                <h3 className="adv-journey__role">{item.title}</h3>
+                <p className="adv-journey__org">{item.organization}</p>
+                <p className="adv-journey__summary">{item.summary}</p>
+              </div>
+            </>}
           </li>
         ))}
       </ol>

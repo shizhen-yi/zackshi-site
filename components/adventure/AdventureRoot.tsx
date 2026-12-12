@@ -121,7 +121,7 @@ function Wayfinder({frame, target, locale, mission, onOpen}: {
 
 export function AdventureRoot({locale, projects, trails, initialTextEdition, archive, children}:Props) {
   const recordVisit = useVisitEvents(locale, initialTextEdition);
-  const canvas = useRef<HTMLDivElement>(null); const controls = useRef<AdventureControls|null>(null); const mapDialog = useRef<HTMLDialogElement>(null); const aboutDialog = useRef<HTMLDialogElement>(null); const projectDialog = useRef<HTMLDialogElement>(null); const pauseDialog = useRef<HTMLDialogElement>(null); const motionOverride = useRef(false); const directPrologueExit = useRef(false);
+  const canvas = useRef<HTMLDivElement>(null); const controls = useRef<AdventureControls|null>(null); const mapDialog = useRef<HTMLDialogElement>(null); const aboutDialog = useRef<HTMLDialogElement>(null); const projectDialog = useRef<HTMLDialogElement>(null); const pauseDialog = useRef<HTMLDialogElement>(null); const directPrologueExit = useRef(false);
   const modalOpener = useRef<HTMLElement|null>(null);
   const callLog = useRef<HTMLDetailsElement>(null);
   const fallbackHeading = useRef<HTMLHeadingElement>(null);
@@ -266,9 +266,9 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     if(worldRequested&&!muted)void preloadIntroRecordings();
   },[worldRequested,muted]);
   const closeDialog=useCallback((name:DialogName)=>{
-    if(name==="project")setWorldRequested(true);
+    if(name==="project"&&!reduced)setWorldRequested(true);
     if(name==="map"){setMapOpen(false);setAtlasArchive(false);}if(name==="about")setAboutOpen(false);if(name==="project"){setLiveInspection(false);setProjectOpen(null);}if(name==="pause"){setPauseOpen(false);setRestartConfirm(false);}
-  },[]);
+  },[reduced]);
   const closeAllDialogs=useCallback((restore=false)=>{setMapOpen(false);setAboutOpen(false);setProjectOpen(null);setLiveInspection(false);setPauseOpen(false);setRestartConfirm(false);setAtlasArchive(false);if(restore)restoreModalFocus();else modalOpener.current=null;},[restoreModalFocus]);
   const openMap=useCallback((open:boolean,opener?:HTMLElement)=>{
     if (!open) { closeDialog("map"); return; }
@@ -484,7 +484,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       }catch{}
       setDebug(query.has("debug"));
       setHydrated(true);
-      const fallback=!motionOverride.current&&query.has("text");
+      const fallback=query.has("text");
       setReduced(fallback);
       if(fallback){
         selectEntry(null);closeAllDialogs();setReady(false);setMode("text");
@@ -495,7 +495,8 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
           openDialog("project",document.querySelector<HTMLButtonElement>(".adv-ritual [data-work]")??undefined,direct);
           return;
         }
-        setWorldRequested(true);
+        if(query.get("explore")==="1"&&!replayOpening.current)selectEntry("land",true);
+        else setWorldRequested(true);
       }
     });
     return()=>cancelAnimationFrame(restore);
@@ -643,6 +644,8 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   const joystickUp=(e:React.PointerEvent<HTMLDivElement>)=>{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);e.currentTarget.style.setProperty("--stick-x","0px");e.currentTarget.style.setProperty("--stick-y","0px");controls.current?.move(0,0);};
   return <div className={`adventure-root is-${mode}${liveInspection&&desktopLive?" is-inspection-open":""}`} data-locale={locale} data-clean={desktopLive&&mode==="explore"&&cleanView||undefined} data-natural-landing={landing?"true":undefined} onPointerDownCapture={event=>{const target=event.target instanceof Element?event.target:null;if(target?.closest(".adv-touch__buttons button:nth-child(3)"))controls.current?.atlasTick();}} onClickCapture={event=>{
     const target=event.target instanceof Element?event.target:null;
+    const preview=target?.closest<HTMLButtonElement>("button[data-work-preview]");
+    if(preview&&mode==="text")openDialog("project",preview,preview.dataset.workPreview);
     const link=target?.closest<HTMLAnchorElement>("a[data-visit-project],a[data-visit-text]");
     if (link?.dataset.visitProject) recordVisit(visitProjectAction("link",link.dataset.visitProject));
     if (link?.hasAttribute("data-visit-text")) recordVisit("text-edition-open");
@@ -676,14 +679,12 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     {mode==="text"&&<section className="adv-text-fallback">
       <TextParallaxHero
         locale={locale}
-        worldHeading={worldHeading}
         worldName={worldName}
         tagline={t("一个可以走进去的个人世界。","A portfolio you can walk into.")}
         errorMessage={errorMessage}
         headingRef={fallbackHeading}
         onReplayOpening={()=>recordVisit("replay-opening")}
         onEnterWorld={()=>{
-          motionOverride.current=true;
           setErrorMessage("");
           setOpeningStatus("loading");
           selectEntry("land",true);
@@ -693,7 +694,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
           controls.current?.start();
         }}
       />
-      <div className="adv-text-fallback__body">
+      <div className="adv-text-fallback__body" data-ready={hydrated||undefined}>
         <div className="adv-fallback-content">{archive}</div>
       </div>
     </section>}
@@ -863,7 +864,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
                   aria-label={`${isZh?p.label:p.en} · ${foundPlace?t("已解锁","Unlocked"):t("尚未发现","Undiscovered")}`}>
                   <span>{p.number}</span>
                   <Image className={item?"adv-project-icon":"adv-project-icon adv-project-icon--beacon"}
-                    src={item?.image??`/images/projects/${p.id}-icon.png`} alt="" width={42} height={42} unoptimized/>
+                    src={item?.image??`/images/projects/${p.id}-icon.png`} alt="" width={42} height={42}/>
                   <div><small>{item ? (isZh?p.label:p.en) : t("终章","FINALE")}</small><strong>{item?.name ?? t("归途灯塔","RETURN BEACON")}</strong></div>
                   {item&&<button className="adv-map-list__view" onClick={event=>openDialog("project",event.currentTarget,p.id)}>
                     {t("查看作品","VIEW WORK")}

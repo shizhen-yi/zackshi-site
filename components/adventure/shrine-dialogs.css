@@ -136,10 +136,12 @@
 .adv-dialog .adv-atlas-archive__copy .adv-journey__org { color: #dbc499; }
 
  .adv-atlas-secret {position:absolute;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 22px;color:var(--gold);background:var(--ink);z-index:3}
-.adv-dialog .adv-journey__item {margin:16px 0;padding:14px 0 0;border-top:1px solid #92e6ce2b}
-.adv-dialog .adv-journey__date {font-size:14px;color:var(--jade)}
+.adv-dialog .adv-journey__date {display:block;margin-top:24px;font-size:14px;color:var(--jade)}
 .adv-dialog .adv-journey__role {font:500 22px/1.5 var(--font-display),serif}
 .adv-dialog .adv-journey__summary {font-size:15px}
+.adv-dialog .adv-journey__item summary {grid-template-columns:1fr auto}
+.adv-dialog .adv-journey__item summary small {grid-area:2/1}
+.adv-dialog .adv-journey__item summary::after {grid-area:1/2/3}
 /* Pause and controls */
 .adv-dialog--pause { width:min(942px,calc(100vw - 56px)) }
 .adv-pause-actions {display:grid;gap:4px}

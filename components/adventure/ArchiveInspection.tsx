@@ -45,7 +45,7 @@ export function ProjectRecord({project, place, locale, recovered}:
     <div className="adv-project-info">
       <div className="adv-project-head">
         <Image className="adv-project-icon adv-project-icon--hero"
-          src={project.image ?? `/images/projects/${place.id}-icon.png`} alt="" width={64} height={64} unoptimized/>
+          src={project.image ?? `/images/projects/${place.id}-icon.png`} alt="" width={64} height={64}/>
         <div>
           <h2 id="adv-project-heading">{project.name}</h2>
           <p className="adv-project-type">{project.type}</p>

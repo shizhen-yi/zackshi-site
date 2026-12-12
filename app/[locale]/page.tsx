@@ -27,19 +27,22 @@ export default async function HomePage({params, searchParams}: {params: Promise<
         {!aboutOnly && showJourney && <ArchiveJourney heading={about("journey.heading")} items={about.raw("journey.items") as ArchiveJourneyItem[]} />}
         {aboutOnly ? <><h2>{t("contact")}</h2><ContactLinks /></> : <>
         <h2 id="projects">{portfolio("openSource.title")}</h2>
-        {projects.map((project, i) => <article key={project.id} className="field-work">
+        <div className="field-works">{projects.map((project, i) => <article key={project.id} className="field-work">
           <span className="entry-number">0{i + 1}</span>
           <div className="field-work__body">
             <div className="field-work__head">
-              {project.image && <Image className="field-work__icon" src={project.image} alt="" width={46} height={46} unoptimized />}
-              <div><small>{project.type}</small><h3><a href={project.href} data-visit-project={project.id}>{project.name} ↗</a></h3></div>
+              {project.image && <Image className="field-work__icon" src={project.image} alt="" width={46} height={46} />}
+              <div><small>{project.type}</small><h3><a href={project.href} target="_blank" rel="noreferrer" data-visit-project={project.id}>{project.name} ↗</a></h3></div>
             </div>
             <p>{project.summary}</p>
             <figure className="field-work__plate">
-              <Image src={`/images/projects/${project.id}-relic.webp`} alt="" width={1280} height={720} loading="lazy" unoptimized />
+              <Image src={`/images/projects/${project.id}-relic.webp`} alt="" width={1280} height={720} sizes="(min-width: 901px) 352px, 768px" />
+              {showJourney && <button type="button" data-work-preview={project.id}>
+                {locale==="en" ? "Try example" : "体验作品"}<span className="adv-sr-only"> {project.name}</span>
+              </button>}
             </figure>
           </div>
-        </article>)}
+        </article>)}</div>
         <h2 id="contact">{t("contact")}</h2>
         <ContactLinks />
         </>}
