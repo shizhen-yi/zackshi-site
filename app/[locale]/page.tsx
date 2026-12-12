@@ -2,7 +2,8 @@ import Image from "next/image";
 import {getTranslations, setRequestLocale} from "next-intl/server";
 import {AdventureRoot} from "@/components/adventure/AdventureRoot";
 import {ArchiveJourney, type ArchiveJourneyItem} from "@/components/adventure/ArchiveJourney";
-import {WorldRoot, type Project} from "@/components/world/WorldRoot";
+import {WorldPreview, type Project} from "@/components/world/WorldPreview";
+import "@/components/world/field-index.css";
 import {ContactLinks} from "@/components/world/ContactLinks";
 import {surveyedTrails} from "@/world/adventure/trail-chart-data";
 import {landmarks} from "@/world/content";
@@ -46,6 +47,6 @@ export default async function HomePage({params, searchParams}: {params: Promise<
     );
   }
   return query.original==="1" || query.stage || query.review
-    ? <WorldRoot locale={locale} projects={projects}>{fieldIndex()}</WorldRoot>
+    ? <WorldPreview locale={locale} projects={projects}>{fieldIndex()}</WorldPreview>
     : <AdventureRoot locale={locale} projects={projects} trails={surveyedTrails} initialTextEdition={query.text !== undefined} archive={fieldIndex(true)}>{fieldIndex(false, true)}</AdventureRoot>;
 }
