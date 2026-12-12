@@ -14,12 +14,18 @@ export default async function HomePage({params, searchParams}: {params: Promise<
   const items = portfolio.raw("openSource.items") as (Omit<Project, "id"> & {image:string})[];
   const projects = landmarks.map(landmark => ({...items.find(item => item.href === landmark.href)!, id: landmark.id}));
   const query=await searchParams;
-  function fieldIndex(showJourney = false) {
+  function fieldIndex(showJourney = false, aboutOnly = false) {
     return (
-      <section className="field-index">
-        <div className="index-heading"><small>{t("title")}</small><h1>Zack Shi</h1><p>{about("intro")}</p></div>
-        {showJourney && <ArchiveJourney heading={about("journey.heading")} items={about.raw("journey.items") as ArchiveJourneyItem[]} />}
-        <h2>{portfolio("openSource.title")}</h2>
+      <section className={`field-index${aboutOnly ? " field-index--about" : ""}`}>
+        <div className="index-heading">
+          {!aboutOnly && <small>{t("title")}</small>}
+          {showJourney || aboutOnly
+            ? <p className="index-heading__archive-kicker">{about("intro")}</p>
+            : <><h1>Zack Shi</h1><p>{about("intro")}</p></>}
+        </div>
+        {!aboutOnly && showJourney && <ArchiveJourney heading={about("journey.heading")} items={about.raw("journey.items") as ArchiveJourneyItem[]} />}
+        {aboutOnly ? <><h2>{t("contact")}</h2><ContactLinks /></> : <>
+        <h2 id="projects">{portfolio("openSource.title")}</h2>
         {projects.map((project, i) => <article key={project.id} className="field-work">
           <span className="entry-number">0{i + 1}</span>
           <div className="field-work__body">
@@ -33,12 +39,13 @@ export default async function HomePage({params, searchParams}: {params: Promise<
             </figure>
           </div>
         </article>)}
-        <h2>{t("contact")}</h2>
+        <h2 id="contact">{t("contact")}</h2>
         <ContactLinks />
+        </>}
       </section>
     );
   }
   return query.original==="1" || query.stage || query.review
     ? <WorldRoot locale={locale} projects={projects}>{fieldIndex()}</WorldRoot>
-    : <AdventureRoot locale={locale} projects={projects} trails={surveyedTrails} initialTextEdition={query.text !== undefined} archive={fieldIndex(true)}>{fieldIndex()}</AdventureRoot>;
+    : <AdventureRoot locale={locale} projects={projects} trails={surveyedTrails} initialTextEdition={query.text !== undefined} archive={fieldIndex(true)}>{fieldIndex(false, true)}</AdventureRoot>;
 }

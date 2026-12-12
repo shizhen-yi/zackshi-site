@@ -1,155 +1,60 @@
-/* Phase 4: 3-Plane 2.5D Scroll & Fine-Pointer Parallax Hero for Text Edition (?text=1) */
 .adv-text-hero {
   --px: 0;
   --py: 0;
   --scroll-p: 0;
   position: relative;
   width: 100%;
-  min-height: clamp(480px, 74svh, 740px);
+  min-height: clamp(500px, 76svh, 760px);
   display: grid;
   align-items: end;
   overflow: hidden;
-  border-bottom: 1px solid rgba(213, 182, 127, .3);
-  background: #060d0c;
+  border-bottom: 1px solid rgba(146, 230, 206, .32);
+  background: #081b21;
   isolation: isolate;
 }
-
-.adv-text-hero__stage {
-  position: absolute;
-  inset: -4%;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.adv-text-hero__layer {
-  position: absolute;
-  inset: 0;
-  will-change: transform;
-}
-
-.adv-text-hero__layer img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 54% 38%;
-}
-
-.adv-text-hero__layer--far {
-  transform: translate3d(
-    calc(var(--px) * -10px),
-    calc(var(--py) * -6px + var(--scroll-p) * 34px),
-    0
-  ) scale(1.03);
-}
-
-.adv-text-hero__layer--mid {
-  transform: translate3d(
-    calc(var(--px) * 18px),
-    calc(var(--py) * 10px + var(--scroll-p) * 72px),
-    0
-  ) scale(1.02);
-}
-
-.adv-text-hero__layer--mid img {
-  object-position: 86% 64%;
-}
-
-.adv-text-hero__layer--near {
-  transform: translate3d(
-    calc(var(--px) * 30px),
-    calc(var(--py) * 16px + var(--scroll-p) * 114px),
-    0
-  ) scale(1.04);
-}
-
-.adv-text-hero__layer--near img {
-  object-position: 50% 62%;
-}
-
-/* Calm feathered copy pocket on the left & bottom seam merge into reading body */
-.adv-text-hero__scrim {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 68% 82% at 18% 72%, rgba(5, 13, 12, .88) 0%, rgba(5, 13, 12, .52) 52%, rgba(5, 13, 12, 0) 86%),
-    linear-gradient(180deg, rgba(5, 11, 10, .28) 0%, rgba(5, 11, 10, .08) 44%, rgba(6, 10, 10, .94) 100%);
-}
-
-.adv-text-hero__copy {
-  position: relative;
-  z-index: 2;
-  width: min(100%, 1080px);
-  margin: 0 auto;
-  padding: clamp(54px, 10vh, 108px) clamp(24px, 6vw, 72px) clamp(42px, 6vh, 66px);
-  text-align: left;
-}
-
-.adv-text-hero__copy .adv-title__eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: #e2c286;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, .85);
-}
-
-.adv-text-hero__copy .adv-title__eyebrow::before {
-  content: "";
-  width: 20px;
-  height: 1.5px;
-  background: linear-gradient(90deg, #3de8c4, #e2c286);
-}
-
-.adv-text-hero__copy h1 {
-  margin: 14px 0 12px;
-  font: 500 clamp(44px, 6.4vw, 84px)/1.06 var(--font-display, "Noto Serif SC", serif);
-  letter-spacing: .02em;
-  color: #f4eee1;
-  text-shadow: 0 4px 28px rgba(3, 10, 9, .88);
-}
-
-.adv-text-hero__tagline {
-  margin: 0;
-  max-width: 520px;
-  font: 400 15px/1.8 var(--font-ui, "IBM Plex Sans", sans-serif);
-  color: #dad4c5 !important;
-  text-shadow: 0 2px 12px rgba(3, 10, 9, .88);
-}
-
-.adv-text-hero__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 24px;
-}
-
-.adv-text-hero__actions .adv-button {
-  margin-top: 0 !important;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  text-decoration: none;
-}
-
+.adv-text-hero__stage { position: absolute; inset: -4%; z-index: 0; pointer-events: none; }
+.adv-text-hero__layer { position: absolute; inset: 0; will-change: transform; }
+.adv-text-hero__layer img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 54% 38%; }
+.adv-text-hero__layer--far { transform: translate3d(calc(var(--px) * -10px), calc(var(--py) * -6px + var(--scroll-p) * 34px), 0) scale(1.03); }
+.adv-text-hero__layer--mid { transform: translate3d(calc(var(--px) * 18px), calc(var(--py) * 10px + var(--scroll-p) * 72px), 0) scale(1.02); }
+.adv-text-hero__layer--mid { opacity: .06; }
+.adv-text-hero__layer--mid img { object-position: 86% 64%; }
+.adv-text-hero__layer--near { transform: translate3d(calc(var(--px) * 30px), calc(var(--py) * 16px + var(--scroll-p) * 114px), 0) scale(1.04); }
+.adv-text-hero__layer--near { opacity: .1; }
+.adv-text-hero__layer--near img { object-position: 50% 62%; }
+.adv-text-hero__scrim { position: absolute; inset: 0; background:linear-gradient(90deg,#01191fcd,transparent 72%); }
+.adv-text-hero__copy { position: relative; z-index: 2; width: min(100%, 1120px); margin: 0 auto; padding: clamp(58px, 11vh, 116px) clamp(24px, 7vw, 88px) clamp(44px, 7vh, 72px); text-align: left; }
+.adv-text-hero__copy .adv-title__eyebrow { display: inline-flex; align-items: center; gap: 11px; color: #e9c788; font: 600 10px/1.2 var(--font-ui, sans-serif); letter-spacing: .23em; text-transform: uppercase; }
+.adv-text-hero__copy .adv-title__eyebrow::before { content: "✦"; color: #92e6ce; font-size: 12px; }
+.adv-text-hero__copy h1 { margin: 18px 0 12px; color: #f6f2df; font: 500 clamp(48px, 7vw, 88px)/1.06 var(--font-display, "Noto Serif SC", serif); letter-spacing: .02em; }
+.adv-text-hero__identity { margin: 0; color: #92e6ce; font: 500 16px/1.6 var(--font-ui, sans-serif); letter-spacing: .08em; }
+.adv-text-hero__tagline { max-width: 540px; margin: 8px 0 0; color: #f6f2df !important; font: 400 16px/1.8 var(--font-display, "Noto Serif SC", serif); }
+.adv-text-hero__nav { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 26px; }
+.adv-text-hero__nav a { color: #e9c788; font: 600 10px/1.3 var(--font-ui, sans-serif); letter-spacing: .16em; text-decoration: none; }
+.adv-text-hero__nav a::after { content: "  ◇"; color: #92e6ce; }
+.adv-text-hero__nav a:hover, .adv-text-hero__nav a:focus-visible { color: #f6f2df; text-decoration: underline; text-underline-offset: 5px; }
+.adv-text-hero__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.adv-text-hero__actions .adv-button { display: inline-flex; align-items: center; gap: 6px; margin-top: 0 !important; text-decoration: none; }
+.adv-text-fallback .index-heading__focus { color: #92e6ce; }
+.adv-text-fallback .index-heading__archive-kicker { max-width: 62ch; margin: 8px 0 0; color: #c6d8d2; font: 400 16px/1.8 var(--font-display, "Noto Serif SC", serif); }
+.adv-text-fallback .adv-fallback-content { color: #f6f2df; }
+.adv-text-fallback .adv-fallback-content .field-index { width: 100%; max-width: 820px; }
+.adv-text-fallback .adv-fallback-content .field-index h2 { color: #e9c788; font: 600 11px/1.4 var(--font-ui, sans-serif); letter-spacing: .18em; }
+.adv-text-fallback .adv-fallback-content .field-index p { color: #c6d8d2; font-size: 16px; line-height: 1.9; }
+.adv-text-fallback .adv-fallback-content .field-work { border-top-color: rgba(146, 230, 206, .25); }
+.adv-text-fallback .adv-fallback-content .field-work h3 a { color: #f6f2df; }
+.adv-text-fallback .adv-fallback-content .field-work h3 a:hover { color: #92e6ce; }
+.adv-text-fallback .adv-fallback-content .field-work__plate { border-color: rgba(146, 230, 206, .3); border-radius: 0; }
+.adv-text-fallback .adv-fallback-content .adv-journey__item { border-inline-start-color: rgba(146, 230, 206, .45); }
+.adv-text-fallback .adv-fallback-content .adv-journey__item::before { background: #e9c788; }
+.adv-text-fallback .adv-fallback-content .adv-journey__date { color: #e9c788; }
+.adv-text-fallback .adv-fallback-content .adv-journey__summary { color: #c6d8d2; }
 @media (max-width: 720px) {
-  .adv-text-hero {
-    min-height: clamp(380px, 62svh, 520px);
-  }
-  .adv-text-hero__copy {
-    padding: 46px 22px 34px;
-  }
-  .adv-text-hero__copy h1 {
-    font-size: clamp(38px, 11vw, 56px);
-  }
-  .adv-text-hero__actions {
-    flex-direction: column;
-    max-width: 280px;
-  }
+  .adv-text-hero { min-height: clamp(440px, 70svh, 600px); }
+  .adv-text-hero__copy { padding: 48px 22px 36px; }
+  .adv-text-hero__copy h1 { font-size: clamp(42px, 13vw, 64px); }
+  .adv-text-hero__tagline { font-size: 15px; }
+  .adv-text-hero__actions { flex-direction: column; align-items: flex-start; }
+  .adv-text-fallback .adv-fallback-content .field-index p { font-size: 15px; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .adv-text-hero__layer {
-    will-change: auto;
-    transform: none !important;
-  }
-}
+@media (prefers-reduced-motion: reduce) { .adv-text-hero__layer { will-change: auto; transform: none !important; } }

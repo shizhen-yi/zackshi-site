@@ -18,7 +18,7 @@ export type TextParallaxHeroProps = {
 /**
  * 3-plane 2.5D scroll + fine-pointer parallax hero for the Text Edition (?text=1).
  * Drop-in asset slots:
- *   - /images/adventure/text-hero-far.webp   (z-scene opaque backdrop)
+ *   - /images/adventure/starwing-valley.webp (z-scene opaque backdrop)
  *   - /images/adventure/text-hero-mid.webp   (z-mid transparent shrine arch)
  *   - /images/adventure/text-hero-near.webp  (z-near transparent foliage frame)
  */
@@ -147,9 +147,9 @@ export function TextParallaxHero({
   return (
     <header ref={heroRef} className="adv-text-hero">
       <div className="adv-text-hero__stage" aria-hidden="true">
-        <div className="adv-text-hero__layer adv-text-hero__layer--far" data-asset-slot="text-hero-far">
+        <div className="adv-text-hero__layer adv-text-hero__layer--far" data-asset-slot="starwing-valley">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/images/adventure/text-hero-far.webp" alt="" />
+          <img src="/images/adventure/starwing-valley.webp" alt="" />
         </div>
         <div className="adv-text-hero__layer adv-text-hero__layer--mid" data-asset-slot="text-hero-mid">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -167,7 +167,15 @@ export function TextParallaxHero({
           {`${worldHeading} / ${isZh ? "文字版" : "TEXT EDITION"}`}
         </div>
         <h1 ref={headingRef} tabIndex={-1}>{worldName}</h1>
+        <p className="adv-text-hero__identity">
+          {isZh ? "师贞祎 · 华为 AI 产品经理" : "Zack Shi · AI Product Manager at Huawei"}
+        </p>
         <p className="adv-text-hero__tagline">{tagline}</p>
+        <nav className="adv-text-hero__nav" aria-label={isZh ? "快速前往" : "Jump to section"}>
+          <a href="#journey">{isZh ? "经历" : "EXPERIENCE"}</a>
+          <a href="#projects">{isZh ? "作品" : "WORKS"}</a>
+          <a href="#contact">{isZh ? "联系" : "CONTACT"}</a>
+        </nav>
         {errorMessage && <p className="adv-error" role="alert">{errorMessage}</p>}
         <div className="adv-text-hero__actions">
           <a

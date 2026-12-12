@@ -12,7 +12,7 @@ export type ArchiveJourneyProps = {
 
 export function ArchiveJourney({heading, items}: ArchiveJourneyProps) {
   return (
-    <section className="adv-journey" aria-label={heading}>
+    <section id="journey" className="adv-journey" aria-label={heading}>
       <h2 className="adv-journey__title">{heading}</h2>
       <ol className="adv-journey__list">
         {items.map((item) => (
