@@ -17,7 +17,7 @@ const shinLength = .458;
 
 // Loft closed cross-sections along an anatomical centre line. Shared vertices
 // keep the shoulder, neck and muzzle smooth under the field's raking light.
-function loft(sections: readonly Slice[], hide: Hide, rows=28, ribs=26) {
+function loft(sections: readonly Slice[], hide: Hide, rows=28, ribs=26, darkenLimb=false) {
   const path=new THREE.CatmullRomCurve3(sections.map(([y,z])=>new THREE.Vector3(0,y,z)));
   const positions: number[]=[], colors: number[]=[], uv: number[]=[], indices: number[]=[];
   const axis=new THREE.Vector3(1,0,0);
@@ -38,6 +38,7 @@ function loft(sections: readonly Slice[], hide: Hide, rows=28, ribs=26) {
       const band=THREE.MathUtils.smoothstep(Math.sin(t*37 + sin*sin*5 + .71*Math.sin(t*21)),.02,.97);
       const saddle=THREE.MathUtils.smoothstep(Math.abs(cos),.22,.77)*(1-THREE.MathUtils.smoothstep(sin,.63,.97));
       tint.copy(hide.belly).lerp(hide.back,top).lerp(hide.stripe,band*top*(.33+.36*saddle));
+      if (darkenLimb) tint.lerp(hide.back,.23+.65*t);
       tint.toArray(colors,colors.length);
       uv.push(t,v);
       if(row&&rib){
@@ -71,7 +72,7 @@ function surface(positions: number[],colors: number[],uv: number[],indices: numb
 }
 
 function tintedOval(color: string,x: number,y: number,z: number,sx: number,sy: number,sz: number) {
-  const geometry=new THREE.SphereGeometry(1,16,10).scale(sx,sy,sz).translate(x,y,z);
+  const geometry=new THREE.SphereGeometry(1,12,8).scale(sx,sy,sz).translate(x,y,z);
   const tint=new THREE.Color(color);
   const colors=new Float32Array(geometry.attributes.position.count*3);
   for(let i=0;i<colors.length;i+=3)tint.toArray(colors,i);
@@ -79,28 +80,52 @@ function tintedOval(color: string,x: number,y: number,z: number,sx: number,sy: n
   return geometry;
 }
 
-// The horn roots sit below the brow to keep the seam inside the skull.
+// Each scute starts under the hide. The raised spine tapers to a horn-coloured lip.
+function scute(x: number, y: number, z: number, size: number, roll = 0) {
+  const geometry=new THREE.SphereGeometry(1,12,9).rotateX(Math.PI/2);
+  const point=geometry.attributes.position;
+  const colors=new Float32Array(point.count*3);
+  const tone=new THREE.Color(), edge=new THREE.Color('#e0a051');
+  for(let i=0;i<point.count;i++){
+    const u=point.getX(i), v=point.getY(i), t=point.getZ(i)*.5+.5;
+    const width=.171*(1-.65*t);
+    const rise=-.083+.199*t*t;
+    // Narrow the lip and camber the base around the shoulders.
+    point.setXYZ(i,u*width,rise+v*.059-.108*u*u,.397*t-.151-.05*u*u);
+    tone.set(v>.65?'#273c4c':'#0b1927').lerp(edge,THREE.MathUtils.smoothstep(t,.81,.995));
+    tone.multiplyScalar(v<0?.51:1).toArray(colors,3*i);
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  return geometry.scale(size,size,size).rotateZ(roll).translate(x,y,z);
+}
+
 function horn(side: number, hide: Hide) {
   const path=[
-    new THREE.Vector3(side*.095,.105,-.365),
-    new THREE.Vector3(side*.135,.205,-.342),
-    new THREE.Vector3(side*.235,.305,-.255),
-    new THREE.Vector3(side*.365,.382,-.105),
-    new THREE.Vector3(side*.455,.405,.075),
-    new THREE.Vector3(side*.478,.365,.205),
+    new THREE.Vector3(side*.060,.098,-.138),
+    new THREE.Vector3(side*.082,.181,-.149),
+    new THREE.Vector3(side*.124,.264,-.137),
+    new THREE.Vector3(side*.205,.353,-.065),
+    new THREE.Vector3(side*.293,.403,.070),
+    new THREE.Vector3(side*.371,.426,.209),
+    new THREE.Vector3(side*.423,.415,.353),
+    new THREE.Vector3(side*.449,.435,.46),
   ];
-  const radii=[.105,.102,.082,.061,.034,.006], rings=6;
+  const radii=[.090,.104,.09,.073,.057,.041,.022,.002], rings=12;
   const positions:number[]=[], colors:number[]=[], uv:number[]=[], indices:number[]=[];
-  const tint=new THREE.Color(), rim=new THREE.Color('#c99b4f');
+  const tint=new THREE.Color(), base=new THREE.Color('#101a1b'), rim=new THREE.Color('#e8ad54');
   for(let row=0;row<path.length;row++){
     const tangent=new THREE.Vector3().subVectors(path[Math.min(path.length-1,row+1)],path[Math.max(0,row-1)]).normalize();
-    const ref=Math.abs(tangent.y)>.9?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0);
+    const ref=new THREE.Vector3(1,0,0);
     const b1=new THREE.Vector3().crossVectors(tangent,ref).normalize();
     const b2=new THREE.Vector3().crossVectors(tangent,b1).normalize();
     for(let rib=0;rib<rings;rib++){
       const a=rib/rings*tau, c=Math.cos(a), s=Math.sin(a);
       positions.push(path[row].x+(b1.x*c+b2.x*s)*radii[row],path[row].y+(b1.y*c+b2.y*s)*radii[row],path[row].z+(b1.z*c+b2.z*s)*radii[row]);
-      tint.copy(hide.back).lerp(hide.stripe,.18+.28*row/(path.length-1)).lerp(rim,THREE.MathUtils.smoothstep(row/(path.length-1),.58,1));
+      const u=row/(path.length-1);
+      tint.copy(base).lerp(hide.back,.28+u*.22)
+        .lerp(hide.stripe,.12+.18*u).lerp(rim,THREE.MathUtils.smoothstep(u,.52,1));
+      tint.multiplyScalar(.83+.17*Math.cos(a*4));
       tint.toArray(colors,colors.length); uv.push(rib/rings,row/(path.length-1));
       if(row){const a0=(row-1)*rings+rib,b=(row-1)*rings+(rib+1)%rings,c0=row*rings+rib,d=row*rings+(rib+1)%rings;indices.push(a0,b,c0,b,d,c0);}
     }
@@ -112,7 +137,7 @@ function horn(side: number, hide: Hide) {
 }
 
 function softEar(side: number) {
-  const geometry=new THREE.SphereGeometry(1,12,8).scale(.115,.045,.155).rotateY(side*.22).translate(side*.145,.17,.075);
+  const geometry=new THREE.SphereGeometry(1,12,8).scale(.066,.039,.165).rotateY(side*.81).rotateZ(side*.32).translate(side*.188,.138,-.009);
   const colors=new Float32Array(geometry.attributes.position.count*3), tint=new THREE.Color('#41645e');
   for(let i=0;i<colors.length;i+=3)tint.toArray(colors,i);
   geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
@@ -139,13 +164,13 @@ function grazerMaterial() {
         float fiber=sin(nap+2.1*sin(vHide.z*38.-vHide.y*41.))*detail;
         float fleck=sin(vHide.z*58.+vHide.x*19.)*sin(vHide.y*83.-vHide.z*24.+vHide.x*35.);
         float undercoat=.5+.5*sin(vHide.z*11.-vHide.y*16.+2.*sin(vHide.x*19.+vHide.z*8.));
-        float hideRelief=(.6*fiber+.4*fleck*detail)*.00115;
+        float hideRelief=(.6*fiber+.4*fleck*detail)*.00052;
         diffuseColor.rgb*=.81+.17*undercoat+.06*fiber+.054*fleck*detail;
         diffuseColor.rgb*=mix(vec3(.93,1.,1.01),vec3(1.11,1.04,.88),undercoat);
-        float backArmor=smoothstep(.14,.62,vHide.y)*(1.-smoothstep(.58,1.12,abs(vHide.x)));
+        float backArmor=smoothstep(1.03,1.28,vHide.y);
         float scaleGlint=.5+.5*sin(vHide.z*31.+vHide.x*9.+sin(vHide.y*17.));
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.105,.125),backArmor*.30);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.31,.30),scaleGlint*.10*backArmor);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.009,.017,.026),backArmor*.13);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.31,.30),scaleGlint*.016*backArmor);
       `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         roughnessFactor=.66+.14*undercoat-.055*fiber;
       `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
@@ -180,11 +205,11 @@ export function createCanopyGrazers(
     vertexColors:true,roughness:.72,envMapIntensity:.34,
   });
   const eyes=combine([-1,1].flatMap(side=>[
-    tintedOval('#171c19',side*.021,.020,-.569,.008,.006,.006),
-    tintedOval('#263630',side*.131,.073,-.235,.026,.036,.050),
-    tintedOval('#af975c',side*.152,.074,-.245,.009,.025,.033),
-    tintedOval('#172628',side*.160,.075,-.251,.006,.021,.012),
-    tintedOval('#dedec6',side*.164,.082,-.255,.002,.005,.004),
+    tintedOval('#171c19',side*.039,.027,-.549,.008,.006,.006),
+    tintedOval('#263630',side*.137,.067,-.247,.029,.037,.051),
+    tintedOval('#af975c',side*.159,.068,-.254,.009,.025,.033),
+    tintedOval('#172628',side*.167,.069,-.26,.006,.021,.012),
+    tintedOval('#dedec6',side*.171,.076,-.264,.002,.005,.004),
   ]));
   const habitats=[
     {x:-4.8,z:13.0,scale:1.22,veins:'#194b55',backs:'#273641'},
@@ -198,12 +223,25 @@ export function createCanopyGrazers(
     animal.scale.setScalar(scale);
     animal.userData.dynamicShadow=true;
     animal.userData.shadowEnvelope={min:[-.78,-.19,-1.76],max:[.78,1.94,1.46]};
-    const hide={back:new THREE.Color(backs),belly:new THREE.Color('#c9bda1'),stripe:new THREE.Color(veins)};
-    const body=new THREE.Mesh(combine([loft([
-      [1.19,-.87,.104,.111],[1.18,-.72,.161,.168],[1.135,-.53,.232,.235],
-      [1.055,-.31,.331,.296],[.982,.02,.318,.270],[1.012,.30,.283,.238],
-      [1.07,.51,.254,.216],[1.078,.63,.165,.155],[1.058,.70,.064,.07],
-    ],hide,46,38)]),hideMaterial);
+    const hide={back:new THREE.Color(backs),belly:new THREE.Color('#bdb296'),stripe:new THREE.Color(veins)};
+    const torso=loft([
+      [1.19,-.74,.088,.079],[1.19,-.62,.173,.159],[1.15,-.48,.263,.24],
+      [1.047,-.31,.353,.351],[1.006,-.10,.365,.322],[1.00,.125,.288,.257],
+      [1.028,.295,.307,.284],[1.04,.465,.282,.263],[1.052,.598,.188,.188],[1.045,.69,.064,.07],
+    ],hide,44,36);
+    // Sweep the shoulder scales down the ribcage. All plates share the body's draw.
+    const body=new THREE.Mesh(combine([
+      torso,
+      scute(0,1.355,-.455,.96),scute(0,1.358,-.28,1.1),
+      scute(0,1.302,-.077,1.04),scute(0,1.265,.106,.87),
+      scute(0,1.295,.265,.75),scute(0,1.285,.4,.63),
+      ...[-1,1].flatMap(side=>[
+        scute(side*.208,1.285,-.34,1.16,-side*.76),
+        scute(side*.23,1.233,-.167,1.08,-side*.85),
+        scute(side*.338,1.125,-.267,1.04,-side*1.3),
+        scute(side*.187,1.186,.014,.83,-side*.89),
+      ]),
+    ]),hideMaterial);
     body.name='GrazerBody';
     body.castShadow=body.receiveShadow=true;
     animal.add(body);
@@ -213,7 +251,7 @@ export function createCanopyGrazers(
     head.position.set(0,1.175,-.72);
     const skull=loft([
       [-.020,-.518,.012,.025],[-.013,-.483,.082,.049],[.012,-.367,.103,.065],
-      [.048,-.249,.138,.111],[.057,-.129,.146,.123],[.039,.026,.14,.122],
+      [.048,-.249,.15,.119],[.057,-.129,.177,.152],[.039,.026,.156,.144],
       [.012,.18,.118,.099],[.00,.242,.049,.044],
     ],hide,42,34);
     const jaw=loft([
@@ -225,7 +263,7 @@ export function createCanopyGrazers(
       face.push(
         horn(side,hide),
         tintedOval('#293d33',side*.064,.019,-.466,.013,.009,.022),
-        tintedOval('#4d6050',side*.112,.091,-.242,.029,.017,.074),
+        tintedOval('#16272f',side*.092,.141,-.181,.074,.037,.136),
       );
     }
     const muzzle=new THREE.Mesh(combine(face),hideMaterial);
@@ -234,8 +272,8 @@ export function createCanopyGrazers(
     // believable grazing-animal profile instead of a painted-on face.
     const ears=[-1,1].map(softEar);
     const faceDetails=combine([
-      tintedOval('#b39a78',0,.005,-.505,.074,.049,.050),
-      tintedOval('#4b4138',0,.015,-.548,.043,.028,.027),
+      tintedOval('#4b4035',0,.001,-.484,.084,.057,.055),
+      tintedOval('#1a292a',0,.017,-.518,.078,.04,.037),
       ...ears,
     ]);
     head.add(muzzle,new THREE.Mesh(faceDetails,faceDetailMaterial),new THREE.Mesh(eyes,eyeMaterial));
@@ -251,15 +289,16 @@ export function createCanopyGrazers(
     // The legs share the shape and hide palette of their animal. Each mesh
     // still has its own pose and contact state for the walking animation.
     const upperLeg=loft([
-      [.12,0,.068,.084],[.025,0,.134,.140],[-.124,.005,.108,.118],
-      [-.28,.015,.071,.078],[-foreLength-.027,0,.055,.051],
-    ],hide,32,30);
+      [.208,0,.071,.088],[.095,0,.142,.167],[-.042,0,.155,.165],[-.172,.005,.126,.131],
+      [-.306,.009,.083,.093],[-foreLength,0,.075,.074],[-foreLength-.038,0,.051,.049],
+    ],hide,27,24,true);
     const lowerLeg=combine([loft([
-      [.043,0,.050,.052],[-.061,.007,.055,.052],[-.27,.021,.041,.041],
-      [-shinLength+.060,-.028,.054,.060],[-shinLength+.017,-.039,.055,.071],
-    ],tendon,30,28),
-      tintedOval('#2c3b32',0,-shinLength+.031,-.044,.078,.052,.112),
-      tintedOval('#42534b',0,-shinLength+.010,-.105,.060,.026,.082)]);
+      [.037,0,.056,.057],[-.045,.007,.077,.074],[-.137,.017,.07,.075],[-.27,.014,.047,.05],
+      [-shinLength+.060,-.028,.065,.069],[-shinLength+.017,-.039,.067,.080],
+    ],tendon,25,22,true),
+      tintedOval('#4b5048',0,0,0,.076,.076,.076),
+      tintedOval('#172a2b',0,-shinLength+.031,-.044,.091,.060,.124),
+      tintedOval('#1e2e2d',0,-shinLength+.018,-.106,.078,.047,.077)]);
     // The four copies of each limb share geometry and material. Their local
     // joint transforms still come from the planted-foot solver below.
     const legBatch=(geometry: THREE.BufferGeometry,name:string)=>{

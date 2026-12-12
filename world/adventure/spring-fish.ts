@@ -4,11 +4,11 @@ import {livingCrest,type LivingSignal} from './living-signal';
 
 function fishGeometry() {
   const positions: number[] = [], indices: number[] = [], colors: number[] = [];
-  const segments = 16, sides = 10;
+  const segments = 14, sides = 9;
   // Keep the shoal warm underneath, but give the upper silhouette the same
   // ink-stone / deep-teal register as Starwing's armour.
-  const back = new THREE.Color('#172d39'), flank = new THREE.Color('#356b69');
-  const belly = new THREE.Color('#b7ab76'), stripe = new THREE.Color('#567d72');
+  const back = new THREE.Color('#0c202b'), flank = new THREE.Color('#285b5d');
+  const belly = new THREE.Color('#8f8660'), stripe = new THREE.Color('#3d7770');
   const tint = new THREE.Color();
   for (let i=0;i<=segments;i++) {
     const u = i/segments;
@@ -16,7 +16,8 @@ function fishGeometry() {
     for (let j=0;j<=sides;j++) {
       const v = j/sides, angle = v*2*Math.PI;
       const side = Math.cos(angle), upper = Math.sin(angle);
-      positions.push(side*body*.112,upper*body*.096,u*.51-.29);
+      const dorsal = Math.max(0,upper) * Math.sin(Math.PI*u) * .016;
+      positions.push(side*body*.112,upper*body*.096+dorsal,u*.51-.29);
       const shine = .72+.28*Math.sin(u*18.+upper*4.)**2;
       const lateral = (1-THREE.MathUtils.smoothstep(Math.abs(upper+.09),.08,.35))*
         THREE.MathUtils.smoothstep(u,.15,.31)*(1-THREE.MathUtils.smoothstep(u,.81,.94));
@@ -39,8 +40,11 @@ function fishGeometry() {
       if(i)for(const v of [n,n+1])indices.push(v-3,v-2,v,v-2,v+1,v);
     }
   };
-  fin([[0,.043,.105,0,.065,.11],[0,.062,.05,0,.108,.015],
-    [0,.06,-.01,0,.129,-.075],[0,.05,-.1,0,.12,-.168],[0,.018,-.225,0,.048,-.194]]);
+  // One continuous rayed fin. The three longer spines lean back toward the tail.
+  fin([[0,.04,.112,0,.055,.112],[0,.065,.084,.002,.142,.018],
+    [0,.079,.054,0,.123,.014],[0,.081,.001,0,.165,-.078],
+    [0,.067,-.041,.002,.128,-.08],[0,.06,-.090,0,.143,-.172],
+    [0,.054,-.126,0,.105,-.169],[0,.021,-.212,0,.046,-.209]]);
   fin([[0,.026,-.214,.003,.114,-.477],[0,.019,-.236,.016,.066,-.444],
     [0,.01,-.248,.019,.027,-.401],[0,0,-.256,.017,0,-.365],
     [0,-.012,-.248,.01,-.026,-.402],[0,-.02,-.236,0,-.062,-.449],[0,-.026,-.214,-.012,-.101,-.477]]);

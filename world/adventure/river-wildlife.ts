@@ -33,12 +33,12 @@ function swiftGeometry() {
       const span = row / rows;
       for (let column = 0; column <= columns; column += 1) {
         const chord = column / columns;
-        const trailing = Math.pow(1 - span, .72) * (.36 + .018 * Math.sin(span * 31.)) + .009;
+        const trailing = Math.pow(1 - span, .72) * (.36 + .018 * Math.sin(span * 31.) + (row%2 && row>4 ? .082 : 0)) + .009;
         const sweep = -.24 + .81 * Math.pow(span, 1.42) - .18 * Math.sin(span * Math.PI);
         positions.push(side * (.028 + 1.27 * span),
           .05 + .16 * span + .042 * Math.sin(Math.PI * chord) * (1 - span),
           sweep + chord * trailing);
-        paint.copy(deep).lerp(jade, column===2||column===3?.95:.035);
+        paint.copy(deep).lerp(jade, column===2||column===3?.77:.035);
         const bar=Math.max(0,1-13*Math.abs(span-.44-.24*chord));
         paint.lerp(gold, .58*bar+.95*THREE.MathUtils.smoothstep(span,.82,1));
         paint.toArray(colors, colors.length);
@@ -51,8 +51,16 @@ function swiftGeometry() {
     }
     const tail = positions.length / 3;
     positions.push(0,0,.13, side*.065,.014,.29, side*.22,-.025,.59, side*.034,0,.43);
-    for (let i = 0; i < 4; i += 1) {ink.toArray(colors, colors.length); uv.push(0,0);}
+    for (let i = 0; i < 4; i += 1) {
+      (i===2 ? gold : ink).toArray(colors, colors.length);
+      uv.push(0,0);
+    }
     indices.push(tail, tail + 1, tail + 2, tail, tail + 2, tail + 3);
+    // Paired swept plumes lie flat in flight.
+    const crest=positions.length/3;
+    positions.push(side*.02,.105,-.36,side*.054,.092,-.303,side*.098,.168,-.159,side*.024,.129,-.274);
+    for(const tone of [deep,ink,gold,deep]){tone.toArray(colors,colors.length);uv.push(0,0);}
+    indices.push(crest,crest+1,crest+3,crest+1,crest+2,crest+3);
   }
   const wings = new THREE.BufferGeometry();
   wings.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -62,8 +70,8 @@ function swiftGeometry() {
   wings.computeVertexNormals();
   return join([
     wings,
-    tint(new THREE.SphereGeometry(1, 10, 6).scale(.078,.072,.34).translate(0,.045,-.015),'#183b45'),
-    tint(new THREE.SphereGeometry(1, 9, 6).scale(.061,.058,.095).translate(0,.068,-.325),'#326b74'),
+    tint(new THREE.SphereGeometry(1, 10, 6).scale(.078,.072,.34).translate(0,.045,-.015),'#102632'),
+    tint(new THREE.SphereGeometry(1, 9, 6).scale(.061,.058,.095).translate(0,.068,-.325),'#1f484e'),
     tint(new THREE.ConeGeometry(.024,.14,8).rotateX(-Math.PI/2).translate(0,.057,-.404),'#d49a55'),
     ...[-1,1].map(side=>tint(
       new THREE.SphereGeometry(1,6,4).scale(.015,.014,.012).translate(side*.048,.087,-.352),
@@ -181,8 +189,12 @@ export function buildBankSkippers(parent: THREE.Group, ground: (x:number,z:numbe
     detail=1,yaw=0,segments=8)=>surface(new THREE.SphereGeometry(1,segments,Math.round(segments*.64))
       .scale(rx,ry,rz).rotateY(yaw).translate(x,y,z),color,detail);
   const parts = [
-    oval(0,.239,.026,.224,.157,.327,'#16343b',1,0,14),
-    oval(0,.248,-.213,.201,.123,.19,'#244e50',1,0,14),
+    oval(0,.239,.026,.224,.157,.327,'#102d34',1,0,14),
+    oval(0,.248,-.213,.201,.123,.19,'#1d4749',1,0,14),
+    // A low dorsal keel gives the bank skipper a plated back instead of a
+    // single inflated oval, while remaining part of the same joined mesh.
+    oval(0,.382,-.015,.102,.026,.228,'#285b56',1,0,10),
+    oval(0,.399,-.026,.052,.010,.168,'#9a6b36',0,0,8),
   ];
   for (const s of [-1,1]) {
     const shoulder=new THREE.Vector3(s*.133,.22,-.126), wrist=new THREE.Vector3(s*.177,.061,-.205);
@@ -196,8 +208,8 @@ export function buildBankSkippers(parent: THREE.Group, ground: (x:number,z:numbe
       surface(joint,'#46756b'),
       oval(s*.175,.041,-.206,.055,.023,.068,'#a87337'),
       oval(s*.115,.316,-.214,.071,.074,.124,'#132e32',1,-s*.19,10),
-      oval(s*.145,.338,-.297,.041,.04,.029,'#e99735',0,-s*.65,10),
-      oval(s*.158,.339,-.313,.033,.015,.012,'#070f12',0,-s*.65),
+      oval(s*.145,.338,-.297,.033,.032,.024,'#d08f3b',0,-s*.65,10),
+      oval(s*.158,.339,-.313,.026,.012,.010,'#070f12',0,-s*.65),
       oval(s*.155,.35,-.325,.007,.007,.006,'#fff4cd',0,0,5),
       oval(s*.056,.291,-.38,.01,.006,.009,'#102425',0,0,5),
     );
@@ -233,6 +245,8 @@ export function buildBankSkippers(parent: THREE.Group, ground: (x:number,z:numbe
           float ridge=abs(abs(hide.x)-.115+.07*hide.z+.012*sin(22.*hide.z));
           float band=(1.-smoothstep(.005,.022,ridge))*smoothstep(.302,.365,hide.y);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.54,.27,.066),band*detail);
+          float keel=smoothstep(.33,.39,hide.y)*(1.-smoothstep(.06,.16,abs(hide.x))) * smoothstep(-.25,.12,hide.z);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.20,.19),keel*.42*detail);
           float lip=hide.y-.232+.38*hide.x*hide.x;
           float jaw=detail*(1.-smoothstep(-.31,-.164,hide.z));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.59,.45,.21),jaw*(1.-smoothstep(-.022,0.,lip)));

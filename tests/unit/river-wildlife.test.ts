@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {expect, test} from 'vitest';
 import {buildBankSkippers, buildRiverSwifts} from '../../world/adventure/river-wildlife';
+import {createSpringFish} from '../../world/adventure/spring-fish';
+import {createCanopyGrazers} from '../../world/adventure/canopy-grazer';
 import {CANOPY_SPRINGS, RIVER_FORKS} from '../../world/adventure/terrain';
 
 function pose(mesh: THREE.InstancedMesh, index: number) {
@@ -8,6 +10,21 @@ function pose(mesh: THREE.InstancedMesh, index: number) {
   mesh.getMatrixAt(index, matrix);
   return new THREE.Vector3().setFromMatrixPosition(matrix);
 }
+
+test('every wildlife vertex has a matching colour and normal before instanced drawing', () => {
+  const scene = new THREE.Group(), clock = {value: 0};
+  buildRiverSwifts(scene, clock);
+  buildBankSkippers(scene, () => 0);
+  createCanopyGrazers(scene, () => 0);
+  scene.add(createSpringFish(clock, [], () => -1).root);
+  scene.traverse(object => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const {position, color, normal} = object.geometry.attributes;
+    expect(color.count, object.name).toBe(position.count);
+    expect(normal.count, object.name).toBe(position.count);
+    object.geometry.dispose();
+  });
+});
 
 test('a close walker changes only the local low flock, after the landing', () => {
   const group = new THREE.Group(), reference = new THREE.Group();
