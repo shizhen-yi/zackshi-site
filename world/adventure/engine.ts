@@ -1118,7 +1118,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   }
   clearSonar();clearInput();
   landingEye.copy(camera.position);landingAim.copy(smoothLook);
-  flight=new ValleyFlight(player.position,valley?Math.PI:yaw,found,valley?.point);flight.summon();
+  flight=new ValleyFlight(player.position,valley?Math.PI:yaw,found,valley?.point,playerGround);flight.summon();
   overlook?.aim(nextObjective(LOOKOUT,found));
   mount.settle(flight,playerGround);
   options.onFlight?.(flight.readout());audio.play('scan');
@@ -1208,7 +1208,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   clearSonar();
   if(journey)cancelJourney();
   const startPlayer={x:player.position.x,y:player.position.y,z:player.position.z};
-  const endPlayer=stationApproach(place);
+  const endPlayer=stationApproach(place,playerGround);
   const startCamera={x:camera.position.x,y:camera.position.y,z:camera.position.z};
   const startTarget={x:smoothLook.x,y:smoothLook.y,z:smoothLook.z};
   const distance=Math.hypot(endPlayer.x-startPlayer.x,endPlayer.z-startPlayer.z);

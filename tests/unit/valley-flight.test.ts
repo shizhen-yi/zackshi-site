@@ -76,6 +76,18 @@ describe('ValleyFlight', () => {
     expect(Math.cos(ride.yaw-STATION_HEADING[place.id])).toBeCloseTo(1);
   });
 
+  it('sets the touchdown on the walking surface at the actual dismount point', () => {
+    const place=PLACES.find(p=>p.id==='virtualpad')!;
+    const ground=(x:number,z:number)=>x*.01+z*.02;
+    const ride=new ValleyFlight(new Vector3(place.x,1,place.z+8),.52,empty,undefined,ground);
+    advance(ride,FLIGHT.lift+.2);
+    expect(ride.landAtStation()).toBe(place.id);
+    const {x,z}=ride.touchdown;
+    expect(ride.touchdown.y).toBe(ground(x,z));
+    advance(ride,5);
+    expect(ride.position).toEqual(ride.touchdown);
+  });
+
   it('ignores a landing outside the station radius and during a recall', () => {
     const ride=new ValleyFlight(new Vector3(0,0,20),0);
     advance(ride,FLIGHT.lift+.2);

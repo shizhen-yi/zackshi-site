@@ -18,10 +18,10 @@ export const STATION_HEADING:Record<PlaceId,number> = {
   virtualpad:4.18, zhiji:6.1, painbomber:6, beacon:0,
 };
 
-export function stationApproach(place:Point & {id:PlaceId}) {
+export function stationApproach(place:Point & {id:PlaceId}, groundHeight:typeof terrainHeight) {
   const yaw=STATION_HEADING[place.id];
   const x=place.x+6.5*Math.sin(yaw), z=place.z+6.5*Math.cos(yaw);
-  return new Vector3(x,terrainHeight(x,z),z);
+  return new Vector3(x,groundHeight(x,z),z);
 }
 
 // At tree height the rim is circular. Above the canopy its northern half
@@ -80,7 +80,7 @@ export class ValleyFlight {
   // Passing a different station never changes the selected bearing.
   private objective:FlightReadout['objective'];
 
-  constructor(start:Vector3, readonly initialYaw:number, found:ReadonlySet<string>=new Set(), home?:Vector3) {
+  constructor(start:Vector3, readonly initialYaw:number, found:ReadonlySet<string>=new Set(), home?:Vector3, private readonly groundHeight=terrainHeight) {
     this.objective=nextObjective(start,found);
     this.position=start.clone();
     this.origin=start.clone();
@@ -125,7 +125,7 @@ export class ValleyFlight {
     const place=this.stationInReach();
     if (!place) return;
     this.guide=undefined;
-    this.destination={id:place.id,point:stationApproach(place)};
+    this.destination={id:place.id,point:stationApproach(place,this.groundHeight)};
     this.recall=true;
     return place.id;
   }
