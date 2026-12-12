@@ -1,0 +1,21 @@
+.adventure-root .adv-summon,.adv-flight-keys {
+  position:absolute; display:flex; align-items:center; gap:12px;
+  color:#fff4cd; font:500 14px/1.5 var(--font-ui); letter-spacing:.08em;
+  background:linear-gradient(100deg,#061a20ec,#153136b5);
+  border:1px solid #debd7b96; box-shadow:0 6px 24px #04111e38;
+}
+.adventure-root .adv-summon {bottom:76px;left:34px;padding:9px 15px;cursor:pointer;border-radius:2px}
+.adv-summon svg {width:29px;color:#eec781}
+.adv-summon kbd,.adv-flight-keys kbd {font:12px var(--font-ui);padding:2px 5px;border:1px solid #ddbf7c99}
+.adv-summon:is(:hover,:focus-visible) {color:white;border-color:#f9df99;background:#16454a}
+.adv-summon:disabled {opacity:.5;cursor:default}
+.adv-air {text-shadow:0 1px 5px #000,0 1px 12px #0008;color:#fff4d0;letter-spacing:.15em;font:13px/1.7 var(--font-ui)}
+.adv-air strong {display:block;color:#fffdf3;font:500 24px/1.7 var(--font-display)}
+.adv-air small {font:14px var(--font-ui);font-variant-numeric:tabular-nums}
+.adv-flight-keys {bottom:34px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:12px 24px;font-size:12px;gap:22px;border-width:1px 0}
+.adventure-root.is-inspection-open>.adv-summon {visibility:hidden}
+@media(min-width:801px) and (pointer:fine){
+  .adv-controls span:last-child {display:none}
+  .adv-hud__mission .adv-storyline {max-width:23em}
+  .adv-hud__mission .adv-storyline__prompt {color:#ffe1a1}
+}

@@ -1,0 +1,48 @@
+import * as THREE from 'three';
+import {explorerBone} from './explorer-gait';
+
+/** Add the riding pose after the mixer's idle clip. Restore the sampled
+ * pose before its next update, even when an animation track is constant. */
+export function createRidingPose(model:THREE.Object3D){
+  const poses:{bone:THREE.Object3D; base:THREE.Quaternion; delta:THREE.Quaternion}[]=[];
+  const add=(name:string, rotation:THREE.Euler)=>{
+    const bone=explorerBone(model,name);
+    if(bone)poses.push({bone,base:new THREE.Quaternion(),delta:new THREE.Quaternion().setFromEuler(rotation)});
+  };
+
+  add('Hips', new THREE.Euler(0.12, 0, 0));
+  add('Spine', new THREE.Euler(0.16, 0, 0));
+  add('Spine1', new THREE.Euler(0.19, 0, 0));
+  add('Spine2', new THREE.Euler(0.14, 0, 0));
+
+  add('LeftUpLeg', new THREE.Euler(-0.78, 0, 0.48));
+  add('RightUpLeg', new THREE.Euler(-0.78, 0, -0.48));
+  add('LeftLeg', new THREE.Euler(1.26, 0, 0));
+  add('RightLeg', new THREE.Euler(1.26, 0, 0));
+  add('LeftFoot', new THREE.Euler(-0.26, 0, 0));
+  add('RightFoot', new THREE.Euler(-0.26, 0, 0));
+
+  // The idle clip has one arm swinging behind the hip.
+  add('LeftArm', new THREE.Euler(-0.84, 0, -0.12));
+  add('RightArm', new THREE.Euler(1.24, 0, 0.12));
+  add('LeftForeArm', new THREE.Euler(-0.72, 0, 0));
+  add('RightForeArm', new THREE.Euler(1.02, 0, 0));
+  add('LeftHand', new THREE.Euler(0.12, 0, 0));
+  add('RightHand', new THREE.Euler(0.12, 0, 0));
+
+  const turn=new THREE.Quaternion();
+  let applied=false;
+  return {
+    apply(blend:number){
+      for(const {bone,base,delta} of poses){
+        base.copy(bone.quaternion);
+        bone.quaternion.multiply(turn.identity().slerp(delta,blend));
+      }
+      applied=true;
+    },
+    restore(){
+      if(applied)for(const {bone,base} of poses)bone.quaternion.copy(base);
+      applied=false;
+    }
+  };
+}

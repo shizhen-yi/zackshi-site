@@ -101,3 +101,12 @@ intersects the fully skinned body triangle mesh at 29.0–32.6 mm across all 24
 Idle/Walk/Run samples. This supports the chest-center depth, but browser
 front/side visual QA remains required. The machine-readable run is recorded at
 `outputs/adventure-world/explorer-gear-rc12-measurement.json`.
+
+## starwing.glb
+
+Original feathered sky dragon for Emerald Star Valley. Modeled and rigged in
+Blender 5.1. The dorsal plumage uses an original imagegen concept sheet as
+its UV texture. The model contains two skinned primitives, 7,524 triangles,
+one embedded WebP texture and no baked motion clips. The shoulder, wrist,
+tip, neck and tail joints are posed at runtime in `world/adventure/starwing.ts`.
+The desktop flight command requests this file on first use.

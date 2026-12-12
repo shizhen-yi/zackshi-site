@@ -587,3 +587,38 @@ test("keyboard pause is available after entering the walkable world", async ({pa
   await expect(page.getByRole("dialog", {name: /暂停探索|PAUSED/})).toBeVisible();
   await expect(page.getByRole("button", {name: /继续探索|RESUME EXPEDITION/})).toBeVisible();
 });
+
+test("Starwing loads on request, pauses in flight, and lands without discovering a station", async ({page}) => {
+  const requests:string[]=[];
+  page.on('request',request=>{if(request.url().endsWith('/starwing.glb'))requests.push(request.url());});
+  await beginAdventure(page);
+  const canvas=page.locator('.adventure-canvas canvas');
+  await expect(canvas).toHaveAttribute('data-position', /,/);
+  const origin=await canvas.getAttribute('data-position');
+  expect(requests).toHaveLength(0);
+  await page.keyboard.press('f');
+  const panel=page.locator('.adv-air');
+  await expect(panel).toHaveAttribute('data-phase','flying',{timeout:25_000});
+  await page.keyboard.down('d');
+  await expect.poll(async()=>Math.abs(Number((await canvas.getAttribute('data-position'))?.split(',')[0]))).toBeGreaterThan(.3);
+  await page.keyboard.up('d');
+  await page.keyboard.press('Escape');
+  await expect(canvas).toHaveAttribute('data-paused','true');
+  const paused=await canvas.getAttribute('data-position');
+  await page.keyboard.press('f');
+  await expect(panel).toHaveAttribute('data-phase','flying');
+  expect(await canvas.getAttribute('data-position')).toBe(paused);
+  await page.keyboard.press('Escape');
+  await expect(canvas).toHaveAttribute('data-paused','false');
+  await page.keyboard.press('q');
+  await page.keyboard.press('e');
+  await page.locator('.adv-summon').click();
+  await expect(panel).toHaveCount(0,{timeout:20_000});
+  await expect(canvas).toHaveAttribute('data-position',origin!);
+  await expect(page.locator('.adv-progress small')).toHaveText(/0 \/ 3/);
+  await page.keyboard.press('f');
+  await expect(panel).toBeVisible();
+  await travelToMarker(page,2,/双界控制台/);
+  await expect(panel).toHaveCount(0);
+  expect(requests).toHaveLength(1);
+});

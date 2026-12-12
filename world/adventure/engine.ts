@@ -29,6 +29,9 @@ import {INTRO_TRANSIT} from './intro-timeline';
 import {PLACES,SPAWN,stationInRange,beaconCollisionCylinders,terrainHeight,SOLIDS,WORLD_RADIUS,type PlaceId} from './terrain';
 import {stepLocomotion} from './locomotion';
 import {createExplorerAnimationBlend,createExplorerFooting,crossedFootstrike,explorerBone,gaitSpeed,gaitTimeScale,gaitTurnScale,isGait,transferGaitPhase} from './explorer-gait';
+import {ValleyFlight} from './flight';
+import {rigStarwing} from './starwing';
+import {createRidingPose} from './riding-pose';
 import {WALK_CAMERA,PROLOGUE_FOV,FINALE_ANCHOR,finaleComposition,setWalkEye,setWalkAim} from './camera-config';
 import {CAMERA_VISIBLE_DISTANCE,cameraClearanceFraction,cameraAvatarVisibility,recoverCameraBoom,recoverShortCameraBoom} from './camera-clearance';
 import {createPerformanceStats} from './performance';
@@ -170,7 +173,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  host.appendChild(renderer.domElement);
  const scene=new THREE.Scene();scene.background=new THREE.Color('#647f95');
  // Keep the inner shelves clear and let the far peaks merge into blue air.
- scene.fog=new THREE.FogExp2('#9ed0dd',.00465);
+ const mist=new THREE.FogExp2('#9ed0dd',.00465);scene.fog=mist;
  const camera=new THREE.PerspectiveCamera(52,host.clientWidth/host.clientHeight,.12,1300);
  const hemi=new THREE.HemisphereLight('#e4f8ff','#718257',1.86);scene.add(hemi);
  // Raking light separates the faces of the distant ridges. The front of the
@@ -687,6 +690,10 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  player.userData.shadowEnvelope={min:[-3,-1.5,-3],max:[3,4.5,3]};
  player.position.set(SPAWN.x,terrainHeight(SPAWN.x,SPAWN.z),SPAWN.z);scene.add(player);
  let model:THREE.Group|undefined,mixer:THREE.AnimationMixer|undefined,footing:ReturnType<typeof createExplorerFooting>|undefined;
+ let flight:ValleyFlight|undefined, mount:ReturnType<typeof rigStarwing>|undefined;
+ let ridingPose:ReturnType<typeof createRidingPose>|undefined;
+ let summoning=false, summonId=0;
+ const departureEye=new THREE.Vector3(),departureAim=new THREE.Vector3();
  const avatarMaterials=new Map<THREE.Material,{opacity:number;depthWrite:boolean}>();let avatarVisibility=1;
  const previousCameraEye = new THREE.Vector3();
  let cameraReturn = 0;
@@ -777,7 +784,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   return true;
  }
  function aimSurvey(e:PointerEvent){
-  if(!surveyEnabled||paused||journey||mode!=='explore'||e.pointerType==='touch')return;
+  if(!surveyEnabled||paused||journey||flight||mode!=='explore'||e.pointerType==='touch')return;
   if(!setSurveyPointer(e)){clearSurvey();return;}
   surveySeen=true;surveyDirty=true;
  }
@@ -871,6 +878,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   });
   const box=new THREE.Box3().setFromObject(model);const h=box.max.y-box.min.y;model.scale.setScalar(1.87/h);model.position.y=-box.min.y*(1.87/h);
   player.add(model);attachExpeditionGear(model);
+  if(!mobile)ridingPose=createRidingPose(model);
   mixer=new THREE.AnimationMixer(model);footing=createExplorerFooting(model);
   // One blend-capable shader handles the close-camera fade. At normal
   // distances the authored opacity and depth state make each surface solid.
@@ -985,7 +993,69 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   return true;
  }
  function updateNearest(){nearest=null;nearestDistance=Infinity;for(const p of PLACES){const d=Math.hypot(p.x-player.position.x,p.z-player.position.z);if(d<nearestDistance){nearest=p.id;nearestDistance=d;}}}
- function cancelJourney(){clearSonar();journey=undefined;journeyDestination=null;player.visible=true;contact.visible=true;}
+ function endFlight(){
+  if(!summoning&&!flight)return;
+  ++summonId;summoning=false;
+  if(flight){
+   player.position.copy(flight.origin);player.rotation.set(0,0,0);
+   camera.position.copy(departureEye);smoothLook.copy(departureAim);
+   ridingPose?.restore();
+   if(model)model.rotation.y=avatarYaw;
+   if(mount)mount.root.visible=false;
+   flight=undefined;contact.visible=true;clearInput();updateNearest();
+  }
+  options.onFlight?.(null);
+ }
+ async function toggleFlight(){
+  if(disposed||fatal||mode!=='explore'||paused||journey||mobile||!model)return;
+  if(flight){flight.returnHome();return;}
+  if(summoning){endFlight();return;}
+  if(!matchMedia('(min-width: 801px) and (pointer: fine)').matches)return;
+  if(!grounded||Math.hypot(player.position.x,player.position.z)>42){
+   options.onSecret(options.locale==='zh'?'在谷心平地上呼唤星翎。':'Call Starwing from the valley floor.');return;
+  }
+  // Keep the model out of entry and mobile downloads. Ignore a late result after a
+  // map journey, replay, cancellation or renderer teardown.
+  const request=++summonId;
+  if(!mount){
+   summoning=true;options.onFlight?.('loading');
+   try{
+    const {scene:bird}=await new GLTFLoader().loadAsync('/models/adventure/starwing.glb');
+    if(disposed||request!==summonId){disposeObject(bird);return;}
+    mount=rigStarwing(bird);player.add(bird);shadowCache.registerDynamic(bird);
+   }catch{
+    if(!disposed&&request===summonId){
+     endFlight();options.onSecret(options.locale==='zh'?'星翎暂时没有回应，请再试一次。':'Starwing is out of reach. Try again.');
+    }
+    return;
+   }
+   if(paused||hidden||fatal||!grounded||Math.hypot(player.position.x,player.position.z)>42){endFlight();return;}
+   summoning=false;
+  }
+  clearSonar();clearInput();contact.visible=false;
+  departureEye.copy(camera.position);departureAim.copy(smoothLook);
+  flight=new ValleyFlight(player.position,yaw);
+  model.rotation.y=0;
+  options.onFlight?.(flight.readout());audio.play('enter');
+ }
+ function updateFlight(ride:ValleyFlight,dt:number){
+  if(ride.step(dt,keys,activePointer!==null)){endFlight();return;}
+  const {position:p,height,orbit,tilt,bank}=ride;
+  player.position.copy(p);player.rotation.set(ride.pitch,ride.yaw,bank,'YXZ');
+  mount!.pose(ride,dt);ridingPose?.apply(ride.spread);
+  // The boom rises with the rider. Interpolate the offset, never the altitude twice.
+  const reveal=THREE.MathUtils.smootherstep(ride.time,2.1,6);
+  const view=ride.yaw+orbit-.32*(1-reveal),back=Math.max(11.15,14.6/camera.aspect);
+  desiredCamera.set(Math.sin(view)*back,3.1+reveal*2.25+tilt,Math.cos(view)*back);
+  walkAim.subVectors(departureEye,ride.origin);
+  camera.position.lerpVectors(walkAim,desiredCamera,height).add(p);
+  lookTarget.copy(p);lookTarget.y+=1.42;
+  walkAim.subVectors(departureAim,ride.origin).add(p);
+  smoothLook.lerpVectors(walkAim,lookTarget,height);
+  camera.fov=THREE.MathUtils.damp(camera.fov,60+ride.speed*.48,4,dt);camera.updateProjectionMatrix();
+  if(frameTick+dt>.1)options.onFlight?.(ride.readout());
+ }
+ function cancelJourney(){endFlight();clearSonar();journey=undefined;journeyDestination=null;player.visible=true;contact.visible=true;}
  function resolveWalkEye(out:THREE.Vector3,pivot:THREE.Vector3,distance:number){
   setWalkEye(out,pivot,yaw,pitch,distance,shoulder);
   const surfaceHeight=world?.surfaceHeight??terrainHeight;
@@ -1013,6 +1083,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   options.onSecret(options.locale==='zh'?`已抵达：${place.label}`:`Arrived at ${place.en}`);
  }
  function beginJourney(id:PlaceId){
+  endFlight();
   const place=PLACES.find(item=>item.id===id);if(!place||!ready)return;
   if(journey&&journeyDestination===id){journey.elapsed=journey.duration;return;}
   clearSonar();
@@ -1413,9 +1484,9 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   ensurePrologue().setLoading(ready?1:lastLoad);revealWorld(0);audio.play('prologue-cancel');audio.followAir(0);
  }
  function restart(){cancelJourney();found.clear();returnLit=false;world?.clearReturnSignal();firstSignalHeard=false;clearSonar();clearInput();player.position.set(SPAWN.x,terrainHeight(SPAWN.x,SPAWN.z),SPAWN.z);jumpHeight=0;velocityY=0;grounded=true;jumpRequested=false;yaw=0;pitch=WALK_CAMERA.pitch;zoom=WALK_CAMERA.distance;avatarYaw=0;camBlend=0;lastScan=-5;lastInteract=elapsed-.51;start();updateNearest();}
- function interact(){if(mode!=='explore'||paused||journey||elapsed-lastInteract<.5)return;lastInteract=elapsed;updateNearest();if(nearest&&stationInRange(nearest,player.position,nearestDistance,8.7)){if(nearest==='beacon'){if(found.size>=3)finish();else options.onSecret(options.locale==='zh'?'先唤醒三枚信标，归途之门才会开启。':'Awaken all three beacons to open the way home.');}else{markFound(nearest);audio.play('button');options.onInteract(nearest);}}}
+ function interact(){if(mode!=='explore'||paused||journey||flight||elapsed-lastInteract<.5)return;lastInteract=elapsed;updateNearest();if(nearest&&stationInRange(nearest,player.position,nearestDistance,8.7)){if(nearest==='beacon'){if(found.size>=3)finish();else options.onSecret(options.locale==='zh'?'先唤醒三枚信标，归途之门才会开启。':'Awaken all three beacons to open the way home.');}else{markFound(nearest);audio.play('button');options.onInteract(nearest);}}}
  function pulse(origin: {x:number;z:number}=player.position){
-  if(mode!=='explore'||paused||journey||elapsed-lastScan<SONAR_COOLDOWN)return;
+  if(mode!=='explore'||paused||journey||flight||elapsed-lastScan<SONAR_COOLDOWN)return;
   const {x,z}=origin;
   if(!emitSonarPulse(sonarPulses,x,z))return;
   lastScan=elapsed;scanAge=0;scan.visible=true;
@@ -1432,7 +1503,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    scanTimes.length=0;
   }
  }
- function jump(){if(mode==='explore'&&!paused&&!journey&&grounded)jumpRequested=true;}
+ function jump(){if(mode==='explore'&&!paused&&!journey&&!flight&&grounded)jumpRequested=true;}
  function travel(id:PlaceId){lastInteract=elapsed-.51;const place=PLACES.find(p=>p.id===id);if(!place||!ready||mode==='finale'||mode==='prologue')return;requestFullQuality();if(mode==='title')start();if(mode!=='explore')return;beginJourney(id);}
  let finaleView:ReturnType<typeof finaleComposition>|undefined;
  function finish(){
@@ -1473,7 +1544,9 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    }
    return;
   }
-  if(mode!=='explore')return;if(!e.repeat)void audio.unlock();if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.repeat)return;if(e.code==='KeyE')interact();if(e.code==='KeyQ')pulse();if(e.code==='Space')jump();
+  if(mode!=='explore')return;
+  if(e.code==='KeyF'&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.repeat){void toggleFlight();return;}
+  if(!e.repeat)void audio.unlock();if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.repeat)return;if(e.code==='KeyE')interact();if(e.code==='KeyQ')pulse();if(e.code==='Space')jump();
  }
  let activePointer:number|null=null,px=0,py=0;
  function prologuePointer(e:OpeningPointer):[number,number]{const r=host.getBoundingClientRect();return [(e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2];}
@@ -1513,7 +1586,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    prologue?.endCharge('pointer');
    return;
   }
-  if(mode!=='explore'||paused||journey)return;
+  if(mode!=='explore'||paused||journey||flight)return;
   aimSurvey(e);
   if(gesture&&canvas.hasPointerCapture(e.pointerId)&&endExplorePointer(gesture,e.clientX,e.clientY,e.timeStamp)&&setSurveyPointer(e)){
    // Resolve the release coordinates against the actual camera, even when
@@ -1527,10 +1600,11 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  function lostPointer(e:PointerEvent){if(activePointer===e.pointerId){activePointer=null;exploreGesture=null;clearSurvey();if(mode==='prologue')prologue?.cancelCharge();}}
  function look(x:number,y:number){
   if(journey)return;
+  if(flight){flight.orbit-=x;flight.tilt=clamp(flight.tilt+y*10,-7.6,7.6);return;}
   yaw-=x;
   pitch=clamp(pitch+y,mobile?WALK_CAMERA.minimumOrbitPitch:WALK_CAMERA.upwardPitchLimit,.9);
  }
- function wheel(e:WheelEvent){if(mode==='explore'&&!paused&&!journey){e.preventDefault();zoom=clamp(zoom+e.deltaY*.004,3.4,11);}}
+ function wheel(e:WheelEvent){if(mode==='explore'&&!paused&&!journey&&!flight){e.preventDefault();zoom=clamp(zoom+e.deltaY*.004,3.4,11);}}
  function clearInput(){clearSurvey();recordInput('clear');keys.clear();stick.x=stick.y=0;driveSpeed=0;firstArrivalStrideUntil=0;firstArrivalContact=false;sprint=false;jumpRequested=false;activePointer=null;exploreGesture=null;if(mode==='prologue'&&!previewing){prologue?.leavePointer();prologue?.cancelCharge();}}
  // Reading a station happens at its physical site. Let its newly struck
  // discovery chord decay while the player and world simulation are still.
@@ -1551,7 +1625,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   if(debugFrame&&textureUploads)host.dataset.textureUploads=JSON.stringify(textureUploads.snapshot());
   let moving=false,travelSpeed=0;const running=sprint||keys.has('ShiftLeft')||keys.has('ShiftRight');
   const requestedGait=running?'Run':'Walk';
-  if(mode==='explore'&&!paused&&!travelling){
+  if(mode==='explore'&&!paused&&!travelling&&!flight){
    let mx=stick.x+(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);
    let mz=stick.y+(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);
    const mag=Math.hypot(mx,mz);moving=mag>.08;
@@ -1587,13 +1661,14 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
     fadingStride.setEffectiveTimeScale(0);
    }
   }
+  if(flight)ridingPose?.restore();
   for(const pose of airborneBones)pose.bone.quaternion.copy(pose.base);
   characterBlend.advance(dt);
   mixer?.update(dt);
   airbornePose=THREE.MathUtils.damp(airbornePose,!grounded?Math.min(1,Math.max(.2,jumpHeight*2)):0,12,dt);
   for(const pose of airborneBones){pose.base.copy(pose.bone.quaternion);pose.bone.rotateX(pose.angle*airbornePose);}
   const stridePhase=(stride?.time??0)/strideDuration;
-  const groundedStopDt=mode==='explore'&&grounded&&!moving&&!travelling?dt:undefined;
+  const groundedStopDt=mode==='explore'&&grounded&&!moving&&!travelling&&!flight?dt:undefined;
   const strike=gait?crossedFootstrike(gait,previousPhase,stridePhase):undefined;
   footing?.update(gait,stridePhase,footSurface,groundedStopDt,firstArrivalContact?strike:undefined);
   if(!gait||strike!==undefined)firstArrivalContact=false;
@@ -1608,7 +1683,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   }
   contact.position.set(player.position.x,terrainHeight(player.position.x,player.position.z)+.025,player.position.z);contact.scale.setScalar(1+jumpHeight*.12);
   if(mode!=='explore'||travelling)cameraReturn=0;
-  if(mode==='explore'&&!travelling){
+  if(flight)updateFlight(flight,dt);
+  else if(mode==='explore'&&!travelling){
    camBlend=Math.min(1,camBlend+dt*.55);
    const aimY=player.position.y+WALK_CAMERA.aimHeight;const dist=zoom+(running&&moving?.8:0);
    lookTarget.set(player.position.x,aimY,player.position.z);
@@ -1676,7 +1752,18 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   }
   for(const [material,original] of avatarMaterials){material.opacity=original.opacity*avatarVisibility;material.depthWrite=avatarVisibility===1&&original.depthWrite;}
   if(debugFrame){canvas.dataset.cameraDistance=camera.position.distanceTo(lookTarget).toFixed(3);canvas.dataset.avatarVisibility=avatarVisibility.toFixed(3);}
+  if(!mobile){
+   // Separate the shaded foreground from the warm middle distance, then
+   // let the far ridges recede into blue air above the canopy.
+   const daylight=mode==='explore'?camBlend:0;
+   const altitude=flight?.height??0;
+   mist.density=.00465+.0004*daylight+.00197*altitude;
+   sun.intensity=5.18+daylight*.92;
+   hemi.intensity=1.86-daylight*.27;
+   grade.uniforms.uStrength.value=1+daylight*.37;
+  }
   if(mode==='explore'||mode==='finale')camera.lookAt(smoothLook);
+  if(flight)camera.rotateZ(flight.bank*.14);
   const previousPreviewTime=introPreview?.time;
   if(introPreview)introPreview.tick(realDt);
   else if(mode!=='explore')prologue?.update(dt,elapsed);
@@ -1696,7 +1783,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    camera.updateWorldMatrix(true,false);
    const right=camera.matrixWorld.elements;
    const listener=mode==='finale'||travelling?camera.position:player.position;
-   audio.followValley(listener.x,listener.z,right[0],right[2]);
+   if(flight)audio.followAir(1-flight.height*(.43+.016*flight.speed),listener.x,listener.z,right[0],right[2]);
+   else audio.followValley(listener.x,listener.z,right[0],right[2]);
   }
   if(mode==='explore'&&player.visible&&!travelling)world?.setExplorerSightline(camera,player.position,avatarVisibility);
   else world?.setExplorerSightline();
@@ -1846,7 +1934,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   // step; otherwise a 10fps device takes twice as long to shed GPU work.
   qualityElapsed+=Math.min(realDt,1);
   if(qualityMode==='auto'&&qualityElapsed>=1){const next=sampleQuality(qualityState,fps,qualityElapsed,Math.min(devicePixelRatio,maxDpr));qualityElapsed=0;const ratioChanged=next.ratio!==qualityState.ratio,particlesChanged=next.particleScale!==qualityState.particleScale;qualityState=next;if(ratioChanged)applyResolution(next.ratio);else if(particlesChanged)prologue?.setParticleBudget(next.particleScale,qualityMode);}
-  frameTick+=dt;if(frameTick>.1){frameTick=0;if(frameNotifier.notify({x:player.position.x,z:player.position.z,heading:yaw,nearest,distance:nearestDistance,moving,mode,fps}))uiUpdates++;}
+  frameTick+=dt;if(frameTick>.1){frameTick=0;if(frameNotifier.notify({x:player.position.x,z:player.position.z,heading:flight?.yaw??yaw,nearest:flight?null:nearest,distance:nearestDistance,moving,mode,fps}))uiUpdates++;}
   if(debugFrame){canvas.dataset.uiUpdates=String(uiUpdates);canvas.dataset.journey=journeyDestination??'';canvas.dataset.journeyProgress=journey?(journey.elapsed/journey.duration).toFixed(3):'1';}
   if(debugFrame)canvas.dataset.input=JSON.stringify({keys:[...keys].filter(code=>movementCodes.has(code)),stick,sprint,pointer:activePointer,yaw,pitch,events:inputEvents});
   if(debugFrame){canvas.dataset.position=player.position.toArray().map(n=>n.toFixed(3)).join(',');canvas.dataset.animation=currentAction;canvas.dataset.fps=String(fps);canvas.dataset.found=[...found].join(',');canvas.dataset.mode=mode;canvas.dataset.triangles=String(renderer.info.render.triangles);canvas.dataset.calls=String(renderer.info.render.calls);canvas.dataset.quality=qualityMode;canvas.dataset.ratio=String(renderer.getPixelRatio());canvas.dataset.audio=audio.state();}
@@ -1861,7 +1949,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   }
   if(found.size<3){returnLit=false;world?.clearReturnSignal();}
   else if(mode!=='finale'&&finaleSeen!==undefined)returnLit=finaleSeen;
- },inspectStation,rotateInspection:radians=>inspection?.rotate(radians),primeAudio:()=>{void audio.unlock();},atlasTick:source=>{void audio.uiTick(source);},startPrologue,skipPrologue:()=>prologue?.skip(),start,showTitle,restart,setQuality,testContextLoss:()=>{if(debug)renderer.getContext().getExtension('WEBGL_lose_context')?.loseContext();},startDebugRecording:()=>debug&&ready&&mode==='prologue'?audio.startRecording():Promise.resolve(false),stopDebugRecording:()=>audio.stopRecording(),isDebugRecording:()=>audio.isRecording(),move:(x,y)=>{if(journey)return;stick.x=clamp(x,-1,1);stick.y=clamp(y,-1,1);},look,setRunning:v=>{if(!journey)sprint=v;},jump,scan:()=>{if(!journey)pulse();},interact,travel,setPaused:v=>{if(paused===v){syncWorldAudio();return;}perf.resetWarmup();frameProfiler?.reset();paused=v;clearInput();syncWorldAudio();},setMuted:v=>audio.setMuted(v),resetCamera:()=>{if(!journey){yaw=0;pitch=WALK_CAMERA.pitch;zoom=WALK_CAMERA.distance;}},finish,dispose:()=>{
+ },toggleFlight,inspectStation,rotateInspection:radians=>inspection?.rotate(radians),primeAudio:()=>{void audio.unlock();},atlasTick:source=>{void audio.uiTick(source);},startPrologue,skipPrologue:()=>prologue?.skip(),start,showTitle,restart,setQuality,testContextLoss:()=>{if(debug)renderer.getContext().getExtension('WEBGL_lose_context')?.loseContext();},startDebugRecording:()=>debug&&ready&&mode==='prologue'?audio.startRecording():Promise.resolve(false),stopDebugRecording:()=>audio.stopRecording(),isDebugRecording:()=>audio.isRecording(),move:(x,y)=>{if(journey)return;stick.x=clamp(x,-1,1);stick.y=clamp(y,-1,1);},look,setRunning:v=>{if(!journey)sprint=v;},jump,scan:()=>{if(!journey)pulse();},interact,travel,setPaused:v=>{if(paused===v){syncWorldAudio();return;}perf.resetWarmup();frameProfiler?.reset();paused=v;clearInput();syncWorldAudio();},setMuted:v=>audio.setMuted(v),resetCamera:()=>{if(!journey&&!flight){yaw=0;pitch=WALK_CAMERA.pitch;zoom=WALK_CAMERA.distance;}},finish,dispose:()=>{
   introPreview?.dispose();
   cancelJourney();if(disposed)return;disposed=true;preparationAbort.abort();textureUploads?.dispose();loadDiagnostics?.mark('disposed');loadDiagnostics?.close();loadingManager.abort();loadWatchdog.close();cancelAnimationFrame(raf);resize.disconnect();clearInput();window.removeEventListener('keydown',onKey);window.removeEventListener('keyup',onKey);window.removeEventListener('blur',clearInput);document.removeEventListener('visibilitychange',visibility);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',movePointer);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('pointerenter',enterPointer);canvas.removeEventListener('pointerleave',leavePointer);canvas.removeEventListener('lostpointercapture',lostPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',contextLost);mixer?.stopAllAction();if(model)mixer?.uncacheRoot(model);audio.dispose();canvas.remove();
   delete host.dataset.openingPresented;
@@ -1890,4 +1978,4 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  return api;
 }
 function disposeObject(root:THREE.Object3D){const materials=new Set<THREE.Material>(),textures=new Set<THREE.Texture>(),geometries=new Set<THREE.BufferGeometry>();root.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Points){geometries.add(o.geometry);for(const m of (Array.isArray(o.material)?o.material:[o.material])){materials.add(m);for(const v of Object.values(m))if(v instanceof THREE.Texture)textures.add(v);}}});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}
-function emptyControls():AdventureControls{const noop=()=>{};return {setDiscoveries:noop,inspectStation:noop,rotateInspection:noop,startPrologue:noop,skipPrologue:noop,primeAudio:noop,atlasTick:noop,start:noop,showTitle:noop,restart:noop,setQuality:noop,testContextLoss:noop,startDebugRecording:async()=>false,stopDebugRecording:async()=>null,isDebugRecording:()=>false,move:noop,look:noop,setRunning:noop,jump:noop,scan:noop,interact:noop,travel:noop,setPaused:noop,setMuted:noop,resetCamera:noop,finish:noop,dispose:noop};}
+function emptyControls():AdventureControls{const noop=()=>{};return {toggleFlight:noop,setDiscoveries:noop,inspectStation:noop,rotateInspection:noop,startPrologue:noop,skipPrologue:noop,primeAudio:noop,atlasTick:noop,start:noop,showTitle:noop,restart:noop,setQuality:noop,testContextLoss:noop,startDebugRecording:async()=>false,stopDebugRecording:async()=>null,isDebugRecording:()=>false,move:noop,look:noop,setRunning:noop,jump:noop,scan:noop,interact:noop,travel:noop,setPaused:noop,setMuted:noop,resetCamera:noop,finish:noop,dispose:noop};}

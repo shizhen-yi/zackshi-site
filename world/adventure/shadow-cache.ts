@@ -90,6 +90,7 @@ export function createStaticShadowCache(renderer: Renderer, scene: THREE.Scene, 
     const {width,height} = map;
     current.makeEmpty();
     for (const [node,box] of bounds) {
+      if(!node.visible)continue;
       node.updateWorldMatrix(true,false);
       textureMatrix.multiplyMatrices(sun.shadow.matrix,node.matrixWorld);
       projected.copy(box).applyMatrix4(textureMatrix);
@@ -258,6 +259,7 @@ export function createStaticShadowCache(renderer: Renderer, scene: THREE.Scene, 
 
   return {
     prepare,
+    registerDynamic:rememberBounds,
     snapshot: () => ({active, failed, bakes, restores, visits, matchingCamera, baking, cacheDepth: !!cache?.depthTexture, sunAuto: sun.shadow.autoUpdate, markerVisible: marker.visible, markerCaster: marker.castShadow, markerIndex: scene.children.indexOf(marker), materialVisible: material.visible, layersMatch: marker.layers.test(sun.shadow.camera.layers), sourceMatch: source === sun.shadow.map, restoreRects, restorePixels, bakeColorDrawsSkipped, staticCasters: casters.filter(c => !c.dynamic).length, dynamicCasters: casters.filter(c => c.dynamic).length}),
     dispose() {
       if (disposed) return;

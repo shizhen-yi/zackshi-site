@@ -5,7 +5,9 @@ import type {ProloguePhase} from './prologue';
 import type {WebGLRenderer} from 'three';
 export type OpeningPointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>;
 export type AdventureFrame={x:number;z:number;heading:number;nearest:PlaceId|null;distance:number;moving:boolean;mode:'title'|'prologue'|'explore'|'finale';fps:number};
+export type FlightStatus = import('./flight').FlightReadout | 'loading' | null;
 export interface AdventureOptions {
+ onFlight?:(state:FlightStatus)=>void;
   /** The entry UI is opaque while the engine is waiting in title mode. */
   coveredTitle?: boolean;
  wordmark?: Promise<WordmarkBuffers | undefined>;
@@ -24,6 +26,7 @@ export interface AdventureOptions {
  onBeaconRelay?:(connected:number)=>void;
 }
 export interface AdventureControls {
+ toggleFlight:()=>void;
  setDiscoveries:(ids:readonly string[],finaleSeen?:boolean,firstReplyReceived?:boolean)=>void;
  start:()=>void;showTitle:()=>void;move:(x:number,y:number)=>void;look:(x:number,y:number)=>void;
  inspectStation:(id:Exclude<PlaceId,'beacon'>|null,viewFraction?:number)=>void;rotateInspection:(radians:number)=>void;
