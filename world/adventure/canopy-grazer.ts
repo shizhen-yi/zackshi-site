@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {constrainMove} from './terrain';
+import {livingCrest,type LivingSignal} from './living-signal';
 import {coloredSurface, mergeParts, tint} from './natural-geometry';
 import type {TerrainSampler} from './architectural-layout';
 
@@ -175,6 +176,7 @@ export function createCanopyGrazers(
   parent: THREE.Group,
   height: TerrainSampler,
   obstacles: readonly GrazerObstacle[] = [],
+  signal?: LivingSignal,
 ) {
   const hideMaterial=grazerMaterial();
   const eyeMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.15,envMapIntensity:.62});
@@ -350,9 +352,26 @@ export function createCanopyGrazers(
       grazer.lastTime=time;
       const distance=player?Math.hypot(player.x-animal.position.x,player.z-animal.position.z):Infinity;
       grazer.alert=distance<(grazer.alert?4.8:3.65);
-      grazer.attention=THREE.MathUtils.damp(grazer.attention,grazer.alert?1:0,5.2,dt);
+      // Turn toward the strongest passing wave. Only a close visitor can
+      // interrupt this glance and make the animal back away.
+      let interest=grazer.alert?1:0;
+      let observing=grazer.alert&&player
+        ? Math.atan2(animal.position.x-player.x,animal.position.z-player.z) : grazer.heading;
+      if(!grazer.alert&&signal?.active.value){
+        for(const pulse of signal.pulses){
+          if(pulse.z<0)continue;
+          const dx=animal.position.x-pulse.x,dz=animal.position.z-pulse.y;
+          const radius=Math.hypot(dx,dz);
+          const strength=livingCrest(radius,pulse.z,.09);
+          if(strength<=interest)continue;
+          interest=strength;
+          observing=radius<.1?grazer.heading:Math.atan2(dx,dz);
+        }
+      }
+      const response=interest>grazer.attention?9:3.5;
+      grazer.attention=THREE.MathUtils.damp(grazer.attention,interest,response,dt);
       const browsing=.72+.28*Math.cos(time*.71+grazer.x);
-      grazer.motion=THREE.MathUtils.damp(grazer.motion,grazer.alert?0:browsing,4.8,dt);
+      grazer.motion=THREE.MathUtils.damp(grazer.motion,browsing*(1-interest),4.8,dt);
       // A startled grazer gives ground instead of freezing in place. The
       // offset is deliberately short-lived so the authored habitat remains
       // stable after the player has passed.
@@ -372,17 +391,17 @@ export function createCanopyGrazers(
         -Math.cos(t)*1.40-obstaclePush.y,
         Math.sin(t)*1.40+obstaclePush.x,
       );
-      const observing=player?Math.atan2(x-player.x,z-player.z):forward;
       grazer.heading+=shortestTurn(grazer.heading,forward)*(1-Math.exp(-dt*5))*grazer.motion;
       animal.rotation.y=grazer.heading;
-      animal.userData.behavior=grazer.alert?'alert':'forage';
+      animal.userData.behavior=grazer.alert?'alert':interest>0?'listen':'forage';
       // Subtle rib-cage breathing keeps an idle animal alive while leaving
       // the authored silhouette and planted feet intact.
       const breath=1+.012*Math.sin(time*1.72+grazer.x*1.7+grazer.z*.43)*(grazer.alert?.45:1);
       body.scale.set(1,breath,1);
       head.rotation.x=THREE.MathUtils.lerp(-.20-.27*Math.sin(time*.94+t)**2,.135,grazer.attention);
       const glance=THREE.MathUtils.clamp(shortestTurn(grazer.heading,observing),-.69,.69);
-      head.rotation.y=(1-grazer.attention)*.12*Math.sin(time*.83+t)+glance*grazer.attention;
+      const look=THREE.MathUtils.lerp(.12*Math.sin(time*.83+t),glance,interest);
+      head.rotation.y=THREE.MathUtils.damp(head.rotation.y,look,response,dt);
       head.rotation.z=-head.rotation.y*.095;
       tail.rotation.y=.18*Math.sin(grazer.gait*tau*.73+t)*grazer.motion+.045*Math.sin(time*1.72+t);
       const sin=Math.sin(grazer.heading),cos=Math.cos(grazer.heading);

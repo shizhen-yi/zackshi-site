@@ -19,7 +19,7 @@ export function createLivingSignal(pulses: readonly Vector4[]) {
 
 export type LivingSignal = ReturnType<typeof createLivingSignal>;
 
-/** The observable wave reaches a fish when it reaches that same spot in the pool. */
+/** Animals respond when the visible wave reaches their position. */
 export function livingCrest(distance:number, age:number, delay:number) {
   if (age<0 || distance>=reach) return 0;
   const since=age-distance/SONAR_SPEED-delay;

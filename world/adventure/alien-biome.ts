@@ -993,7 +993,7 @@ export function buildAlienBiome(
     () => { updateRays = buildSkyRays(root,clock); },
     () => { updateSwifts = buildRiverSwifts(root,clock); },
     () => { updateSkippers = buildBankSkippers(root,height); },
-    () => { updateGrazers = createCanopyGrazers(root,height,obstacles); },
+    () => { updateGrazers = createCanopyGrazers(root,height,obstacles,livingSignal); },
     () => {
       const pollinators = buildPollinators(insects.length,clock);
       root.add(pollinators);

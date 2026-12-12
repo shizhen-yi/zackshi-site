@@ -152,6 +152,41 @@ describe('walkable basin relief',()=>{
   expect(compare(4.8)).toEqual(still);
   basin.dispose();
  });
+ it('turns a grazing head toward the passing wave, with a nearby visitor taking priority',()=>{
+  const world=new Group(),pulse=new Vector4(0,0,-1,0);
+  const signal=createLivingSignal([pulse]);
+  const update=createCanopyGrazers(world,()=>0,[],signal);
+  update(0);
+  const [grazer,...others]=world.children;
+  const head=grazer.getObjectByName('GrazerHead')!;
+  const source=grazer.localToWorld(new Vector3(5,0,0));
+  const visitor=grazer.localToWorld(new Vector3(-6,0,0));
+  let frame=0;
+  const advance=(frames:number,sentAt=0)=>{
+   const end=frame+frames;
+   while(frame<end){
+    frame++;
+    pulse.set(source.x,source.z,(frame-sentAt)/60,1);
+    signal.update();
+    update(frame/60,visitor);
+   }
+  };
+  advance(18);
+  expect(grazer.userData.behavior).toBe('forage');
+  advance(26);
+  expect(grazer.userData.behavior).toBe('listen');
+  expect(head.rotation.x).toBeGreaterThan(0);
+  expect(head.rotation.y).toBeLessThan(-.4);
+  expect(others.every(a=>a.userData.behavior==='forage')).toBe(true);
+  advance(100);
+  expect(grazer.userData.behavior).toBe('forage');
+  expect(head.rotation.x).toBeLessThan(-.18);
+  grazer.localToWorld(visitor.set(-2,0,0));
+  grazer.localToWorld(source.set(5,0,0));
+  advance(44,frame);
+  expect(grazer.userData.behavior).toBe('alert');
+  expect(head.rotation.y).toBeGreaterThan(.4);
+ });
  it('plants grazing feet on the slope and holds them while the animal watches the visitor',()=>{
   const world=new Group();
   const ground=(x:number,z:number)=>.035*x+.021*z;
