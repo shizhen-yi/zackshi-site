@@ -154,10 +154,12 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  const useArrivalTerrainTiles=!(debug&&new URLSearchParams(location.search).get('arrival-tiles')==='reference');
  const reconstructWalk=(ratio=renderer.getPixelRatio())=>ratio>AUTO_WALK_SCENE_SCALE
   &&useWalkReconstruction&&desktopAuto()&&mode==='explore'&&bloomOutput.enabled;
- // Keep one display surface for Auto. The title optics and star field can
- // still supersample offscreen without reallocating the browser's canvas.
+ // In desktop Auto, frame rate changes the offscreen render scale only.
+ // Resizing the display buffer mid-transition clears its current frame.
  const stableAutoBuffer=()=>desktopAuto()&&useStableAutoBuffer;
- const presentationRatio=(ratio:number)=>stableAutoBuffer()||reconstructArrival()?Math.min(AUTO_PRESENTATION_SCALE,ratio):ratio;
+ const presentationRatio=(ratio:number)=>stableAutoBuffer()
+  ?Math.min(AUTO_PRESENTATION_SCALE,devicePixelRatio)
+  :reconstructArrival()?Math.min(AUTO_PRESENTATION_SCALE,ratio):ratio;
  const effectPixelRatio=()=>stableAutoBuffer()&&!reconstructArrival()?qualityState.ratio:renderer.getPixelRatio();
  const wantsFXAA=()=>!usesHighQuality(qualityMode)&&!reconstructArrival()&&!reconstructWalk()&&!analyticStarFlow();
  function startingQuality(mode:QualityMode):QualityState {
