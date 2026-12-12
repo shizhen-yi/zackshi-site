@@ -68,15 +68,16 @@ class Surface {
 
 function cragOutline(angle: number, seed: number, stratum: number) {
   const a=angle+seed;
-  const cleft=.11*Math.sin(a*7-.45*stratum)+.082*Math.cos(a*13+.58*stratum);
+  const cleft=.16*Math.sin(a*7-.45*stratum)+.105*Math.cos(a*13+.58*stratum)
+    +.045*Math.sin(a*23+stratum*1.7);
   return 1+.19*Math.cos(a*3)+.13*Math.sin(a*5)+cleft;
 }
 function addCrag(surface: Surface, crag: Crag) {
   const strata=[
     [.022,.220,0,0], [.41,.173,-.018,.03], [.75,.142,-.035,.06], [.98,.088,-.004,.06],
     [1.02,.002,.02,.025], [.86,-.15,.06,-.015], [.93,-.29,.11,-.053],
-    [.68,-.44,.06,-.063], [.62,-.59,.19,-.08], [.43,-.72,.28,-.16],
-    [.34,-.89,.23,-.19], [.15,-1.03,.25,-.12], [.012,-1.12,.22,-.09],
+    [.82,-.44,.06,-.063], [.74,-.59,.19,-.08], [.65,-.72,.28,-.16],
+    [.56,-.89,.23,-.19], [.45,-1.03,.25,-.12], [.34,-1.12,.22,-.09],
   ];
   const divisions=crag.z > -180 ? 48 : 32, stride=divisions+1;
   const start=surface.positions.length/3, tint=new THREE.Color();
@@ -179,15 +180,21 @@ function makeGrove() {
     planting.setColorAt(index++,tint.copy(forest).lerp(moss,.14+.62*(.5+.5*Math.cos(phase*4))));
   }
   for(const [n,crag] of crags.entries())for(let i=0;i<15;i++){
-    const a=i*2.39996+crag.seed, radius=Math.sqrt(i/15)*.74;
-    const size=(n<2?2.45:1.70)+.69*Math.sin(i*9+crag.seed);
-    plant(crag.x+Math.cos(a)*crag.width*radius,crag.y+crag.drop*(.195-.11*radius)+.33*Math.sin(a*6)*radius,
+    const a=i*2.39996+crag.seed;
+    // A few tall crowns establish a broken skyline. Smaller edge trees fill
+    // the rim without turning every island into one uniformly scaled blob.
+    const radial=Math.sqrt((i+.7)/15), radius=radial*(i%4===0?.92:.76);
+    const hero=i<3, size=(hero ? (n<2?3.35:2.65) : (n<2?1.48:1.12))
+      +.54*Math.sin(i*9+crag.seed);
+    const crownLift=hero ? .34+.12*Math.sin(a*2.1) : .10+.08*Math.sin(a*3.7);
+    plant(crag.x+Math.cos(a)*crag.width*radius,
+      crag.y+crag.drop*(.195-.11*radius)+crownLift,
       crag.z+Math.sin(a)*crag.depth*radius,size,a);
   }
   for(let i=0;i<12;i++){
     const t=(i+.5)/12;
-    plant(crags[0].x+(crags[1].x-crags[0].x)*t,saddleHeight(t)+1.66,
-      saddleDepth(t)+1.12*Math.sin(i*1.7),1.28+.46*Math.sin(i*7),i*2.39);
+    plant(crags[0].x+(crags[1].x-crags[0].x)*t,saddleHeight(t)+1.66+.22*Math.sin(i*2.7),
+      saddleDepth(t)+1.12*Math.sin(i*1.7),1.16+.72*Math.sin(i*7),i*2.39);
   }
   planting.instanceMatrix.needsUpdate=true;
   return planting;
@@ -201,12 +208,12 @@ function buildHangingGardenGeometry() {
     const y=crag.y+crag.drop*.13;
     const z=crag.z+Math.sin(a)*crag.depth*.82;
     const length=crag.drop*(.37+.38*(.5+.5*Math.sin(a*7)));
-    const radius=.060+length*.009;
+    const radius=.082+length*.012;
     const points=[
       new THREE.Vector3(x,y,z),
       new THREE.Vector3(x+.26*Math.cos(a),y-length*.24,z+.24*Math.sin(a)),
-      new THREE.Vector3(x+.71*Math.sin(a*3),y-length*.67,z+.23),
-      new THREE.Vector3(x+1.24*Math.sin(a*3.9),y-length,z+.96*Math.sin(a)),
+      new THREE.Vector3(x+.71*Math.sin(a*3)+.22*Math.cos(a*5),y-length*.67,z+.23+.18*Math.sin(a*4)),
+      new THREE.Vector3(x+1.24*Math.sin(a*3.9)+.34*Math.cos(a*2.1),y-length,z+.96*Math.sin(a)),
     ];
     sections.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),10,radius,4,false));
   }

@@ -5,8 +5,8 @@ import {livingCrest,type LivingSignal} from './living-signal';
 function fishGeometry() {
   const positions: number[] = [], indices: number[] = [], colors: number[] = [];
   const segments = 18, sides = 12;
-  const back = new THREE.Color('#70894f'), flank = new THREE.Color('#d18b50');
-  const belly = new THREE.Color('#d6c082'), stripe = new THREE.Color('#658c76');
+  const back = new THREE.Color('#526d57'), flank = new THREE.Color('#aa8058');
+  const belly = new THREE.Color('#c5b784'), stripe = new THREE.Color('#5d8070');
   const tint = new THREE.Color();
   for (let i=0;i<=segments;i++) {
     const u = i/segments;
@@ -35,10 +35,10 @@ function fishGeometry() {
     }
     indices.push(i,i+1,i+2,i,i+2,i+3);
   };
-  fin([[0,0,-.25],[0,.115,-.51],[0,0,-.43],[0,-.10,-.51]],'#ec784b');
-  fin([[0,.069,-.20],[0,.103,-.23],[0,.104,-.04],[0,.082,.01]],'#afd776');
+  fin([[0,0,-.25],[0,.115,-.51],[0,0,-.43],[0,-.10,-.51]],'#ce9561');
+  fin([[0,.069,-.20],[0,.103,-.23],[0,.104,-.04],[0,.082,.01]],'#9cb776');
   for(const side of [-1,1]){
-    fin([[side*.06,-.02,.05],[side*.19,-.033,-.10],[side*.16,-.045,-.18],[side*.053,-.037,-.11]],'#e7ac70');
+    fin([[side*.06,-.02,.05],[side*.19,-.033,-.10],[side*.16,-.045,-.18],[side*.053,-.037,-.11]],'#c99868');
     const offset = positions.length/3;
     // The dark eye is built on the forward flank, not painted on in screen space.
     for(const [y,z] of [[.035,.155],[.055,.128],[.031,.103],[.012,.132]]) {
@@ -61,16 +61,24 @@ export function createSpringFish(
   livingSignal?: LivingSignal,
 ) {
   const material = new THREE.MeshStandardMaterial({
-    side:THREE.DoubleSide,vertexColors:true,roughness:.43,metalness:.04,emissive:'#301d0d',emissiveIntensity:.34,
+    side:THREE.DoubleSide,vertexColors:true,roughness:.46,metalness:.04,emissive:'#241b12',emissiveIntensity:.2,
   });
   material.onBeforeCompile = shader => {
     shader.uniforms.uSwimTime = clock;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>','#include <common>\nuniform float uSwimTime;')
+      .replace('#include <common>','#include <common>\nuniform float uSwimTime; varying vec3 vFishBody;')
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         float tail = 1.-smoothstep(-.51,.16,position.z);
         float beat = uSwimTime*6.2 + 12.*position.z + float(gl_InstanceID)*.71;
         transformed.x += sin(beat)*tail*tail*.112;
+        vFishBody=position;
+      `);
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>','#include <common>\nvarying vec3 vFishBody;')
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        float scaleGrid=sin(vFishBody.z*92.+sin(vFishBody.y*27.)*1.7)*sin(vFishBody.x*86.-vFishBody.z*19.);
+        float scaleSheen=smoothstep(.44,.92,scaleGrid)*.055;
+        diffuseColor.rgb+=vec3(.08,.07,.035)*scaleSheen;
       `);
   };
   material.customProgramCacheKey = () => 'spring-shoal-tail';

@@ -80,12 +80,21 @@ export function buildRockEscarpments(parent: THREE.Group, manager: THREE.Loading
     geometry.applyMatrix4(source.matrixWorld);
     geometry.computeBoundingBox();
     const sourceBounds = geometry.boundingBox!;
+    const sourceCenterX = (sourceBounds.min.x + sourceBounds.max.x) * .5;
+    const sourceCenterZ = (sourceBounds.min.z + sourceBounds.max.z) * .5;
     const position = geometry.getAttribute('position');
     const width = Math.max(.001, sourceBounds.max.x - sourceBounds.min.x);
     const height = Math.max(.001, sourceBounds.max.y - sourceBounds.min.y);
     const footingVertices: number[] = [];
     for (let vertex = 0; vertex < position.count; vertex += 1) {
       const x = position.getX(vertex), y = position.getY(vertex), z = position.getZ(vertex);
+      const depth = THREE.MathUtils.clamp((y - sourceBounds.min.y) / height, 0, 1);
+      // The scan's lower edge narrows to a point. Widen only the buried
+      // lower third so the silhouette reads as a weathered shelf rather than
+      // an inverted cone, while preserving the authored crown relief.
+      const lowerLift = 1 + (1 - depth) * (1 - depth) * .38;
+      position.setX(vertex, sourceCenterX + (x - sourceCenterX) * lowerLift);
+      position.setZ(vertex, sourceCenterZ + (z - sourceCenterZ) * lowerLift);
       const across = (x - sourceBounds.min.x) / width;
       if (y <= sourceBounds.min.y + height * .15 && across > .18 && across < .82) footingVertices.push(vertex);
       const leftEdge = 1 - THREE.MathUtils.smoothstep(across, 0, .18);
@@ -103,6 +112,23 @@ export function buildRockEscarpments(parent: THREE.Group, manager: THREE.Loading
     geometry.computeBoundingSphere();
     const sourceMaterial = Array.isArray(source.material) ? source.material[0] : source.material;
     const material = cloneMaterial(sourceMaterial, parent);
+    const previousCompile = material.onBeforeCompile;
+    material.onBeforeCompile = (shader, renderer) => {
+      previousCompile(shader, renderer);
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vEscarpmentWorld; varying vec3 vEscarpmentNormal;')
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvEscarpmentNormal=normalize(mat3(modelMatrix)*objectNormal);')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEscarpmentWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEscarpmentWorld; varying vec3 vEscarpmentNormal;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          float shelfBand=.5+.5*sin(vEscarpmentWorld.y*1.35+vEscarpmentWorld.x*.13+sin(vEscarpmentWorld.z*.17));
+          float damp=smoothstep(.10,.76,vEscarpmentNormal.y)*(.64+.36*shelfBand);
+          vec3 mineral=mix(vec3(.48,.57,.57),vec3(.78,.69,.48),smoothstep(.08,.82,dot(normalize(vEscarpmentNormal),vec3(-.34,.81,-.29))));
+          diffuseColor.rgb*=mineral;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.25,.13),damp*.24);
+          diffuseColor.rgb*=.90+.10*sin(vEscarpmentWorld.y*4.1+vEscarpmentWorld.x*.41);
+        `);
+    };
+    material.customProgramCacheKey = () => 'rock-escarpment-shelf-weathering-v2';
     const base='/models/adventure/rock-scans/rock_face_01/textures/rock_face_01';
     if(material.map)registerTexture?.(material.map,`${base}_diff_2k_runtime.webp`);
     if(material.normalMap)registerTexture?.(material.normalMap,`${base}_nor_gl_2k.jpg`);

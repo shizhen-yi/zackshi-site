@@ -30,8 +30,12 @@ function mountainSampler(geometry: THREE.BufferGeometry): SampleHeight {
 }
 
 function waterfallAt([river, x0, z0, x1, z1, spread]: Stream, t: number) {
-  const x = THREE.MathUtils.lerp(x0, x1, t) + Math.sin(t * 7.6 + river) * 2.5;
-  const z = THREE.MathUtils.lerp(z0, z1, t);
+  // Two broad bends and a finer cross-current keep distant falls from reading
+  // as perfectly straight white bars while retaining their authored mouths.
+  const bend = Math.sin(Math.PI * t) * (2.6 + .22 * spread) * Math.sin(river * .73 + .8);
+  const cross = Math.sin(t * 7.6 + river) * 1.35;
+  const x = THREE.MathUtils.lerp(x0, x1, t) + bend + cross;
+  const z = THREE.MathUtils.lerp(z0, z1, t) + Math.sin(Math.PI * t) * Math.sin(river + .7) * 1.1;
   const crown = THREE.MathUtils.smoothstep(t, .02, .3);
   const fan = THREE.MathUtils.smoothstep(t, .61, .98);
   const width = spread * (.42 + crown * .34 + fan * .84 + Math.sin(t * 22 + river) * .12);
@@ -219,10 +223,10 @@ export function shelfTreeGeometry(distant = false) {
   }
   for (let branch = 0; branch < (distant ? 7 : 13); branch++) {
     const root = positions.length / 3;
-    const angle = branch * 2.39996, x = Math.cos(angle), z = Math.sin(angle);
+    const angle = branch * 2.39996 + .19 * Math.sin(branch * 3.1), x = Math.cos(angle), z = Math.sin(angle);
     const short = branch >= 8;
-    const reach = (short ? .72 : 1.08) + .14 * Math.sin(branch * 5.54);
-    const rise = short ? 1.34 : 1.10;
+    const reach = (short ? .62 : 1.08) + .18 * Math.sin(branch * 5.54) + .06 * Math.sin(branch * 11.7);
+    const rise = (short ? 1.27 : 1.10) + .11 * Math.cos(branch * 2.37);
     for (let row = 0; row <= (distant ? 2 : 4); row++) {
       const t = row / (distant ? 2 : 4);
       const width = Math.sin(Math.PI * t) * (short ? .24 : .29);
@@ -348,6 +352,26 @@ export function buildFoothillTreeGeometry(distant = false) {
 
 function buildCliffCanopy(height: SampleHeight, basinHeight: SampleHeight, forestGeometry: THREE.BufferGeometry) {
   const material = new THREE.MeshStandardMaterial({roughness: .89, side: THREE.DoubleSide, vertexColors: true});
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCanopyWorld; varying vec3 vCanopyNormal;')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvCanopyNormal=normalize(mat3(modelMatrix)*objectNormal);')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCanopyWorld=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCanopyWorld; varying vec3 vCanopyNormal;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float crownLight=smoothstep(-.16,.78,vCanopyNormal.y);
+        float leafBreak=.5+.5*sin(vCanopyWorld.x*1.17+vCanopyWorld.z*1.83+sin(vCanopyWorld.y*.71));
+        vec3 coolLeaf=mix(vec3(.055,.19,.12),vec3(.18,.43,.20),leafBreak);
+        vec3 sunLeaf=mix(coolLeaf,vec3(.48,.65,.28),crownLight*.58);
+        diffuseColor.rgb=mix(diffuseColor.rgb,sunLeaf,.34);
+        diffuseColor.rgb*=.87+.13*leafBreak;
+      `)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor=mix(.72,.94,1.-crownLight*.55);
+      `);
+  };
+  material.customProgramCacheKey = () => 'waterfall-canopy-wet-leaf-breakup-v2';
   const geometry = shelfTreeGeometry();
   const distantGeometry = shelfTreeGeometry(true);
   const cliffSamples = [105,105,32,32,16,16,16];

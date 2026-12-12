@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const routes = [
-  {x:-1.4,z:-7.2,y:7.25,rx:11.6,rz:10.2,lift:1.63,pace:.218,start:-.62,scale:1.42,color:'#a3eee1'},
-  {x:1.8,z:-11.4,y:9.85,rx:13.2,rz:10.4,lift:1.85,pace:.189,start:2.15,scale:1.19,color:'#eacd91'},
-  {x:-6,z:-36,y:13.4,rx:22,rz:15,lift:2.3,pace:.134,start:1.6,scale:1.61,color:'#7acbca'},
-  {x:5,z:-43,y:16.7,rx:26,rz:16,lift:2.9,pace:.111,start:3.15,scale:1.91,color:'#aef0da'},
-  {x:12,z:-48,y:20.2,rx:24,rz:18,lift:3.0,pace:.112,start:4.4,scale:1.75,color:'#dfc381'},
-  {x:-7,z:-43,y:17.7,rx:20,rz:13,lift:2.6,pace:.137,start:5.1,scale:1.61,color:'#8fb6eb'},
+  {x:-1.4,z:-7.2,y:7.25,rx:11.6,rz:10.2,lift:1.63,pace:.218,start:-.62,scale:1.42,color:'#8cbdb2'},
+  {x:1.8,z:-11.4,y:9.85,rx:13.2,rz:10.4,lift:1.85,pace:.189,start:2.15,scale:1.19,color:'#c7aa78'},
+  {x:-6,z:-36,y:13.4,rx:22,rz:15,lift:2.3,pace:.134,start:1.6,scale:1.61,color:'#659995'},
+  {x:5,z:-43,y:16.7,rx:26,rz:16,lift:2.9,pace:.111,start:3.15,scale:1.91,color:'#8cbcaf'},
+  {x:12,z:-48,y:20.2,rx:24,rz:18,lift:3.0,pace:.112,start:4.4,scale:1.75,color:'#c4a974'},
+  {x:-7,z:-43,y:17.7,rx:20,rz:13,lift:2.6,pace:.137,start:5.1,scale:1.61,color:'#829eb3'},
 ] as const;
 const tau = Math.PI * 2;
 
@@ -24,7 +24,7 @@ function flightGeometry(positions: number[], colors: number[], uv: number[], ind
 function wings() {
   const positions: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = [];
   const rows=26, columns=14, stride=columns+1, tint=new THREE.Color();
-  const leading=new THREE.Color('#214054'), middle=new THREE.Color('#46afa7'), fringe=new THREE.Color('#61ab97');
+  const leading=new THREE.Color('#1d3540'), middle=new THREE.Color('#438d88'), fringe=new THREE.Color('#759f88');
   for(const side of [-1,1]){
     const first=positions.length/3;
     for(let row=0;row<=rows;row++){
@@ -62,7 +62,7 @@ function body() {
   ].map(([width,depth,z])=>new THREE.Vector3(width,depth,z)));
   const positions: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = [];
   const rows=48, ribs=22, stride=ribs+1, tint=new THREE.Color();
-  const back=new THREE.Color('#2c647a'), belly=new THREE.Color('#8eb9a5'), cheek=new THREE.Color('#d2b570');
+  const back=new THREE.Color('#315b68'), belly=new THREE.Color('#91aa98'), cheek=new THREE.Color('#c4a66e');
   for(let row=0;row<=rows;row++){
     const t=row/rows, section=profile.getPoint(t);
     const tail=THREE.MathUtils.smoothstep(section.z,.58,2.45);
