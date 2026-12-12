@@ -772,6 +772,31 @@ test("Starwing loads on request, pauses in flight, and lands without discovering
   expect(requests).toHaveLength(1);
 });
 
+test("the airborne atlas redirects Starwing in place and only discovers the chosen exhibit at touchdown", async ({page}) => {
+  await beginAdventure(page);
+  await callAndMountStarwing(page);
+  const air=page.locator(".adv-air");
+  const canvas=page.locator(".adventure-canvas canvas");
+  const position=async()=>(await canvas.getAttribute("data-position"))!.split(",").map(Number);
+  await expect.poll(async()=>(await position())[2],{timeout:25_000}).toBeLessThan(4);
+  const atlas=await openMap(page);
+  await expect(atlas.locator(".field-atlas__travel")).toHaveText("飞往");
+  await atlas.locator(".atlas-marker[data-place=painbomber]").click();
+  await expect(air).toHaveAttribute("data-guided");
+  expect((await position())[1]).toBeGreaterThan(25);
+  await expect(air).toContainText("回声之环");
+  await openMap(page);
+  await atlas.getByRole("button",{name:"飞往记忆档案馆",exact:true}).click();
+  await expect(air).toContainText("记忆档案馆");
+  await expect(air).toHaveAttribute("data-phase","landing",{timeout:25_000});
+  const found=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("unknown-land:progress:v1")||"{}").found??[]);
+  expect(await found()).toEqual([]);
+  await expect(page.locator(".adv-nearby strong")).toContainText("智记",{timeout:15_000});
+  expect(await found()).toEqual(["zhiji"]);
+  await page.keyboard.press("e");
+  await expect(page.locator(".adv-inspection__stage")).toBeVisible();
+});
+
 test("Starwing can land at a project and open its exhibit on a second interaction", async ({page}) => {
   await beginAdventure(page);
   const canvas=page.locator(".adventure-canvas canvas");

@@ -36,14 +36,19 @@ export function createRidingPose(model:THREE.Object3D){
   let applied=false;
   return {
     apply(ride:ValleyFlight,saddle:THREE.Vector3){
-      const {time,vault,seated}=ride;
+      const {time,vault,seated,dismount}=ride;
       const {smootherstep}=THREE.MathUtils;
       const brace=smootherstep(time,0,TAKEOFF.push)*(1-smootherstep(vault,0,.36));
       const blend=seated+.56*brace;
-      // Compress the legs at push-off, then clear the wing in a shallow arc.
-      const arc=4*vault*(1-vault);
-      const rise=seated*(saddle.y-TAKEOFF.saddleY);
-      model.position.set(rest.x+seated*saddle.x,rest.y+rise+1.1*arc-.135*brace,rest.z+.8*arc);
+      if(dismount){
+        // Push away from the saddle, then settle over the final footfall.
+        const leap=4*dismount*(1-dismount)*smootherstep(1-dismount,0,.26);
+        model.position.set(rest.x-1.08*leap,rest.y+1.72*leap,rest.z+.95*leap);
+      }else{
+        const arc=4*vault*(1-vault);
+        const rise=seated*(saddle.y-TAKEOFF.saddleY);
+        model.position.set(rest.x+seated*saddle.x,rest.y+rise+1.1*arc-.135*brace,rest.z+.8*arc);
+      }
       for(const {bone,base,delta} of poses){
         base.copy(bone.quaternion);
         bone.quaternion.multiply(turn.identity().slerp(delta,blend));

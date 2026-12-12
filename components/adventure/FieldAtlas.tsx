@@ -18,6 +18,7 @@ export type FieldAtlasProps = {
   heading:number;
   airborne:boolean;
   found:string[];
+  travelLabel:string;
   onTravel:(id:PlaceId)=>void;
   onSecret:()=>void;
   onTick?:()=>void;
@@ -47,7 +48,7 @@ function atlasMarkerIcon(id: PlaceId) {
   return <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 1.4 1.8 6.8 6.8 1.8-6.8 1.8-1.8 6.8-1.8-6.8-6.8-1.8L8.2 8.2z"/><circle cx="10" cy="10" r="1.35"/></svg>;
 }
 
-export function FieldAtlas({navigate,initialDestination,x,z,heading,airborne,found,onTravel,onSecret,onTick,onArchive,archiveOpen=false,locale,disabled=false,diagnostics=false}:FieldAtlasProps){
+export function FieldAtlas({navigate,initialDestination,x,z,heading,airborne,found,travelLabel,onTravel,onSecret,onTick,onArchive,archiveOpen=false,locale,disabled=false,diagnostics=false}:FieldAtlasProps){
   const zh=locale!=="en";
   const worldName=useTranslations("world")("title");
   const initialAngle=placeAngle(initialDestination.x,initialDestination.z);
@@ -205,7 +206,7 @@ export function FieldAtlas({navigate,initialDestination,x,z,heading,airborne,fou
           :selected==="beacon"?(zh?"等待三枚信标":"REQUIRES THREE BEACONS"):(zh?"尚未发现 · 仍可前往":"UNDISCOVERED · TRAVEL AVAILABLE")}</small>
       </div>
       <button className="field-atlas__travel" disabled={disabled} onClick={()=>onTravel(selected)}>
-        {zh?"前往":"TRAVEL"}<AdventureIcon name="external"/>
+        {travelLabel}<AdventureIcon name="external"/>
       </button>
     </div>
   </section>;

@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs';
 import {Group, Mesh, MeshBasicMaterial, PlaneGeometry, SkinnedMesh, Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {expect, it, vi} from 'vitest';
+import {LOOKOUT,LOOKOUT_PILLARS} from '../../world/adventure/navigation';
 import {ValleyFlight} from '../../world/adventure/flight';
 import {rigStarwing} from '../../world/adventure/starwing';
 
@@ -44,5 +45,41 @@ it('plants all four paws on the terrace and lifts the toes before folding them b
       expect(y).toBeGreaterThanOrEqual(0);
       if(frame===30)expect(y).toBeGreaterThan(.15);
     }
+  }
+});
+
+it('banks clear of the lookout at full size while the rider dismounts',async()=>{
+  const root=await loadDragon(), rig=rigStarwing(root,new Mesh(new PlaneGeometry(),new MeshBasicMaterial()));
+  const player=new Group(), point=new Vector3(), keys=new Set<string>();
+  player.add(root);
+  const meshes:SkinnedMesh[]=[];
+  root.traverse(mesh=>{if(mesh instanceof SkinnedMesh)meshes.push(mesh);});
+  expect(meshes.length).toBeGreaterThan(0);
+  for(const altitude of [82,92]){
+    const ride=new ValleyFlight(new Vector3(0,0,20),0);
+    ride.time=16;ride.spread=1;ride.position.set(LOOKOUT.x,altitude,LOOKOUT.z+16);
+    expect(ride.landOnBridge()).toBe(true);
+    let lowest=Infinity, postGap=Infinity;
+    for(let i=0;i<150;i++){
+      if(ride.step(1/30,keys,false))break;
+      rig.pose(ride,1/30);
+      if(!ride.dismount)continue;
+      expect(root.scale.toArray()).toEqual([1,1,1]);
+      player.position.copy(ride.position);
+      player.rotation.set(ride.pitch,ride.yaw,ride.bank,'YXZ');
+      player.updateMatrixWorld(true);
+      for(const mesh of meshes)for(let j=0;j<mesh.geometry.attributes.position.count;j++){
+        mesh.getVertexPosition(j,point).applyMatrix4(mesh.matrixWorld);
+        if(Math.abs(point.x-LOOKOUT.x)>LOOKOUT.rx||Math.abs(point.z-LOOKOUT.z)>LOOKOUT.rz)continue;
+        lowest=Math.min(lowest,point.y-LOOKOUT.y);
+        if(point.y<LOOKOUT_PILLARS[0].height)for(const post of LOOKOUT_PILLARS){
+          postGap=Math.min(postGap,Math.hypot(point.x-post.x,point.z-post.z)-post.r);
+        }
+      }
+    }
+    expect(lowest).toBeGreaterThan(0);
+    expect(postGap).toBeGreaterThan(0);
+    expect(ride.seated).toBe(0);
+    expect(root.position.x).toBeGreaterThan(15);
   }
 });

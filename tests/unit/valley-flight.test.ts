@@ -96,6 +96,52 @@ describe('ValleyFlight', () => {
     expect(new ValleyFlight(start,0,found).readout().objective.id).toBe('beacon');
   });
 
+  it.each(PLACES)('redirects a lookout tour to $id without losing altitude or passing through home', place => {
+    const ride=new ValleyFlight(new Vector3(0,0,20),0);
+    ride.summon();
+    expect(ride.flyTo(place)).toBe(false);
+    advance(ride,2); ride.mount(true);
+    advance(ride,12);
+    const before=ride.position.clone(), seconds=ride.readout().seconds;
+    expect(before.z).toBeLessThan(-85);
+    expect(ride.flyTo(place)).toBe(true);
+    expect(ride.position).toEqual(before);
+    expect(ride.readout()).toMatchObject({guided:true,toStation:true,objective:place,seconds});
+    let done=false;
+    for(let i=0;i<900&&!done;i++){
+      const previous=ride.position.clone();
+      done=ride.step(1/30,empty,false);
+      expect(ride.position.distanceTo(previous)).toBeLessThan(1);
+      if(!ride.landingAt)expect(ride.position.y).toBeGreaterThanOrEqual(FLIGHT.floor);
+    }
+    expect(done).toBe(true);
+    expect(ride.landingAt).toBe(place.id);
+    expect(ride.position.distanceTo(ride.touchdown)).toBe(0);
+    expect(ride.flyTo(PLACES[0])).toBe(false);
+  });
+
+  it('allows a pilot to change course, take over and return without extending the flight', () => {
+    const origin=new Vector3(0,0,20);
+    const ride=new ValleyFlight(origin,0);
+    advance(ride,5);
+    ride.flyTo(PLACES[0]); advance(ride,.5);
+    ride.flyTo(PLACES[1]); advance(ride,.5);
+    expect(ride.readout().objective).toBe(PLACES[1]);
+    advance(ride,.05,hold('KeyD'));
+    expect(ride.guided).toBe(false);
+    expect(ride.readout().seconds).toBe(FLIGHT.duration-6);
+    ride.flyTo(PLACES[0]);ride.returnHome();
+    expect(ride.flyTo(PLACES[2])).toBe(false);
+    advance(ride,10);
+    expect(ride.position).toEqual(origin);
+    expect(ride.landingAt).toBeUndefined();
+    const late=new ValleyFlight(origin,0);
+    late.time=FLIGHT.duration-.05;
+    late.flyTo(PLACES[1]);advance(late,.2);
+    expect(late.readout().phase).toBe('returning');
+    expect(late.touchdown).toEqual(origin);
+  });
+
   it('trades speed for altitude and lets a sprint outpace a dive', () => {
     function speedAfter(...keys: string[]) {
       const flight = new ValleyFlight(new Vector3(0, 1, 0), 0);

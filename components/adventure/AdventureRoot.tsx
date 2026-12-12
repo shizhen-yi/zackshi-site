@@ -91,9 +91,10 @@ function TravelControls({flight, station, atLookout, launchHint, returnLabel, t}
     : !ride && atLookout ? t("按 F 呼唤星翎，再按 F 上鞍。起飞后按 F 返回谷底。","Press F to call Starwing, then F again to mount. Press F in flight to return to the valley.")
     : !ride ? t(`单击扫描，拖动环顾，滚轮缩放。星翎每次可飞 ${FLIGHT.duration} 秒。`,`Click to scan, drag to look and scroll to zoom. Flights last ${FLIGHT.duration} seconds.`)
     : ride.canLandOnBridge ? t("按 E 落在观景台。离开时呼唤星翎，起飞后按 F 返回谷底。","Press E to land on the overlook. Call Starwing to take off and press F in flight to go home.")
+    : ride.toStation ? t("抵达后自动降落，超时返航。按方向键接手，按 M 改换目的地。","Land on arrival or return when time runs out. Steer to take control or press M to reroute.")
     : ride.guided ? t("星翎会带你飞到双瀑观景台上方。看到观景台提示后，按 E 降落。","Starwing leads you over Twin Falls. Press E when the lookout appears to land.")
     : station ? t(`按 E 降落在${station}，落地后再按 E 交互。`,`Press E to land at ${station}, then E again to interact.`)
-    : t(`进入站点 ${FLIGHT.landingRange} 米内可按 E 降落。时间耗尽后，星翎会自动返航。`,`Press E within ${FLIGHT.landingRange} m of a station to land. When time runs out, Starwing flies you home.`);
+    : t(`按 M 选站领航，或在站点 ${FLIGHT.landingRange} 米内按 E 降落。时间耗尽自动返航。`,`Press M to set a course or E within ${FLIGHT.landingRange} m to land. Starwing returns when time runs out.`);
   return <div className="adv-help">
     <div className="adv-help__heading">
       <strong>{ride ? <><StarwingMark/>{t("星翎","STARWING")}</> : t("徒步操作","ON FOOT")}</strong>
@@ -665,7 +666,9 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   const below=ride&&PLACES.find(p=>p.id===ride.station);
   const waiting=awaitingRider(flight);
   const descending=ride?.phase==="landing"||ride?.phase==="returning";
-  const bridge=ride&&!below&&(ride.guided || ride.canLandOnBridge || (ride.altitude>58 && frame.z<-44 && Math.abs(frame.x)<48 &&
+  const flying=!!ride&&!waiting&&!descending;
+  const travelLabel=flying?t("飞往","FLY TO"):t("前往","TRAVEL");
+  const bridge=ride&&!ride.toStation&&!below&&(ride.guided || ride.canLandOnBridge || (ride.altitude>58 && frame.z<-44 && Math.abs(frame.x)<48 &&
     (Math.cos(frame.heading)>.3 || frame.z<LOOKOUT.z-LOOKOUT.range)));
   const bridgeDistance=Math.round(Math.hypot(frame.x-LOOKOUT.x,frame.z-LOOKOUT.z));
   const atLookout=!ride&&bridgeDistance<=LOOKOUT.rx+1;
@@ -781,7 +784,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         </div>}
         <nav className="adv-hud__tools">
           <button onClick={event=>openAbout(true,event.currentTarget)}>{t("关于","ABOUT")}</button>
-          <button onClick={event=>openMap(true,event.currentTarget)}>{desktopLive?t("作品地图","PROJECT MAP"):t("地图","MAP")} <kbd>M</kbd></button>
+          <button onClick={event=>openMap(true,event.currentTarget)}>{flying?t("地图领航","FLIGHT MAP"):desktopLive?t("作品地图","PROJECT MAP"):t("地图","MAP")} <kbd>M</kbd></button>
           <button onClick={toggleMute} aria-label={muted?t("开启声音","Enable sound"):t("静音","Mute")}><AdventureIcon name={muted?"sound-off":"sound-on"}/></button>
           <button className="adv-desktop-pause" onClick={event=>openDialog("pause",event.currentTarget)} aria-label={t("打开暂停菜单","Open pause menu")}><AdventureIcon name="pause"/></button>
         </nav>
@@ -802,7 +805,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
           <span><kbd>A D</kbd> {t("转向","Steer")}</span><span><kbd>W S</kbd> {t("升降","Rise / dive")}</span>
           <span><kbd>Shift</kbd> {t("加速","Boost")}</span>
         </>}
-        <span>{t("拖动环顾","Drag to look")}</span>
+        <span>{ride.toStation?t("抵达后自动降落","Auto-land on arrival"):t("拖动环顾","Drag to look")}</span>
         <span><kbd>H</kbd> {t("隐藏界面","Hide UI")}</span>
       </div>):<>
         {nearest&&canInteract&&<button className="adv-nearby" onClick={()=>controls.current?.interact()}>
@@ -894,12 +897,12 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         <div className="adv-dialog__head">
           <span className="adv-kicker">{worldHeading}</span>
           <h2 id="adv-map-heading">{t("地图与作品","Atlas & projects")}</h2>
-          <p>{atlasArchive?t("展开项目阅读细节，点击插画试用开源作品。","Expand a project to read more or try the illustrated demos."):ready?t("点击作品试用。拖动指针选站，点击信标前往。","Try a project, turn the dial or click a station to travel."):t("地形正在载入，你可以先查看作品。","You can browse projects while the valley loads.")}</p>
+          <p>{atlasArchive?t("展开项目阅读细节，点击插画试用开源作品。","Expand a project to read more or try the illustrated demos."):descending?t("正在降落，可以先试用作品。","Landing. You can still try a project."):flying?t(`还能飞 ${ride.seconds} 秒。选个站点，星翎会带你降落。`,`${ride.seconds} s left. Pick a station to fly there and land.`):ready?t("点击作品试用。拖动指针选站，点击信标前往。","Try a project, turn the dial or click a station to travel."):t("地形正在载入，你可以先查看作品。","You can browse projects while the valley loads.")}</p>
         </div>
       }>
         {mapOpen&&<div className="adv-atlas-layout">
           <FieldAtlas navigate={navigate} initialDestination={storyTarget} archiveOpen={atlasArchive} diagnostics={debug}
-            x={frame.x} z={frame.z} heading={frame.heading} airborne={atLookout||!!ride&&(!waiting||ride.fromLookout)} found={found} locale={locale} disabled={!ready}
+            x={frame.x} z={frame.z} heading={frame.heading} airborne={atLookout||!!ride&&(!waiting||ride.fromLookout)} found={found} locale={locale} travelLabel={travelLabel} disabled={!ready||descending}
             onTravel={travelFromMap} onTick={()=>controls.current?.atlasTick()}
             onArchive={()=>{recordVisit("archive-open");setAtlasArchive(true);}}
             onSecret={()=>setSecret(t("你绕了世界一圈，它仍然指向你。","A full turn around the world. The needle still finds you."))}/>
@@ -937,8 +940,8 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
                     onClick={event=>{event.currentTarget.focus({preventScroll:true});openDialog("project",event.currentTarget,p.id);}}>
                     {record}
                   </button> : <div>{record}</div>}
-                  <button className="adv-map-list__travel" disabled={!ready} onClick={()=>travelFromMap(p.id)}
-                    aria-label={isZh?`前往${p.label}`:`TRAVEL TO ${p.en}`}>{t("前往","TRAVEL")} <AdventureIcon name="external"/></button>
+                  <button className="adv-map-list__travel" disabled={!ready||descending} onClick={()=>travelFromMap(p.id)}
+                    aria-label={isZh?`${travelLabel}${p.label}`:`${flying?"FLY":"TRAVEL"} TO ${p.en}`}>{travelLabel} <AdventureIcon name="external"/></button>
                 </article>;
               })}
             </div>

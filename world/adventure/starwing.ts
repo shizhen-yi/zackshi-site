@@ -51,7 +51,7 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     shade.instanceMatrix.needsUpdate=true;
    },
    pose(flight:ValleyFlight,dt:number){
-    const {effort,bank,spread,time}=flight;
+    const {effort,bank,spread,time,dismount}=flight;
     // Turn first, then slide the saddle under the leaping rider.
     const {smootherstep}=THREE.MathUtils;
     const inbound=1-smootherstep(flight.approach,0,1);
@@ -59,11 +59,9 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     const reach=1-smootherstep(time,.28,TAKEOFF.seat);
     const turn=1-smootherstep(time,0,.46);
     const perched=time<FLIGHT.lift?1-spread:0;
-    const scale=time<FLIGHT.lift?1:spread;
     shade.material.opacity=.82*smootherstep(flight.approach,.72,1)*(1-smootherstep(time,0,.23));
     shade.visible=shade.material.opacity>0;
-    root.visible=scale>0;
-    root.scale.setScalar(scale);
+    root.visible=true;
     // Push off before turning. Keep the toes level until they clear the stone.
     const planted=(1-smootherstep(time,0,.32))*(1-smootherstep(inbound,0,.08));
     const rest=TAKEOFF.saddleY+.4;
@@ -76,11 +74,17 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
       leg.rotation.x=-1.13*(1-planted);
       paw.rotation.x=-leg.rotation.x-2.74*(1-smootherstep(planted,0,.28));
     }
-    root.rotation.set(-.26*inbound,facing*turn+.62*inbound,.26*inbound);
+    if(dismount){
+      // Lift through the last power stroke, keeping the tail behind the rider.
+      const peel=dismount*dismount, sweep=Math.sin(dismount*1.45);
+      root.position.set(18*peel,TAKEOFF.saddleY+13*peel+3.5*smootherstep(dismount,.37,.74)-.8*Math.sin(dismount*Math.PI),-4.6*sweep);
+      root.rotation.set(.56*sweep,-1.52*sweep,-.58*sweep,'YXZ');
+    }else root.rotation.set(-.26*inbound,facing*turn+.62*inbound,.26*inbound,'XYZ');
     phase+=dt*(1.9+effort*3.05);
     const fold=(1-spread)*(1-inbound);
-    // Lower the near wing to let the rider pass over the shoulder.
-    const bow=smootherstep(time,.15,.48)*(1-smootherstep(time,.62,1.1));
+    // Lower the near wing as the rider crosses the shoulder in either direction.
+    const bow=smootherstep(time,.15,.48)*(1-smootherstep(time,.62,1.1))
+      +.29*smootherstep(dismount,0,.19)*(1-smootherstep(dismount,.2,.49));
     const beat=.062*(1-.78*planted)+.435*effort;
     for(const [index,[arm,wrist,tip]] of arms.entries()){
       const side=index===0?-1:1;
