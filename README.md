@@ -29,7 +29,7 @@
 - **Q 飞往双瀑**　星翎会自行转向、爬升，带你飞越林冠。途中拖动鼠标可以环顾。按任一方向键或 W、A、S、D 可随时改为自由飞行。到达观景台上方后由你接手，按 **E** 降落，也可以继续飞。
 - **F 自由起飞**　沿当前朝向出发。用 **A / D** 转向、**W / S** 升降、**Shift** 加速。若从初始位置面向北方起飞，按住 **W + Shift** 即可飞到双瀑。
 
-飞行中按 **F** 可以提前返航，**Esc** 会暂停飞行和计时。
+飞行中按 **F** 可以提前返航，**Esc** 会暂停飞行和计时。暂停时可按 **M** 打开地图、试用作品或查看联系方式。按 **Esc** 逐层返回，回到暂停菜单后再按一次继续飞行。选定「飞往」后会直接恢复飞行。
 
 飞到双瀑悬桥的观景台附近，看到提示后按 **E** 降落。站在 72 米高的星盘上，金针指向下一件未探索的作品。集齐三件后，金针改指归途灯塔。按 **F** 呼唤星翎，等它停稳后按 **Q** 跟随金针飞往目的地，抵达时自动降落。也可以按 **F** 自由起飞，在空中再按 **F** 回到谷底的出发点。观景台不计入作品进度。
 
@@ -88,6 +88,6 @@
 
 ## English
 
-This development branch of Zack Shi’s bilingual 3D portfolio lets you browse projects from the title screen or explore the rainforest. Press **F** to ride Starwing or return home, **M** for the map and **H** to toggle the interface. After calling Starwing with **F**, press **Q** to fly to Twin Falls and **E** to land. From the lookout, call Starwing again and press **Q** to follow the gold needle to the next undiscovered project or the beacon. You can change course on the map or take over with **WASD**. You can land at any station with **E**, then press **E** again to interact. A discovery counts on touchdown. Flights last up to 42 seconds before automatic recall.
+This development branch of Zack Shi’s bilingual 3D portfolio lets you browse projects from the title screen or explore the rainforest. Press **F** to ride Starwing or return home, **M** for the map and **H** to toggle the interface. After calling Starwing with **F**, press **Q** to fly to Twin Falls and **E** to land. From the lookout, call Starwing again and press **Q** to follow the gold needle to the next undiscovered project or the beacon. You can change course on the map or take over with **WASD**. You can land at any station with **E**, then press **E** again to interact. A discovery counts on touchdown. Flights last up to 42 seconds before automatic recall. Press **Esc** to pause the clock. You can still open the map with **M** and try the projects. Press **Esc** to step back through the menus, or choose a destination to resume flight.
 
 Run npm ci, copy .env.example to .env.local, then start with npm run dev. Visit /en or /zh. Visit analytics is disabled by default. The repository is source-available for personal study and attributed non-commercial reference. Publishing this site as your own portfolio, commercial use, template resale, and redistribution are prohibited without written permission. Third-party assets keep their original licenses. See [LICENSE](LICENSE).

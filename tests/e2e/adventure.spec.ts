@@ -750,7 +750,7 @@ test("Starwing loads on request, pauses in flight, and lands without discovering
   await expect(canvas).toHaveAttribute('data-paused','true');
   const paused=await canvas.getAttribute('data-position');
   const help=page.locator(".adv-dialog--pause .adv-help");
-  const seconds=(await panel.locator("small").innerText()).match(/\d+ s/)![0];
+  const seconds=(await panel.locator("small").textContent())!.match(/\d+ s/)![0];
   await expect(help).toContainText(seconds);
   await expect(help).toContainText("返回起点");
   await expect(help).not.toContainText("W A S D");
@@ -917,7 +917,7 @@ test("Starwing W plus Shift crosses the falls, lands on the lookout and returns 
   const hint=page.locator(".adv-air small");
   await expect(hint).toContainText("向南");
   await page.keyboard.press("Escape");
-  await expect(help).toContainText(await hint.innerText());
+  await expect(help).toContainText((await hint.textContent())!);
   await page.keyboard.press("Escape");
   await page.keyboard.press("f");
   await expect(page.locator(".adv-air")).toHaveAttribute("data-phase","flying",{timeout:20_000});
@@ -1000,4 +1000,79 @@ test("the title offers work and contact before play, and H clears the scene with
   await expect(page.locator(".adventure-canvas canvas")).toHaveAttribute("data-paused","false");
   await page.keyboard.press("h");
   await expect(page.locator(".adv-hud")).toBeVisible();
+});
+
+test("a paused rider can try a project, contact Zack and cancel a reset without losing time", async ({page})=>{
+  await beginAdventure(page);
+  await callAndMountStarwing(page);
+  const canvas=page.locator(".adventure-canvas canvas");
+  const pause=page.locator(".adv-dialog--pause");
+  const about=page.locator(".adv-dialog--about");
+  const map=page.locator(".adv-dialog--map");
+  const project=page.locator(".adv-dialog--project");
+  const esc=()=>page.keyboard.press("Escape");
+  await expect(page.locator(".adv-air")).toHaveAttribute("data-phase","flying");
+  await esc();
+  await expect(canvas).toHaveAttribute("data-paused","true");
+  const position=await canvas.getAttribute("data-position");
+  const clock=pause.locator(".adv-help__heading span");
+  const reading=await clock.innerText();
+  const profile=pause.getByRole("button",{name:"关于与联系"});
+  await profile.click();
+  await expect(about).toBeVisible();
+  await esc();
+  await expect(profile).toBeFocused();
+  const restart=pause.getByRole("button",{name:"重新开始",exact:true});
+  await restart.click();
+  await expect(pause.getByRole("button",{name:"取消",exact:true})).toBeFocused();
+  await esc();
+  await expect(restart).toBeFocused();
+  await page.keyboard.press("m");
+  const work=map.locator(".adv-map-list__view").nth(1);
+  await work.click();
+  await project.locator(".adv-split").click();
+  const slot=project.locator(".adv-schedule button").last();
+  await slot.click();
+  const contact=project.getByRole("button",{name:"联系 Zack"});
+  await contact.click();
+  await about.locator(".adv-about-journey").click();
+  await expect(contact).toBeFocused();
+  await expect(slot).toHaveAttribute("aria-pressed","true");
+  await esc();
+  await expect(work).toBeFocused();
+  await esc();
+  await expect(pause.getByRole("button",{name:"地图领航"})).toBeFocused();
+  await expect(clock).toHaveText(reading);
+  await expect(canvas).toHaveAttribute("data-paused","true");
+  expect(await canvas.getAttribute("data-position")).toBe(position);
+  await page.keyboard.press("Enter");
+  await map.locator(".adv-map-list__travel").nth(1).click();
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page.locator(".adv-air")).toHaveAttribute("data-guided","true");
+  await expect(canvas).toHaveAttribute("data-paused","false");
+});
+
+test("resizing during pause keeps a painted scene without resuming exploration", async ({page})=>{
+  await beginAdventure(page,"en");
+  await page.keyboard.press("Escape");
+  const canvas=page.locator(".adventure-canvas canvas");
+  await expect(canvas).toHaveAttribute("data-paused","true");
+  const position=await canvas.getAttribute("data-position");
+  await page.setViewportSize({width:960,height:600});
+  await expect(page.locator(".adv-dialog--pause .adv-pause-switches")).toBeInViewport({ratio:1});
+  // Read the displayed frame between the menus. WebGL may have already
+  // discarded the contents of its drawing buffer at screenshot time.
+  const frame=await page.screenshot({clip:{x:390,y:150,width:140,height:300}});
+  const contrast=await page.evaluate(async png=>{
+    const image=new Image();
+    image.src="data:image/png;base64,"+png;
+    await image.decode();
+    const ctx=document.createElement("canvas").getContext("2d")!;
+    ctx.drawImage(image,0,0,32,64);
+    const colors=ctx.getImageData(0,0,32,64).data.filter((_,i)=>i%4===1);
+    return Math.max(...colors)-Math.min(...colors);
+  },frame.toString("base64"));
+  expect(contrast).toBeGreaterThan(40);
+  await expect(canvas).toHaveAttribute("data-paused","true");
+  expect(await canvas.getAttribute("data-position")).toBe(position);
 });
