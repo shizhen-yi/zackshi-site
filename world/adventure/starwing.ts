@@ -22,25 +22,31 @@ export function rigStarwing(root:THREE.Group){
   });
   return {root, pose(flight:ValleyFlight,dt:number){
     const {effort,bank,spread,time}=flight;
+    // Bring the head alongside the explorer. Keep full scale through the leap.
+    const inbound=1-THREE.MathUtils.smootherstep(flight.approach??1,0,1);
+    const beside=time<1?1-(flight.seated??1):0;
+    const scale=time<1?1:spread;
+    root.visible=scale>0;
+    root.scale.setScalar(scale);
+    root.position.set(4.42*beside+6*inbound,.368+.31*beside+8*inbound,-2*beside-5*inbound);
+    root.rotation.set(-.26*inbound,1.46*beside+.62*inbound,.26*inbound);
     phase+=dt*(1.9+effort*3.05);
-    root.visible=spread>0;
-    root.scale.setScalar(spread);
-    root.position.y=.368;
+    const fold=(1-spread)*(1-inbound);
     const beat=.062+.435*effort;
     for(const [index,[arm,wrist,tip]] of arms.entries()){
       const side=index===0?-1:1;
-      arm.rotation.z=side*(beat*Math.sin(phase)+.84*(1-spread))-bank*.14;
+      arm.rotation.z=side*(beat*Math.sin(phase)+1.09*fold)-bank*.14;
       wrist.rotation.z=side*(beat*.69*Math.sin(phase-.94)-.09);
       tip.rotation.z=side*(beat*.41*Math.sin(phase-1.62)+.16);
-      wrist.rotation.y=side*(-.14*effort*Math.cos(phase)-.36*(1-spread)-.52*Math.max(0,-flight.pitch));
+      wrist.rotation.y=side*(-.14*effort*Math.cos(phase)-.62*fold-.52*Math.max(0,-flight.pitch));
     }
     for(const [i,bone] of tail.entries()){
-      bone.rotation.x=.092*Math.cos(time*3-i*.87)+flight.pitch*.13;
-      bone.rotation.y=.113*Math.sin(time*2.03-i*.74)+bank*.31;
+      bone.rotation.x=.092*Math.cos(phase*.87-i*.87)+flight.pitch*.13;
+      bone.rotation.y=.113*Math.sin(phase*.65-i*.74)+bank*.31;
     }
-    neck.rotation.y=bank*.59+.064*Math.sin(time*1.7);
-    neck.rotation.x=.04*Math.cos(phase-.1)+.085*effort;
+    neck.rotation.y=bank*.59+.064*Math.sin(phase*.7)+.34*beside;
+    neck.rotation.x=.04*Math.cos(phase-.1)+.085*effort-.19*beside;
     head.rotation.z=-bank*.68;
-    head.rotation.x=-.08*Math.sin(phase-.7)-flight.pitch*.56;
+    head.rotation.x=-.08*Math.sin(phase-.7)-flight.pitch*.56-.16*beside;
   }};
 }

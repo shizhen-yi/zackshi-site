@@ -1051,7 +1051,13 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  }
  async function toggleFlight(){
   if(disposed||fatal||mode!=='explore'||paused||journey||mobile||!model)return;
-  if(flight){flight.returnHome();return;}
+  if(flight){
+   if(!flight.waiting)flight.returnHome();
+   else if(!flight.mount()){endFlight();return;}
+   else{clearInput();contact.visible=false;audio.play('enter');}
+   options.onFlight?.(flight.readout());
+   return;
+  }
   if(summoning){endFlight();return;}
   if(!matchMedia('(min-width: 801px) and (pointer: fine)').matches)return;
   const canLift=()=>grounded&&Math.hypot(player.position.x,player.position.z)<=42;
@@ -1079,30 +1085,35 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    if(paused||hidden||fatal||!canLift()){endFlight();return;}
    summoning=false;
   }
-  clearSonar();clearInput();contact.visible=false;
+  clearSonar();clearInput();
   landingEye.copy(camera.position);landingAim.copy(smoothLook);
-  flight=new ValleyFlight(player.position,yaw,found);
+  flight=new ValleyFlight(player.position,yaw,found);flight.summon();
   model.rotation.y=0;
-  options.onFlight?.(flight.readout());audio.play('enter');
+  options.onFlight?.(flight.readout());audio.play('scan');
  }
  function updateFlight(ride:ValleyFlight,dt:number){
   if(ride.step(dt,keys,activePointer!==null)){endFlight(true);return;}
   const {position:p,height,orbit,tilt,bank}=ride;
   player.position.copy(p);player.rotation.set(ride.pitch,ride.yaw,bank,'YXZ');
-  mount!.pose(ride,dt);ridingPose?.apply(ride.spread);
+  mount!.pose(ride,dt);ridingPose?.apply(ride.seated,ride.time<1);
+  const greeting=THREE.MathUtils.smootherstep(ride.approach,0,.82)*(1-THREE.MathUtils.smootherstep(ride.time,0,1.5));
+  if(model)model.rotation.y=-greeting*(1-ride.seated);
+  const boom=height+(1-height)*greeting*.68;
+  const high=THREE.MathUtils.smootherstep(p.y,41,86);
   // The boom rises with the rider. Interpolate the offset, never the altitude twice.
   const reveal=THREE.MathUtils.smootherstep(ride.time,2.9,6.7);
   // First clear the trees in profile, then leave room for the tail in the chase view.
-  const azimuth=orbit+1.09*(1-reveal);
+  const azimuth=orbit+1.09*(1-reveal)*(1-greeting);
   const view=ride.yaw+azimuth;
-  const back=Math.max(11.28,15.2/camera.aspect)-1.35*(1-reveal)+Math.max(0,ride.pitch)*3.2;
+  const back=Math.max(11.28,15.2/camera.aspect)-1.35*(1-reveal)+Math.max(0,ride.pitch)*3.2+high*1.6;
   const shoulderLift=Math.sin(azimuth)**2*2.25;
-  desiredCamera.set(Math.sin(view)*back,2.52+reveal*2.46+tilt+shoulderLift,Math.cos(view)*back);
+  desiredCamera.set(Math.sin(view)*back,2.52+reveal*2.46+tilt+shoulderLift+high*6,Math.cos(view)*back);
   walkAim.subVectors(landingEye,ride.touchdown);
-  camera.position.lerpVectors(walkAim,desiredCamera,height).add(p);
+  camera.position.lerpVectors(walkAim,desiredCamera,boom).add(p);
   lookTarget.copy(p);lookTarget.y+=1.23+.41*(1-reveal);
+  lookTarget.x+=greeting*2.8*Math.cos(ride.yaw);lookTarget.z-=greeting*2.8*Math.sin(ride.yaw);
   walkAim.subVectors(landingAim,ride.touchdown).add(p);
-  smoothLook.lerpVectors(walkAim,lookTarget,height);
+  smoothLook.lerpVectors(walkAim,lookTarget,boom);
   camera.fov=THREE.MathUtils.damp(camera.fov,60+ride.speed*.48,4,dt);camera.updateProjectionMatrix();
   if(frameTick+dt>.1)options.onFlight?.(ride.readout());
  }
@@ -1628,6 +1639,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   }
   if(mode!=='explore')return;
   if(e.code==='KeyF'&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.repeat){void toggleFlight();return;}
+  if((flight?.waiting||summoning)&&!e.repeat&&movementCodes.has(e.code)&&!e.code.startsWith('Shift'))endFlight();
   if(!e.repeat)void audio.unlock();if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.repeat)return;if(e.code==='KeyE')interact();if(e.code==='KeyQ')pulse();if(e.code==='Space')jump();
  }
  let activePointer:number|null=null,px=0,py=0;

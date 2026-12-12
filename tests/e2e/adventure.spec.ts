@@ -12,6 +12,17 @@ async function beginAdventure(page: Page, locale: "zh" | "en" = "zh") {
   await expect(page.locator(".adv-progress small")).toHaveText(/0 \/ 3/);
 }
 
+async function callAndMountStarwing(page: Page) {
+  const summon = page.locator(".adv-summon");
+  const panel = page.locator(".adv-air");
+  await page.keyboard.press("f");
+  await expect(summon).toContainText(/呼唤|Calling/);
+  await expect(panel).toHaveAttribute("data-phase", /calling|perched/, {timeout: 30_000});
+  await expect(summon).toContainText(/上鞍起飞|Mount and fly/, {timeout: 30_000});
+  await page.keyboard.press("f");
+  await expect(panel).toHaveAttribute("data-phase", /rising|flying/, {timeout: 15_000});
+}
+
 async function openMap(page: Page) {
   await page.locator(".adv-hud__tools").getByRole("button", {name: /地图|MAP/}).click();
   const map = page.locator("dialog.adv-dialog--map");
@@ -594,7 +605,7 @@ test("keyboard pause is available after entering the walkable world", async ({pa
   await expect(help).toContainText("42 秒");
 });
 
-test("a cancelled summon stays on the ground and the next flight opens its course in the atlas", async ({page}) => {
+test("Starwing summon can be cancelled before mounting and the next flight opens its course in the atlas", async ({page}) => {
   await beginAdventure(page,"en");
   const summon=page.locator(".adv-summon");
   const panel=page.locator(".adv-air");
@@ -606,10 +617,13 @@ test("a cancelled summon stays on the ground and the next flight opens its cours
   await page.keyboard.press("f");
   await expect(summon).toContainText("Calling");
   await page.keyboard.press("f");
-  await expect(summon).toContainText("Ride Starwing");
+  await expect(summon).toContainText(/呼唤星翎|Call Starwing/);
   release();
   await loaded;
   await expect(panel).toHaveCount(0);
+  await page.keyboard.press("f");
+  await expect(panel).toHaveAttribute("data-phase", /calling|perched/, {timeout: 30_000});
+  await expect(summon).toContainText("Mount and fly", {timeout: 30_000});
   await page.keyboard.press("f");
   const course=panel.locator(".adv-compass");
   await expect(course).toContainText("THE DUALITY STATION",{timeout:25_000});
@@ -630,9 +644,9 @@ test("Starwing loads on request, pauses in flight, and lands without discovering
   await expect(canvas).toHaveAttribute('data-position', /,/);
   const origin=await canvas.getAttribute('data-position');
   expect(requests).toHaveLength(0);
-  await page.keyboard.press('f');
+  await callAndMountStarwing(page);
   const panel=page.locator('.adv-air');
-  await expect(panel).toHaveAttribute('data-phase','flying',{timeout:25_000});
+  await expect(panel).toHaveAttribute('data-phase','flying',{timeout:15_000});
   await expect(panel.locator('.adv-compass')).toContainText('双界控制台');
   await page.keyboard.down('d');
   await expect.poll(async()=>Math.abs(Number((await canvas.getAttribute('data-position'))?.split(',')[0]))).toBeGreaterThan(.3);
@@ -667,8 +681,8 @@ test("Starwing can land at a project and open its exhibit on a second interactio
   await beginAdventure(page);
   const canvas=page.locator(".adventure-canvas canvas");
   const panel=page.locator(".adv-air");
-  await page.keyboard.press("f");
-  await expect(panel).toHaveAttribute("data-phase","flying",{timeout:25_000});
+  await callAndMountStarwing(page);
+  await expect(panel).toHaveAttribute("data-phase","flying",{timeout:15_000});
   await page.keyboard.down("d");
   await expect.poll(async()=>Number((await canvas.getAttribute("data-position"))?.split(",")[0]),
     {intervals:[60]}).toBeGreaterThan(4.3);
@@ -694,8 +708,43 @@ test("Starwing can land at a project and open its exhibit on a second interactio
   await expect(page.getByRole("heading",{name:"VirtualPad"})).toBeVisible();
 });
 
+test("Starwing waiting summon cancels when the explorer walks away", async ({page}) => {
+  await beginAdventure(page);
+  const summon=page.locator(".adv-summon");
+  const panel=page.locator(".adv-air");
+  await page.keyboard.press("f");
+  await expect(panel).toHaveAttribute("data-phase",/calling|perched/,{timeout:30_000});
+  await expect(summon).toContainText("上鞍起飞");
+  await expect(panel.locator(":scope > span")).toHaveCount(0);
+  const canvas=page.locator(".adventure-canvas canvas");
+  const start=Number((await canvas.getAttribute("data-position"))!.split(",")[2]);
+  await page.keyboard.down("w");
+  try { await expect.poll(async()=>Number((await canvas.getAttribute("data-position"))!.split(",")[2])).toBeLessThan(start-1); }
+  finally { await page.keyboard.up("w"); }
+  await expect(panel).toHaveCount(0,{timeout:5_000});
+  await expect(summon).toContainText(/呼唤星翎|Call Starwing/);
+});
+
+test("Starwing W plus Shift reaches the far valley and returns home", async ({page}) => {
+  await beginAdventure(page);
+  await callAndMountStarwing(page);
+  const canvas=page.locator(".adventure-canvas canvas");
+  const origin=(await canvas.getAttribute("data-position"))!.split(",").map(Number);
+  const readPosition=async()=>((await canvas.getAttribute("data-position"))!.split(",").map(Number));
+  await page.keyboard.down("w");
+  await page.keyboard.down("Shift");
+  try { await expect.poll(async()=>(await readPosition())[2],{timeout:55_000,intervals:[100,200,500]}).toBeLessThan(-125); }
+  finally { await page.keyboard.up("Shift"); await page.keyboard.up("w"); }
+  await expect(page.locator(".adv-air")).toContainText("已抵达");
+  await page.keyboard.press("f");
+  await expect(page.locator(".adv-air")).toHaveAttribute("data-phase","returning",{timeout:8_000});
+  await expect.poll(async()=>{const [x,,z]=await readPosition();return Math.hypot(x-origin[0],z-origin[2]);},{timeout:30_000}).toBeLessThan(.75);
+  await expect(page.locator(".adv-air")).toHaveCount(0,{timeout:10_000});
+});
+
 test("the title offers work and contact before play, and H clears the scene without pausing it", async ({page})=>{
   await page.goto("/zh?debug=1",{waitUntil:"domcontentloaded"});
+  await expect(page.locator("#adv-ritual-heading")).toContainText("ZACK SHI");
   const gate = page.locator(".adv-ritual[data-enter-gate][data-hydrated]");
   await gate.getByRole("button",{name:"关于与联系"}).click();
   await expect(page.locator(".adv-dialog--about a[href^='mailto:']")).toBeVisible();

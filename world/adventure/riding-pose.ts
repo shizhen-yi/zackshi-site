@@ -31,9 +31,14 @@ export function createRidingPose(model:THREE.Object3D){
   add('RightHand', new THREE.Euler(0.12, 0, 0));
 
   const turn=new THREE.Quaternion();
+  const rest=model.position.clone();
   let applied=false;
   return {
-    apply(blend:number){
+    apply(blend:number,boarding=false){
+      if(boarding){
+        const vault=Math.sin(Math.PI*blend);
+        model.position.set(rest.x+1.55*vault,rest.y+1.05*vault,rest.z-.6*vault);
+      }
       for(const {bone,base,delta} of poses){
         base.copy(bone.quaternion);
         bone.quaternion.multiply(turn.identity().slerp(delta,blend));
@@ -41,7 +46,9 @@ export function createRidingPose(model:THREE.Object3D){
       applied=true;
     },
     restore(){
-      if(applied)for(const {bone,base} of poses)bone.quaternion.copy(base);
+      if(!applied)return;
+      model.position.copy(rest);
+      for(const {bone,base} of poses)bone.quaternion.copy(base);
       applied=false;
     }
   };

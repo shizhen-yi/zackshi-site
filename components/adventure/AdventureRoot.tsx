@@ -56,30 +56,38 @@ function TabletContents({closeLabel, onClose, heading, children}: {
   </>;
 }
 
+function awaitingRider(flight:FlightStatus){
+  return flight && flight!=="loading" && (flight.phase==="calling" || flight.phase==="perched");
+}
+
 function TravelControls({flight, station, t}: {
   flight: FlightStatus; station: string | undefined; t: (zh:string, en:string)=>string;
 }) {
   const ride = flight === "loading" ? null : flight;
   const landing = ride?.phase === "landing";
   const descending = landing || ride?.phase === "returning";
-  const keys = descending ? [] : ride ? [
+  const waiting = awaitingRider(flight);
+  const keys = descending ? [] : waiting ? [
+    ["F", ride?.phase==="perched"?t("上鞍起飞","Mount and fly"):t("取消呼唤","Cancel call")], ["W A S D", t("走开","Walk away")],
+  ] : ride ? [
     ["A D", t("转向","Steer")], ["W S", t("爬升 / 俯冲","Climb / dive")],
     ["Shift", t("加速","Boost")], [t("拖动","Drag"), t("环顾","Look around")],
     ["E", t("站点降落","Land at station")], ["F", t("返回起点","Return home")],
   ] : [
     ["W A S D", t("移动","Move")], ["Shift", t("奔跑","Run")],
     ["Space", t("跳跃","Jump")], ["Q", t("扫描","Scan")],
-    ["F", flight === "loading" ? t("取消呼唤","Cancel call") : t("骑龙 · 星翎","Ride Starwing")], ["E", t("交互","Interact")],
+    ["F", flight === "loading" ? t("取消呼唤","Cancel call") : t("呼唤星翎","Call Starwing")], ["E", t("交互","Interact")],
   ];
   const tip = landing && station ? t(`正在飞向${station}，落地后按 E 交互。`,`Landing at ${station}. Press E after touchdown to interact.`)
     : descending ? t("星翎正在带你返回起飞处。","Starwing is taking you back to your starting point.")
+    : waiting ? t("上鞍后才开始计时。朝北按住 W 和 Shift，越过双瀑悬桥。","The clock starts when you mount. Face north and hold W and Shift to cross the falls.")
     : !ride ? t(`单击扫描，拖动环顾，滚轮缩放。星翎每次可飞 ${FLIGHT.duration} 秒。`,`Click to scan, drag to look and scroll to zoom. Flights last ${FLIGHT.duration} seconds.`)
     : station ? t(`按 E 降落在${station}，落地后再按 E 交互。`,`Press E to land at ${station}, then E again to interact.`)
     : t(`进入站点 ${FLIGHT.landingRange} 米内可按 E 降落。时间耗尽后，星翎会自动返航。`,`Press E within ${FLIGHT.landingRange} m of a station to land. When time runs out, Starwing flies you home.`);
   return <div className="adv-help">
     <div className="adv-help__heading">
       <strong>{ride ? <><StarwingMark/>{t("星翎","STARWING")}</> : t("徒步操作","ON FOOT")}</strong>
-      {ride && !descending && <span>{t("高度","Alt.")} {ride.altitude} m　·　{t("剩余","Time left")} {ride.seconds} s</span>}
+      {ride && !descending && !waiting && <span>{t("高度","Alt.")} {ride.altitude} m　·　{t("剩余","Time left")} {ride.seconds} s</span>}
     </div>
     <ul>{[...keys, ["M", t("地图","Map")], ["H", t("界面开关","Toggle UI")]].map(([key,label]) =>
       <li key={key}><kbd>{key}</kbd>{label}</li>
@@ -607,7 +615,10 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   };
   const storyTarget=ride?.objective??nextObjective(frame,found);
   const below=ride&&PLACES.find(p=>p.id===ride.station);
+  const waiting=awaitingRider(flight);
   const descending=ride?.phase==="landing"||ride?.phase==="returning";
+  const bridge=ride&&ride.altitude>58&&frame.z<-44&&Math.abs(frame.x)<48&&Math.cos(frame.heading)>.3;
+  const bridgeDistance=Math.round(Math.hypot(frame.x,frame.z+125));
   const region=below?(isZh?below.label:below.en):t("翡翠星谷","Emerald Star Valley");
   const overProject=below&&projects.find(project=>project.id===below.id);
   const radio = fieldCall(locale);
@@ -626,7 +637,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     if (link?.dataset.visitProject) recordVisit(visitProjectAction("link",link.dataset.visitProject));
     if (link?.hasAttribute("data-visit-text")) recordVisit("text-edition-open");
     const control=target?.closest("button,a,[role=button],[role=radio],input[type=radio]") as HTMLButtonElement|HTMLAnchorElement|HTMLInputElement|null;if(control&&!control.hasAttribute("disabled")&&!(control instanceof HTMLInputElement&&control.disabled)&&control.getAttribute("aria-disabled")!=="true"&&!target?.closest(".adv-touch__buttons button:nth-child(3),.adv-ritual__gate"))controls.current?.atlasTick(control.closest(".adv-ritual") ? "entry" : undefined);}}>
-    <div className="adventure-canvas" ref={canvas} role="group" aria-label={t("三维世界","Three-dimensional world")} aria-describedby="adv-world-instructions" aria-hidden={mode!=="prologue"&&mode!=="explore"}/><p id="adv-world-instructions" className="adv-sr-only" hidden={mode==="text"}>{t("三维世界：使用 W A S D 移动，Shift 奔跑，空格跳跃，Q 扫描，E 交互，M 打开地图。移动鼠标照亮地形，按住拖动环顾。","Three-dimensional world: use W A S D to move, Shift to run, Space jump, Q scan, E interact, and M open the map. Move the pointer to illuminate the terrain; hold and drag to look around.")}{desktopLive&&t("按 F 召唤星翎或返航，A D 转向，W S 升降，飞近站点按 E 降落。H 隐藏或显示界面。","Press F to ride or return, A D to steer, W S to climb and dive, E to land near a station. H toggles the interface.")}</p><div className="adv-vignette" />
+    <div className="adventure-canvas" ref={canvas} role="group" aria-label={t("三维世界","Three-dimensional world")} aria-describedby="adv-world-instructions" aria-hidden={mode!=="prologue"&&mode!=="explore"}/><p id="adv-world-instructions" className="adv-sr-only" hidden={mode==="text"}>{t("三维世界：使用 W A S D 移动，Shift 奔跑，空格跳跃，Q 扫描，E 交互，M 打开地图。移动鼠标照亮地形，按住拖动环顾。","Three-dimensional world: use W A S D to move, Shift to run, Space jump, Q scan, E interact, and M open the map. Move the pointer to illuminate the terrain; hold and drag to look around.")}{desktopLive&&t("按 F 呼唤星翎，等它落地再按 F 上鞍，飞行中按 F 返航。A D 转向，W S 升降，飞近站点按 E 降落。H 隐藏或显示界面。","Press F to call Starwing, again to mount after landing and once in the air to return. A D to steer, W S to climb and dive, E to land near a station. H toggles the interface.")}</p><div className="adv-vignette" />
     {mode==="prologue"&&<section className="adv-gravity" aria-label={t("引力序章","Gravity prologue")} data-phase={prologuePhase}>
       <div className="adv-gravity__top"><span>{t("起源 / 01","GENESIS / 01")}</span><div><button className="adv-intro-sound" aria-label={muted?t("开启声音","Enable sound"):t("关闭声音","Mute sound")} onClick={toggleMute}><AdventureIcon name={muted?"sound-off":"sound-on"}/><span>{muted?t("开启声音","SOUND ON"):t("关闭声音","SOUND OFF")}</span></button><button disabled={pendingEntry==="land"} onClick={closePrologue}>{pendingEntry==="land"?t("山谷载入中","LOADING THE LAND"):t("直接探索","SKIP TO THE LAND")} <AdventureIcon name="external"/></button></div></div>
       <div className="adv-gravity__caption" aria-live="polite">
@@ -679,11 +690,12 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     {mode==="explore"&&<>
       <header className="adv-hud">
         {ride ? <div className="adv-air" data-phase={ride.phase} data-ending={ride.seconds<=7||undefined}>
-          {descending||below?<strong>{overProject?.name??region}</strong>:
+          {waiting?<strong>{t("星翎","STARWING")}</strong>:bridge&&!descending?
+            <strong>{t("双瀑悬桥","Twin Falls Bridge")} {frame.z>-115||Math.abs(frame.x)>20?`· ${bridgeDistance} m`:t("· 已抵达","· Arrived")}</strong>:descending||below?<strong>{overProject?.name??region}</strong>:
             <Wayfinder frame={frame} target={storyTarget} locale={locale} onOpen={opener=>openMap(true,opener)}
               mission={isZh?storyTarget.label:storyTarget.en}/>}
-          <small>{ride.phase==="landing"?t("正在降落","Landing"):ride.phase==="returning"?t("正在返航","Returning home"):ride.phase==="turning"?t("谷边气流 · 自动转向","Rim current · Turning back"):`${t("高度","Alt.")} ${ride.altitude} m　 /　${ride.seconds} s`}</small>
-          {!descending&&<span><i style={{transform:`scaleX(${ride.seconds / FLIGHT.duration})`}}/></span>}
+          <small>{waiting?t("向北飞越双瀑悬桥 · W + Shift","North to the twin falls · W + Shift"):ride.phase==="landing"?t("正在降落","Landing"):ride.phase==="returning"?t("正在返航","Returning home"):ride.phase==="turning"?t("谷边气流 · 自动转向","Rim current · Turning back"):`${t("高度","Alt.")} ${ride.altitude} m　 /　${ride.seconds} s`}</small>
+          {!waiting&&!descending&&<span><i style={{transform:`scaleX(${ride.seconds / FLIGHT.duration})`}}/></span>}
         </div> : <div className="adv-hud__mission">
           <div className="adv-progress" role="status" aria-live="polite" aria-atomic="true">
             <button className="adv-call-trigger" type="button" onClick={event=>openCallLog(event.currentTarget)}
@@ -715,9 +727,9 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         <strong>{region}</strong><em>{t("按 E 降落","PRESS E TO LAND")}</em>
       </button>}
       {(desktopLive||flight)&&!descending&&<button type="button" className="adv-summon" aria-keyshortcuts="F" onClick={e=>{e.currentTarget.blur();controls.current?.toggleFlight();}}>
-        <StarwingMark/>{flight==="loading"?t("正在呼唤…","Calling…"):ride?t("返回起点","Return home"):t("骑龙 · 星翎","Ride Starwing")} <kbd>F</kbd>
+        <StarwingMark/>{flight==="loading"||ride?.phase==="calling"?t("正在呼唤…","Calling…"):waiting?t("上鞍起飞","Mount and fly"):ride?t("返回起点","Return home"):t("呼唤星翎","Call Starwing")} <kbd>F</kbd>
       </button>}
-      {ride?(!descending&&<div className="adv-controls adv-flight-keys">
+      {waiting?<div className="adv-controls"><span><kbd>W A S D</kbd> {t("走开","Walk away")}</span></div>:ride?(!descending&&<div className="adv-controls adv-flight-keys">
         <span><kbd>A D</kbd> {t("转向","Steer")}</span><span><kbd>W S</kbd> {t("升降","Rise / dive")}</span>
         <span><kbd>Shift</kbd> {t("加速","Boost")}</span><span>{t("拖动环顾","Drag to look")}</span>
         <span><kbd>H</kbd> {t("隐藏界面","Hide UI")}</span>

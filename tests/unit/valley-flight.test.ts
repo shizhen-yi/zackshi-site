@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {Vector3} from 'three';
-import {FLIGHT, STATION_HEADING, ValleyFlight} from '../../world/adventure/flight';
+import {flightBoundaryAt, FLIGHT, STATION_HEADING, ValleyFlight} from '../../world/adventure/flight';
 import {PLACES, terrainHeight} from '../../world/adventure/terrain';
 
 const empty = new Set<string>();
@@ -77,11 +77,72 @@ describe('ValleyFlight', () => {
     advance(flight, FLIGHT.lift + .2);
     let maximumRadius = 0;
     for (let frame = 0; frame < 180; frame += 1) {
-      flight.step(1 / 30, hold('ShiftLeft', 'KeyW'), false);
+      flight.step(1 / 30, hold('ShiftLeft'), false);
       maximumRadius = Math.max(maximumRadius, Math.hypot(flight.position.x, flight.position.z));
     }
     expect(maximumRadius).toBeLessThanOrEqual(FLIGHT.radius + 1e-7);
     expect(maximumRadius).toBeGreaterThan(FLIGHT.radius - .01);
+  });
+
+  it('keeps the hillside within the east and west limits during a climb', () => {
+    const flight = new ValleyFlight(new Vector3(FLIGHT.radius - .1, FLIGHT.floor + 1, 0), -Math.PI / 2);
+    advance(flight, FLIGHT.lift + .2);
+    let maximumRadius = 0;
+    for (let frame = 0; frame < 360; frame += 1) {
+      flight.step(1 / 30, hold('ShiftLeft', 'KeyW'), false);
+      const {x,y,z}=flight.position;
+      expect(Math.hypot(x,z)).toBeLessThanOrEqual(flightBoundaryAt(x,z,y)+1e-7);
+      maximumRadius = Math.max(maximumRadius, Math.abs(x));
+    }
+    expect(flight.position.y).toBeGreaterThan(FLIGHT.floor + 8);
+    expect(maximumRadius).toBeGreaterThan(FLIGHT.radius + 8);
+    expect(maximumRadius).toBeLessThanOrEqual(FLIGHT.outerRadius + 1e-7);
+    expect(flightBoundaryAt(1,0,FLIGHT.floor)).toBeCloseTo(FLIGHT.radius);
+    expect(flightBoundaryAt(1,0,FLIGHT.ceiling)).toBeCloseTo(FLIGHT.outerRadius);
+  });
+
+  it('reaches the north bridge through the high wind lane and returns home', () => {
+    const origin = new Vector3(0, FLIGHT.cruise, 20);
+    const flight = new ValleyFlight(origin, 0);
+    advance(flight, 15, hold("ShiftLeft","KeyW"));
+    expect(flight.position.z).toBeLessThan(-120);
+    expect(flight.position.y).toBeGreaterThan(78);
+    expect(flightBoundaryAt(0, -125, flight.position.y)).toBeGreaterThan(125);
+    for(let frame=0;frame<120;frame++){
+      const last=flight.position.clone();
+      flight.step(1/60,hold('KeyS','KeyA','ShiftLeft'),false);
+      expect(flight.position.distanceTo(last)).toBeLessThan(.32);
+      if(flight.position.z < -110)expect(flight.position.y).toBeGreaterThan(72);
+    }
+    flight.returnHome();
+    let landed = false;
+    for (let frame = 0; frame < 900; frame += 1) {
+      landed = flight.step(1 / 60, empty, false);
+      if (landed) break;
+    }
+    expect(landed).toBe(true);
+    expect(flight.position).toEqual(origin);
+  });
+
+  it('waits with the rider on foot until they choose to mount', () => {
+    const origin = new Vector3(3, FLIGHT.cruise, 8);
+    const flight = new ValleyFlight(origin, .7);
+    flight.summon();
+    const before = flight.position.clone();
+    flight.step(.5, hold('ShiftLeft', 'KeyW'), false);
+    expect(flight.time).toBe(0);
+    expect(flight.position).toEqual(before);
+    expect(flight.readout().seconds).toBe(FLIGHT.duration);
+    expect(flight.readout().phase).toBe('calling');
+    expect(flight.mount()).toBe(false);
+    advance(flight, FLIGHT.duration + 2);
+    expect(flight.approach).toBe(1);
+    expect(flight.waiting).toBe(true);
+    expect(flight.readout().phase).toBe('perched');
+    expect(flight.mount()).toBe(true);
+    expect(flight.waiting).toBe(false);
+    expect(flight.time).toBe(0);
+    expect(flight.readout().phase).toBe('rising');
   });
 
   it('preserves different departure points and turns toward the rim when flying outward', () => {
@@ -135,9 +196,9 @@ describe('ValleyFlight', () => {
   it('returns on the duration boundary and touches down at the exact departure point', () => {
     const origin = new Vector3(-8, FLIGHT.floor + 3, 9);
     const flight = new ValleyFlight(origin, -Math.PI / 3);
-    advance(flight, FLIGHT.duration - .1, hold('ShiftRight', 'KeyW'));
+    advance(flight, FLIGHT.duration - .1, hold('ShiftRight'));
     expect(flight.readout().phase).toBe('flying');
-    flight.step(.1, hold('ShiftRight', 'KeyW'), false);
+    flight.step(.1, hold('ShiftRight'), false);
     expect(flight.readout().phase).toBe('returning');
     let landed = false;
     for (let frame = 0; frame < 600; frame += 1) {

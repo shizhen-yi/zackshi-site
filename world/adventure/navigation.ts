@@ -1,6 +1,9 @@
 import {PLACES, type Point} from './terrain';
 
-export const FLIGHT = {radius:46, floor:26, ceiling:48, cruise:35, duration:42, lift:2.6, landingRange:15};
+// The basin rim remains the safe low-flight boundary. Altitude gradually
+// opens a second ring above the mountain shoulders so riders can reach the
+// falls and sky gardens without making a low pass through their walls.
+export const FLIGHT = {radius:46, outerRadius:88, northRadius:155, floor:26, cruise:35, ceiling:92, duration:42, lift:2.6, landingRange:15};
 
 /** The return beacon becomes the objective only after every project is found. */
 const returnBeacon=PLACES.find(place=>place.id==='beacon')!;

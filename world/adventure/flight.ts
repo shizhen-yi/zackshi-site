@@ -6,7 +6,7 @@ const {clamp, damp, lerp, smootherstep} = MathUtils;
 const angle = (a:number) => Math.atan2(Math.sin(a), Math.cos(a));
 export {FLIGHT} from './navigation';
 export type FlightReadout = {
-  phase:'rising'|'flying'|'turning'|'returning'|'landing';
+  phase:'calling'|'perched'|'rising'|'flying'|'turning'|'returning'|'landing';
   seconds:number; altitude:number; station?:PlaceId; objective:ReturnType<typeof nextObjective>;
 };
 
@@ -22,11 +22,22 @@ export function stationApproach(place:Point & {id:PlaceId}) {
   return new Vector3(x,terrainHeight(x,z),z);
 }
 
-/** One thermal above the basin. Hold the exact departure point, including its terrain height. */
+// At tree height the rim is circular. Above the canopy its northern half
+// becomes an ellipse, long enough to cross the hanging bridge.
+export function flightBoundaryAt(x:number,z:number,height:number) {
+  const {radius,outerRadius,northRadius,cruise,ceiling}=FLIGHT;
+  const width=lerp(radius,outerRadius,smootherstep(height,cruise,ceiling));
+  if(z>=0)return width;
+  const depth=lerp(width,northRadius,smootherstep(height,62,ceiling));
+  return Math.hypot(x,z)/Math.hypot(x/width,z/depth);
+}
+
 export class ValleyFlight {
   readonly position:Vector3;
   readonly origin:Vector3;
   time=0;
+  approach=1;
+  waiting=false;
   bank=0;
   pitch=0;
   speed=0;
@@ -53,7 +64,17 @@ export class ValleyFlight {
     this.yaw=initialYaw;
   }
 
-  returnHome() { this.recall=true; }
+  summon() { this.waiting=true;this.approach=0; }
+
+  mount() {
+    if(!this.waiting||this.approach<1)return false;
+    this.waiting=false;
+    return true;
+  }
+
+  get seated() { return this.time<1 ? smootherstep(this.time,0,.68) : this.spread; }
+
+  returnHome() { if(!this.waiting)this.recall=true; }
   get touchdown() { return this.destination?.point ?? this.origin; }
   get landingAt() { return this.destination?.id; }
 
@@ -74,15 +95,19 @@ export class ValleyFlight {
   readout():FlightReadout {
     return {
       objective:this.objective, station:this.landingAt??this.stationInReach()?.id,
-      phase:this.destination?'landing':this.recall?'returning':this.time<FLIGHT.lift?'rising':this.turning?'turning':'flying',
+      phase:this.waiting?(this.approach<1?'calling':'perched'):this.destination?'landing':this.recall?'returning':this.time<FLIGHT.lift?'rising':this.turning?'turning':'flying',
       seconds:Math.max(0, Math.ceil(FLIGHT.duration-this.time)), altitude:Math.round(this.position.y)
     };
   }
 
   /** Returns true after touchdown. No simulation clocks or timers advance while paused. */
   step(dt:number, keys:ReadonlySet<string>, dragging:boolean) {
+    if(this.waiting){
+      this.approach=Math.min(1,this.approach+dt/1.5);
+      return false;
+    }
     this.time+=dt;
-    const p=this.position, target=this.touchdown, t=this.time, {floor, ceiling, radius, lift}=FLIGHT;
+    const p=this.position, target=this.touchdown, t=this.time, {floor, ceiling, lift}=FLIGHT;
     const rise=smootherstep(t,0,lift);
     if(t>=FLIGHT.duration)this.recall=true;
     if(this.recall && !this.returning && t>=lift) {
@@ -96,7 +121,9 @@ export class ValleyFlight {
       const glide=smootherstep(age,0,home.approach);
       const land=smootherstep(age,home.approach,home.approach+lift);
       p.lerpVectors(home.point,target,glide);
-      p.y=lerp(lerp(home.point.y,FLIGHT.cruise,glide),target.y,land);
+      // Stay above the hanging gardens until the return path clears the ridge.
+      const clearance=smootherstep(-p.z,50,110);
+      p.y=lerp(lerp(home.point.y,FLIGHT.cruise,glide*(1-clearance)),target.y,land);
       const bearing=Math.atan2(home.point.x-target.x,home.point.z-target.z);
       const aim=home.yaw+angle(bearing-home.yaw)*smootherstep(age,0,Math.min(1.9,home.approach))*smootherstep(home.approach,.6,1.8);
       const heading=this.destination?STATION_HEADING[this.destination.id]:this.initialYaw;
@@ -117,20 +144,27 @@ export class ValleyFlight {
         boost=!!held('ShiftLeft','ShiftRight');
         turn=held('KeyA','ArrowLeft')-held('KeyD','ArrowRight');
         climb=held('KeyW','ArrowUp')-held('KeyS','ArrowDown');
-        const r=Math.hypot(p.x,p.z);
+        const r=Math.hypot(p.x,p.z), boundary=flightBoundaryAt(p.x,p.z,p.y);
         // Follow the inward tangent before reaching the rim, even when flying directly outward.
         const inward=angle(Math.atan2(p.x,p.z)-this.yaw);
-        if(r>radius-10 && Math.abs(inward)>1.65)this.turning=true;
-        if(r<radius-12 || Math.abs(inward)<.65)this.turning=false;
+        if(r>boundary-10 && Math.abs(inward)>1.65)this.turning=true;
+        if(r<boundary-12 || Math.abs(inward)<.65)this.turning=false;
         if(this.turning)turn=Math.sign(inward);
         this.yaw+=turn*(this.turning?1.34:1.02)*dt;
         this.speed=damp(this.speed,this.turning?6.8:boost?13:7.8-2.1*climb,3,dt);
         p.x-=Math.sin(this.yaw)*this.speed*dt;p.z-=Math.cos(this.yaw)*this.speed*dt;
-        const scale=Math.min(1,radius/Math.max(.01,Math.hypot(p.x,p.z)));
-        p.x*=scale;p.z*=scale;
         this.vertical=damp(this.vertical,climb*6.4,4,dt);
-        p.y=clamp(p.y+dt*this.vertical,floor,ceiling);
+        const proposedY=clamp(p.y+dt*this.vertical,floor,ceiling);
+        // Level off at the edge instead of dragging a diving rider back to the basin.
+        if(proposedY<p.y && r>flightBoundaryAt(p.x,p.z,proposedY))this.vertical=0;
+        else p.y=proposedY;
         if(p.y===floor||p.y===ceiling)this.vertical=0;
+        const safeRadius=flightBoundaryAt(p.x,p.z,p.y), distance=Math.hypot(p.x,p.z);
+        if(distance>safeRadius){
+          const scale=safeRadius/Math.max(.01,distance);
+          p.x*=scale;p.z*=scale;
+          this.turning=true;
+        }
         climb=this.vertical/6.4;
       }
     }
