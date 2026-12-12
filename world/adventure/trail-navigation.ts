@@ -78,3 +78,26 @@ export function createTrailNavigation(trails: readonly (readonly TrailPoint[])[]
     return path;
   };
 }
+
+/** On the paving, sight a few metres down the same route drawn on the map.
+ * Allow shortcuts away from the road. In flight the route is empty. */
+export function travelCourse(player: Point, target: Point, route: readonly TrailPoint[]) {
+  let {x, z} = player;
+  const lookAhead = 4;
+  let distance = 0, aim: Point | undefined;
+  if (route.length > 1 && Math.hypot(x - route[0][0], z - route[0][1]) <= 3) {
+    // The nearest sample can be behind us. Start at the next one so the
+    // distance keeps decreasing as we pass between paving samples.
+    for (let i = 1; i < route.length; i++) {
+      const [nx, nz] = route[i];
+      const span = Math.hypot(nx - x, nz - z);
+      if (!aim && distance + span >= lookAhead) {
+        const t = (lookAhead - distance) / span;
+        aim = {x: x + (nx - x) * t, z: z + (nz - z) * t};
+      }
+      distance += span;
+      x = nx; z = nz;
+    }
+  }
+  return {aim: aim ?? target, distance: Math.round(distance + Math.hypot(target.x - x, target.z - z))};
+}

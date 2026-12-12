@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 import {InstancedBufferAttribute} from 'three';
 import {PLACES, SPAWN} from '../../world/adventure/terrain';
 import {surveyedTrails} from '../../world/adventure/trail-chart-data';
-import {createTrailNavigation} from '../../world/adventure/trail-navigation';
+import {createTrailNavigation, travelCourse} from '../../world/adventure/trail-navigation';
 import {createTrailGuidance} from '../../world/adventure/trail-guidance';
 
 const directions = createTrailNavigation(surveyedTrails);
@@ -17,6 +17,37 @@ describe('field map walking directions', () => {
     expect(path).toContainEqual([4,8]);
     expect(path).toContainEqual([8,7]);
     expect(path).not.toContainEqual([0,-4]);
+  });
+
+  it('guides walkers around the right fork while the airborne needle points directly to the console', () => {
+    const path = directions(SPAWN, pad);
+    const start = travelCourse(SPAWN, pad, path);
+    expect(start.distance).toBe(35);
+    expect(start.aim.z).toBeLessThan(17);
+    expect(start.aim.x).toBeGreaterThan(0);
+    expect(start.aim.x).toBeLessThan(2);
+    const fork = {x:4,z:8};
+    expect(travelCourse(fork, pad, directions(fork, pad)).aim.x).toBeGreaterThan(7);
+    expect(travelCourse(SPAWN, pad, [])).toEqual({aim:pad, distance:25});
+    const shortcut = {x:12,z:20};
+    expect(travelCourse(shortcut, pad, directions(shortcut, pad))).toEqual({aim:pad, distance:13});
+  });
+
+  it('counts down without turning back between successive slabs on all four routes', () => {
+    for (const target of PLACES) {
+      const path = directions(SPAWN, target);
+      let last = Infinity;
+      for (let i=1; i<path.length; i++) {
+        const [x,z] = path[i-1], dx=path[i][0]-x, dz=path[i][1]-z;
+        for (const t of [0,.25,.5,.75]) {
+          const point = {x:x+dx*t,z:z+dz*t};
+          const {distance,aim} = travelCourse(point, target, directions(point,target));
+          expect(distance).toBeLessThanOrEqual(last);
+          expect((aim.x-point.x)*dx+(aim.z-point.z)*dz).toBeGreaterThan(0);
+          last = distance;
+        }
+      }
+    }
   });
 
   it('stays on contiguous paving to interaction range for each destination', () => {

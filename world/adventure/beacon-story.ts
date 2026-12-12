@@ -33,13 +33,13 @@ const FIELD_CALL = {
   zh: {
     incoming: 'Zack？北岸的灯灭了。到谷底，回我一声。',
     lostBeacon: '北岸的归途灯塔熄了。',
-    reply: '听见了。回家的路线分存在三座信标。金色指针指向最近的一座。',
+    reply: '听见了。回家的路线分存在三座信标。\n跟着金针走，到站按 E 查看作品。',
     ending: '灯塔认出了你的声音。入谷时那声「Zack」，是上一次来这里的你留给自己的。',
   },
   en: {
     incoming: 'Zack? The light on the north shore is out. Call back when you land.',
-    lostBeacon: 'The return beacon on the north shore has gone dark.',
-    reply: 'I hear you. The way home is in three recordings. The gold arrow points to the nearest one.',
+    lostBeacon: 'The north beacon has gone dark.',
+    reply: 'The way home is in three recordings.\nFollow the gold arrow. Press E at the station.',
     ending: 'The beacon knew your voice. The “Zack” you heard coming in was a call you left on your last expedition.',
   },
 } as const;
@@ -55,7 +55,7 @@ export function beaconStory(id: string, locale: string): BeaconStory['zh'] | Bea
 
 export function storyMission(target: {id: PlaceId; label: string; en: string}, locale: string): string {
   if (target.id === 'beacon') return locale === 'en' ? 'Three recordings recovered · reach THE RETURN BEACON.' : '三段记录已集齐 · 前往归途灯塔。';
-  return locale === 'en' ? `Head to ${target.en}` : `前往${target.label}`;
+  return locale === 'en' ? target.en : `前往${target.label}`;
 }
 
 /** The trailhead's listening range leaves guidance available while the player walks on. */

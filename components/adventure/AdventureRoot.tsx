@@ -15,7 +15,7 @@ import {ContactLinks} from "@/components/world/ContactLinks";
 import {createProgress} from "@/world/state/progress";
 import {visitProjectAction} from "@/world/state/visit-events";
 import {PLACES, stationInRange, type PlaceId} from "@/world/adventure/terrain";
-import type {TrailPoint} from "@/world/adventure/trail-navigation";
+import {createTrailNavigation, travelCourse, type TrailPoint} from "@/world/adventure/trail-navigation";
 import {FLIGHT,LOOKOUT,nextObjective,objectiveBearing} from "@/world/adventure/navigation";
 import {isQualityMode,type QualityMode} from "@/world/adventure/quality";
 import type {AdventureControls, AdventureFrame, FlightStatus} from "@/world/adventure/types";
@@ -106,24 +106,29 @@ function TravelControls({flight, station, atLookout, launchHint, returnLabel, t}
   </div>;
 }
 
-function Wayfinder({frame, target, locale, mission, onOpen}: {
+function Wayfinder({frame, target, locale, mission, onOpen, navigate}: {
+  navigate?: ReturnType<typeof createTrailNavigation>;
   frame: AdventureFrame; target: (typeof PLACES)[number]; locale: string;
   mission: string; onOpen: (opener: HTMLElement) => void;
 }) {
-  const distance = Math.round(Math.hypot(target.x - frame.x, target.z - frame.z));
-  const angle = objectiveBearing(frame, target, frame.heading) * 180 / Math.PI;
+  const {distance, aim} = travelCourse(frame, target, navigate?.(frame, target) ?? []);
+  const angle = objectiveBearing(frame, aim, frame.heading) * 180 / Math.PI;
   return <button type="button" className="adv-compass" onClick={event=>onOpen(event.currentTarget)}
     aria-label={locale==="en" ? `Open map · ${target.en}, ${distance} m` : `打开地图 · ${target.label}，${distance} 米`}>
-    <svg viewBox="-28 -28 56 56" aria-hidden="true">
-      <circle r="24" fill="#061c21bf" stroke="currentColor" strokeOpacity=".68"/>
+    <svg viewBox="-36 -36 72 72" aria-hidden="true" fill="none">
+      <circle r="30" fill="#071e22" fillOpacity=".86" stroke="#ae8247"/>
+      <circle r="27.5" stroke="currentColor" strokeOpacity=".72" strokeWidth=".75"/>
       <g transform={`rotate(${frame.heading*180/Math.PI})`}>
-        <circle r="20.5" fill="none" stroke="#ffebc0" strokeOpacity=".66" pathLength="24" strokeWidth="3" strokeDasharray=".15 .85"/>
-        <path fill="#92ffe2" d="M0-28 3-24 0-20-3-24Z"/>
+        <circle r="24" pathLength="32" stroke="#e8d29e" strokeOpacity=".64" strokeWidth="3" strokeDasharray=".16 .84"/>
+        <path d="M-32 0h11m53 0H21M0 32V21" stroke="currentColor" strokeWidth="1.6"/>
+        <path d="M0-36 4-29 0-22-4-29Z" fill="#85fbd9" stroke="#113535"/>
       </g>
       <g transform={`rotate(${angle})`}>
-        <path fill="#ffe4a4" d="M0-18 6 11 0 6-6 11Z"/>
-        <path fill="#be8746" d="M0-18 6 11 0 6Z"/>
-        <circle r="2.6" fill="#0a332e" stroke="currentColor"/>
+        <path fill="#ffecbc" d="M0-24 7 4 0 1-7 4Z"/>
+        <path fill="#cf9042" d="M0-24V1L-7 4Z"/>
+        <path d="M-4 6 0 17 4 6" fill="#b6ac82"/>
+        <circle r="4" fill="#0a332e" stroke="currentColor" strokeWidth="1.5"/>
+        <circle r="1.5" fill="#95ffda"/>
       </g>
     </svg>
     <span className="adv-compass__caption"><strong>{mission}</strong><b>{distance} m</b></span>
@@ -654,6 +659,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     controls.current?.travel(id);
     openMap(false);
   };
+  const navigate=useMemo(()=>createTrailNavigation(trails),[trails]);
   const storyTarget=ride?.objective??nextObjective(frame,found);
   const targetWork=projects.find(work=>work.id===storyTarget.id);
   const below=ride&&PLACES.find(p=>p.id===ride.station);
@@ -671,7 +677,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   const region=bridgeLanding?lookoutName:below?(isZh?below.label:below.en):t("翡翠星谷","Emerald Star Valley");
   const localWork=projects.find(work=>work.id===(ride?below:nearest)?.id);
   const radio = fieldCall(locale);
-  const signalLine=!found.length&&(firstSignalHeard||inFirstSignalRange(frame));
+  const signalLine=!found.length&&!canInteract&&(firstSignalHeard||inFirstSignalRange(frame));
   const finaleSeen = progress.finaleSeen();
   const callStatus = finaleSeen ? t("通联已恢复", "CONTACT RESTORED")
     : storyTarget.id === "beacon" ? t("等待灯塔接通", "BEACON STANDING BY")
@@ -761,13 +767,13 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
             </button>
             {desktopLive&&targetWork&&<span>{targetWork.name}</span>}
           </div>
-          <Wayfinder frame={frame} target={storyTarget} locale={locale} onOpen={opener=>openMap(true,opener)}
+          <Wayfinder frame={frame} target={storyTarget} locale={locale} navigate={navigate} onOpen={opener=>openMap(true,opener)}
             mission={finaleSeen?t("归途灯塔已点亮","THE RETURN BEACON IS LIT"):storyMission(storyTarget,locale)} />
           {signalLine&&<p key={String(firstSignalHeard)} className="adv-storyline adv-storyline--signal" role="status" data-state={firstSignalHeard?"received":"waiting"}>
             {firstSignalHeard ? radio.reply : <>
               <span>{openingSignal ? radio.incoming : radio.lostBeacon}</span>
               <span className="adv-storyline__prompt">{desktopLive
-                ? t("按 Q 发出信号，跟着蝶群去右侧岔路。","Press Q to send a signal. Follow the butterflies to the right fork.")
+                ? t("按 Q 发出信号，跟着蝶群走。","Press Q to send a signal. Follow the butterflies.")
                 : t("点扫描，等待回信。","Scan to hear the wayfinder’s reply.")}</span>
             </>}
           </p>}
@@ -806,7 +812,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         </button>}
         <div className="adv-controls">
           <span><kbd>W A S D</kbd> {t("移动","Move")}</span><span>{t("拖动环顾","Drag to look")}</span>
-          {atLookout?<span><kbd>Space</kbd> {t("跳跃","Jump")}</span>:<span><kbd>Q</kbd> {t("扫描","Scan")}</span>}
+          {atLookout?<span><kbd>Space</kbd> {t("跳跃","Jump")}</span>:(!signalLine||firstSignalHeard)&&<span><kbd>Q</kbd> {t("扫描","Scan")}</span>}
           <span><kbd>H</kbd> {t("隐藏界面","Hide UI")}</span>
           <span><kbd>Esc</kbd> {t("帮助","Help")}</span>
         </div>
@@ -892,7 +898,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         </div>
       }>
         {mapOpen&&<div className="adv-atlas-layout">
-          <FieldAtlas trails={trails} initialDestination={storyTarget} archiveOpen={atlasArchive} diagnostics={debug}
+          <FieldAtlas navigate={navigate} initialDestination={storyTarget} archiveOpen={atlasArchive} diagnostics={debug}
             x={frame.x} z={frame.z} heading={frame.heading} airborne={atLookout||!!ride&&(!waiting||ride.fromLookout)} found={found} locale={locale} disabled={!ready}
             onTravel={travelFromMap} onTick={()=>controls.current?.atlasTick()}
             onArchive={()=>{recordVisit("archive-open");setAtlasArchive(true);}}

@@ -5,13 +5,13 @@ import {useTranslations} from "next-intl";
 import {PLACES, type PlaceId} from "@/world/adventure/terrain";
 import {advanceAtlasCircleProgress, TAU, type AtlasCircleProgress} from "@/world/adventure/atlas-progress";
 import {AdventureIcon} from "./AdventureIcons";
-import {createTrailNavigation, type TrailPoint} from "@/world/adventure/trail-navigation";
+import {travelCourse, type createTrailNavigation} from "@/world/adventure/trail-navigation";
 import {BasinChart} from "./BasinChart";
 import {createAtlasInertia,wrapAtlasAngle as wrap} from "@/world/adventure/atlas-inertia";
 import "./field-atlas.css";
 
 export type FieldAtlasProps = {
-  trails: TrailPoint[][];
+  navigate: ReturnType<typeof createTrailNavigation>;
   initialDestination: (typeof PLACES)[number];
   x:number;
   z:number;
@@ -47,7 +47,7 @@ function atlasMarkerIcon(id: PlaceId) {
   return <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 1.4 1.8 6.8 6.8 1.8-6.8 1.8-1.8 6.8-1.8-6.8-6.8-1.8L8.2 8.2z"/><circle cx="10" cy="10" r="1.35"/></svg>;
 }
 
-export function FieldAtlas({trails,initialDestination,x,z,heading,airborne,found,onTravel,onSecret,onTick,onArchive,archiveOpen=false,locale,disabled=false,diagnostics=false}:FieldAtlasProps){
+export function FieldAtlas({navigate,initialDestination,x,z,heading,airborne,found,onTravel,onSecret,onTick,onArchive,archiveOpen=false,locale,disabled=false,diagnostics=false}:FieldAtlasProps){
   const zh=locale!=="en";
   const worldName=useTranslations("world")("title");
   const initialAngle=placeAngle(initialDestination.x,initialDestination.z);
@@ -63,18 +63,19 @@ export function FieldAtlas({trails,initialDestination,x,z,heading,airborne,found
   const [diagnosticEvents,setDiagnosticEvents]=useState<string[]>([]);
   const active=useMemo(()=>nearestAngle(angle),[angle]);
   const selected=active.id;
-  const navigate=useMemo(()=>createTrailNavigation(trails),[trails]);
-  const trail=useMemo(()=>airborne?"":navigate({x,z},active).map(([px,pz],i)=>{
+  const waypoints=useMemo(()=>airborne?[]:navigate({x,z},active),[navigate,x,z,active,airborne]);
+  const {distance}=travelCourse({x,z},active,waypoints);
+  const trail=useMemo(()=>waypoints.map(([px,pz],i)=>{
     const point=placePoint(px,pz);
     return `${i?"L":"M"}${point.x} ${point.y}`;
-  }).join(" "),[navigate,x,z,active,airborne]);
+  }).join(" "),[waypoints]);
   // Beyond the map, show where the actual approach meets the chart rim.
   // Clamping towards the centre would change the bearing to the station.
-  const distance=Math.hypot(x-active.x,z-active.z);
   const outside=Math.hypot(x,z)>chartRadius;
   let player=placePoint(x,z);
   if(outside){
-    const dx=(x-active.x)/distance, dz=(z-active.z)/distance;
+    const length=Math.hypot(x-active.x,z-active.z);
+    const dx=(x-active.x)/length, dz=(z-active.z)/length;
     const along=active.x*dx+active.z*dz, across=active.x*dz-active.z*dx;
     const toRim=Math.sqrt(chartRadius**2-across**2)-along;
     player=placePoint(active.x+dx*toRim,active.z+dz*toRim);
@@ -197,7 +198,7 @@ export function FieldAtlas({trails,initialDestination,x,z,heading,airborne,found
     </div>
     <div className="field-atlas__footer">
       <div>
-        <span className="field-atlas__kicker">{markLabel} / {active.number}　·　{Math.round(distance)} m</span>
+        <span className="field-atlas__kicker">{markLabel} / {active.number}　·　{distance} m</span>
         <strong>{zh?active.label:active.en}</strong>
         <small>{(selected==="beacon"?beaconReady:found.includes(selected))
           ?(zh?"已解锁 · 可返回":"UNLOCKED · READY TO RETURN")

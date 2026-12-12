@@ -546,6 +546,7 @@ test("english explorer asset failure remains readable and retry restores W movem
 for (const locale of ["zh", "en"] as const) {
   test(`the first sonar call links the trailhead reply to the same objective as the compass (${locale})`, async ({page}) => {
     await page.addInitScript(() => localStorage.setItem("zackshi.muted", "1"));
+    await page.setViewportSize({width: 801, height: 600});
     await beginAdventure(page, locale);
     const en = locale === "en";
     const target = en ? "THE DUALITY STATION" : "双界控制台";
@@ -561,6 +562,15 @@ for (const locale of ["zh", "en"] as const) {
     await expect(page.locator(".adv-hud__mission .adv-kicker")).toHaveText(en ? "TRACKING THE CALL" : "正在追踪信号");
     await expect(signal).toContainText(en ? "The way home is in three recordings" : "回家的路线分存在三座信标");
     await expect(page.locator(".adv-progress small")).toHaveText(/0 \/ 3/);
+    const progress = page.locator(".adv-progress");
+    expect(await progress.evaluate(row => {
+      const count=row.querySelector("small")!;
+      return count.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(count).lineHeight);
+    })).toBe(true);
+    await expect(compass.locator("b")).toHaveText("35 m");
+    await compass.click();
+    await expect(page.locator(".field-atlas__kicker")).toContainText("35 m");
+    await page.keyboard.press("Escape");
     await expect(mission).toContainText(target);
   });
 }
