@@ -1,3 +1,4 @@
+import {fetchGzip} from './fetch-gzip';
 import * as THREE from 'three';
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
 
@@ -7,10 +8,7 @@ const ATLAS_MAGIC = 0x504d5231; // PMR1
 const littleEndian = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 
 async function loadPrefiltered(signal: AbortSignal) {
-  const response = await fetch(PREFILTERED_URL, {signal});
-  if (!response.ok || !response.body) throw new Error('The environment atlas is unavailable');
-  const body = response.body.pipeThrough(new DecompressionStream('gzip'));
-  const buffer = await new Response(body).arrayBuffer();
+  const buffer = await fetchGzip(PREFILTERED_URL, signal);
   signal.throwIfAborted();
   const header = new DataView(buffer);
   const width = header.getUint16(4, true), height = header.getUint16(6, true);
