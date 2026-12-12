@@ -38,7 +38,7 @@ it('plants all four paws on the terrace and lifts the toes before folding them b
   for(let frame=0;frame<=30;frame++){
     if(frame)ride.step(1/60,keys,false);
     rig.pose(ride,1/60);
-    root.updateMatrixWorld(true);
+    rig.frame.updateMatrixWorld(true);
     for(const paw of claws.values()){
       const y=Math.min(...paw.map(height=>height()));
       if(!frame)expect(y).toBeCloseTo(0,2);
@@ -48,37 +48,39 @@ it('plants all four paws on the terrace and lifts the toes before folding them b
   }
 });
 
+function checkDeckClearance(frame:Group){
+  const point=new Vector3();
+  frame.updateMatrixWorld(true);
+  frame.traverse(mesh=>{
+    if(!(mesh instanceof SkinnedMesh))return;
+    let lowest=Infinity, postGap=Infinity;
+    for(let j=0;j<mesh.geometry.attributes.position.count;j++){
+      mesh.getVertexPosition(j,point).applyMatrix4(mesh.matrixWorld);
+      if(Math.abs(point.x-LOOKOUT.x)>LOOKOUT.rx||Math.abs(point.z-LOOKOUT.z)>LOOKOUT.rz)continue;
+      lowest=Math.min(lowest,point.y-LOOKOUT.y);
+      if(point.y<LOOKOUT_PILLARS[0].height)for(const post of LOOKOUT_PILLARS){
+        postGap=Math.min(postGap,Math.hypot(point.x-post.x,point.z-post.z)-post.r);
+      }
+    }
+    expect(lowest).toBeGreaterThan(0);
+    expect(postGap).toBeGreaterThan(0);
+  });
+}
+
 it('banks clear of the lookout at full size while the rider dismounts',async()=>{
   const root=await loadDragon(), rig=rigStarwing(root,new Mesh(new PlaneGeometry(),new MeshBasicMaterial()));
-  const player=new Group(), point=new Vector3(), keys=new Set<string>();
-  player.add(root);
-  const meshes:SkinnedMesh[]=[];
-  root.traverse(mesh=>{if(mesh instanceof SkinnedMesh)meshes.push(mesh);});
-  expect(meshes.length).toBeGreaterThan(0);
+  const keys=new Set<string>();
   for(const altitude of [82,92]){
     const ride=new ValleyFlight(new Vector3(0,0,20),0);
     ride.time=16;ride.spread=1;ride.position.set(LOOKOUT.x,altitude,LOOKOUT.z+16);
     expect(ride.landOnBridge()).toBe(true);
-    let lowest=Infinity, postGap=Infinity;
     for(let i=0;i<150;i++){
       if(ride.step(1/30,keys,false))break;
       rig.pose(ride,1/30);
       if(!ride.dismount)continue;
       expect(root.scale.toArray()).toEqual([1,1,1]);
-      player.position.copy(ride.position);
-      player.rotation.set(ride.pitch,ride.yaw,ride.bank,'YXZ');
-      player.updateMatrixWorld(true);
-      for(const mesh of meshes)for(let j=0;j<mesh.geometry.attributes.position.count;j++){
-        mesh.getVertexPosition(j,point).applyMatrix4(mesh.matrixWorld);
-        if(Math.abs(point.x-LOOKOUT.x)>LOOKOUT.rx||Math.abs(point.z-LOOKOUT.z)>LOOKOUT.rz)continue;
-        lowest=Math.min(lowest,point.y-LOOKOUT.y);
-        if(point.y<LOOKOUT_PILLARS[0].height)for(const post of LOOKOUT_PILLARS){
-          postGap=Math.min(postGap,Math.hypot(point.x-post.x,point.z-post.z)-post.r);
-        }
-      }
+      checkDeckClearance(rig.frame);
     }
-    expect(lowest).toBeGreaterThan(0);
-    expect(postGap).toBeGreaterThan(0);
     expect(ride.seated).toBe(0);
     expect(root.position.x).toBeGreaterThan(15);
   }
@@ -86,17 +88,15 @@ it('banks clear of the lookout at full size while the rider dismounts',async()=>
 
 it('keeps every planted claw on stone when called from the rim of Twin Falls',async()=>{
   const dragon=await loadDragon(), rig=rigStarwing(dragon,new Mesh(new PlaneGeometry(),new MeshBasicMaterial()));
-  const player=new Group(), point=new Vector3(), home=new Vector3();
-  player.add(dragon);
+  const point=new Vector3(), home=new Vector3();
   let radius=0;
   for(let i=0;i<24;i++){
     const a=i*Math.PI/12;
-    player.position.set(LOOKOUT.x+(LOOKOUT.rx-.65)*Math.cos(a),LOOKOUT.y,LOOKOUT.z+(LOOKOUT.rz-.65)*Math.sin(a));
-    const ride=new ValleyFlight(player.position,Math.PI,new Set(),home);
-    player.rotation.y=ride.yaw;
+    const origin=new Vector3(LOOKOUT.x+(LOOKOUT.rx-.65)*Math.cos(a),LOOKOUT.y,LOOKOUT.z+(LOOKOUT.rz-.65)*Math.sin(a));
+    const ride=new ValleyFlight(origin,Math.PI,new Set(),home);
     rig.settle(ride,()=>LOOKOUT.y);
     rig.pose(ride,0);
-    player.updateMatrixWorld(true);
+    rig.frame.updateMatrixWorld(true);
     dragon.traverse(mesh=>{
       if(!(mesh instanceof SkinnedMesh))return;
       const skin=mesh.geometry.getAttribute('skinIndex');
@@ -109,4 +109,32 @@ it('keeps every planted claw on stone when called from the rim of Twin Falls',as
   }
   expect(radius).toBeGreaterThan(0);
   expect(radius).toBeLessThan(1);
+});
+
+it('lets Starwing fly off without the rider, clear of the lookout',async()=>{
+  const root=await loadDragon(), rig=rigStarwing(root,new Mesh(new PlaneGeometry(),new MeshBasicMaterial()));
+  for(let i=-1;i<8;i++){
+    const a=i*Math.PI/4, origin=new Vector3(LOOKOUT.x,LOOKOUT.y,LOOKOUT.z);
+    if(i>=0){
+      origin.x+=(LOOKOUT.rx-.65)*Math.cos(a);
+      origin.z+=(LOOKOUT.rz-.65)*Math.sin(a);
+    }
+    const ride=new ValleyFlight(origin,0,new Set(),new Vector3());
+    ride.summon();ride.step(1.6,new Set(),false);
+    rig.settle(ride,()=>LOOKOUT.y);
+    rig.pose(ride,0);
+    const start=root.position.clone();
+    rig.depart(ride);
+    rig.updateDeparture(0);
+    expect(root.position.equals(start)).toBe(true);
+    for(let j=0;j<22;j++){
+      rig.updateDeparture(1/30);
+      if(j%2===0)checkDeckClearance(rig.frame);
+    }
+    expect(root.visible).toBe(true);
+    expect(rig.frame.position.equals(origin)).toBe(true);
+    expect(root.position.y).toBeGreaterThan(start.y+6);
+    rig.updateDeparture(1);
+    expect(root.visible).toBe(false);
+  }
 });

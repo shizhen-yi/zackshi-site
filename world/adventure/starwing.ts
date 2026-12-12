@@ -31,12 +31,26 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
   const perch=shade.position.set(offset,0,forward);
   let turnToRider=facing;
   let floor=0;
-  return {root,shade,perch,
+  // Keep a world transform when the explorer walks away from the waiting dragon.
+  const frame=new THREE.Group();
+  frame.userData.dynamicShadow=true;
+  frame.add(root,shade);
+  let leaving:ValleyFlight|undefined, away=0;
+  return {root,frame,perch,
+   depart(ride:ValleyFlight){leaving=ride;away=0;},
+   hide(){leaving=undefined;root.visible=shade.visible=false;},
+   updateDeparture(dt:number){
+    if(!leaving)return;
+    away+=dt;
+    if(away>=1.55)this.hide();
+    else this.pose(leaving,dt,away);
+   },
    get greeting(){return -turnToRider/facing;},
    // Sample once per summon. Each ankle follows its own patch of ground.
    settle({origin,yaw,fromLookout}:ValleyFlight,ground:(x:number,z:number)=>number){
     // On the lookout the rider launches south. Settle on the inward
     // side of the oval, keeping the same reach to the saddle at every edge.
+    leaving=undefined;
     perch.set(offset,0,forward);
     turnToRider=facing;
     if(fromLookout){
@@ -63,20 +77,24 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     shade.setMatrixAt(4,stamp.scale(new THREE.Vector3(1.9,3,1)).setPosition(0,floor+.045,0));
     shade.instanceMatrix.needsUpdate=true;
    },
-   pose(flight:ValleyFlight,dt:number){
-    const {effort,bank,spread,time,dismount}=flight;
-    // Turn first, then slide the saddle under the leaping rider.
+   pose(flight:ValleyFlight,dt:number,depart=0){
+    const {bank,time,dismount}=flight;
     const {smootherstep}=THREE.MathUtils;
+    const spread=flight.spread+smootherstep(depart,.13,.57);
+    const effort=flight.effort+smootherstep(depart,.11,.33);
+    frame.position.copy(flight.position);
+    frame.rotation.set(flight.pitch,flight.yaw,bank,'YXZ');
+    // Turn first, then slide the saddle under the leaping rider.
     const inbound=1-smootherstep(flight.approach,0,1);
     const beside=1-smootherstep(time,0,TAKEOFF.seat);
     const reach=1-smootherstep(time,.28,TAKEOFF.seat);
     const turn=1-smootherstep(time,0,.46);
-    const perched=time<FLIGHT.lift?1-spread:0;
-    shade.material.opacity=.82*smootherstep(flight.approach,.72,1)*(1-smootherstep(time,0,.23));
+    const perched=time<FLIGHT.lift?1-flight.spread:0;
+    shade.material.opacity=.82*smootherstep(flight.approach,.72,1)*(1-smootherstep(time+depart,0,.23));
     shade.visible=shade.material.opacity>0;
     root.visible=true;
     // Push off before turning. Keep the toes level until they clear the stone.
-    const planted=(1-smootherstep(time,0,.32))*(1-smootherstep(inbound,0,.08));
+    const planted=(1-smootherstep(time+depart,0,.32))*(1-smootherstep(inbound,0,.08));
     const rest=TAKEOFF.saddleY+.4;
     const leap=smootherstep(time,0,.19)*(1-smootherstep(time,.19,.46));
     // Clear the four corner caps until the rider starts to climb.
@@ -96,7 +114,15 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
       root.position.set(18*peel,TAKEOFF.saddleY+13*peel+3.5*smootherstep(dismount,.37,.74)-.8*Math.sin(dismount*Math.PI),-4.6*sweep);
       root.rotation.set(.56*sweep,-1.52*sweep,-.58*sweep,'YXZ');
     }else root.rotation.set(-.26*inbound,turnToRider*turn+flank*.62*inbound,flank*.26*inbound,'XYZ');
+    if(depart){
+      const rise=depart*depart, bankAway=smootherstep(depart,.16,.84);
+      root.position.x-=flank*6*rise;
+      root.position.y+=13*rise;
+      root.position.z-=5*rise;
+      root.rotation.set(.52*bankAway,THREE.MathUtils.lerp(root.rotation.y,flank*.68,bankAway),-flank*.28*bankAway,'YXZ');
+    }
     phase+=dt*(1.9+effort*3.05);
+    const stroke=depart?1.12+depart*6:phase;
     const fold=(1-spread)*(1-inbound);
     // Lower the near wing as the rider crosses the shoulder in either direction.
     const bow=smootherstep(time,.15,.48)*(1-smootherstep(time,.62,1.1))
@@ -104,13 +130,13 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     const beat=.062*(1-.78*planted)+.435*effort;
     for(const [index,[arm,wrist,tip]] of arms.entries()){
       const side=index===0?-1:1;
-      arm.rotation.z=side*(beat*Math.sin(phase)+1.09*fold)-bank*.14;
+      arm.rotation.z=side*(beat*Math.sin(stroke)+1.09*fold)-bank*.14;
       const dip=side===(dismount?-1:-flank)?bow:0;
       arm.rotation.z-=side*.85*dip;
       arm.rotation.y=side*.86*dip;
-      wrist.rotation.z=side*(beat*.69*Math.sin(phase-.94)-.09);
-      tip.rotation.z=side*(beat*.41*Math.sin(phase-1.62)+.16);
-      wrist.rotation.y=side*(-.14*effort*Math.cos(phase)-.62*fold-.09*planted-.52*Math.max(0,-flight.pitch));
+      wrist.rotation.z=side*(beat*.69*Math.sin(stroke-.94)-.09);
+      tip.rotation.z=side*(beat*.41*Math.sin(stroke-1.62)+.16);
+      wrist.rotation.y=side*(-.14*effort*Math.cos(stroke)-.62*fold-.09*planted-.52*Math.max(0,-flight.pitch));
     }
     for(const [i,bone] of tail.entries()){
       // Keep the tip above the stone deck until there is room to swing.

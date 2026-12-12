@@ -13,7 +13,7 @@ import {FOOTSTEP_TRIM, INTRO_WORLD_CONTACTS, scheduleRecordedCue, type CueMix} f
 import {SPAWN} from './terrain';
 
 type ClipRecording = 'cues' | 'spring';
-type Cue = `prologue-${PrologueCue}` | 'button' | 'scan' | 'echo' | 'reveal' | 'enter';
+type Cue = `prologue-${PrologueCue}` | 'button' | 'scan' | 'echo' | 'reveal' | 'enter' | 'wing' | 'alight';
 type Voice = {source: AudioBufferSourceNode; gain: GainNode; opening: boolean};
 type EntryAudio = () => Promise<AudioContext | null> | null;
 
@@ -39,6 +39,11 @@ const eventMix: Partial<Record<Cue, readonly CueMix[]>> = {
   'prologue-arch': INTRO_WORLD_CONTACTS.arch,
   'prologue-land': INTRO_WORLD_CONTACTS.land,
   enter: [{clip: 'earth2', level: .14, rate: .94}],
+  wing: [{clip:'rush',level:.16,rate:1.21,trimStart:.22,duration:1.21}],
+  alight: [
+    {clip:'rock',level:.22,rate:.84,trimStart:.16},
+    {clip:'earth2',level:.145,rate:.94,delay:.065,trimStart:FOOTSTEP_TRIM.earth2},
+  ],
   button: [{clip: 'latch', level: .10, rate: .97}],
   scan: [{clip: 'bell', level: .14, rate: 1.04, duration: .60}],
   echo: [{clip: 'bowl', level: .13, rate: .68}],
