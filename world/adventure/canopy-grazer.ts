@@ -275,8 +275,9 @@ export function createCanopyGrazers(
     }));
     parent.add(animal);
     const angle=i*1.34,heading=Math.atan2(-Math.cos(angle)*1.40,Math.sin(angle)*1.14);
-    return {animal,head,tail,legs,thighs,shins,x,z,scale,angle,heading,
-      attention:0,motion:1,alert:false,gait:i*.37,lastTime:0,groundedY:undefined as number|undefined};
+    return {animal,body,head,tail,legs,thighs,shins,x,z,scale,angle,heading,
+      attention:0,motion:1,alert:false,gait:i*.37,lastTime:0,groundedY:undefined as number|undefined,
+      fleeX:0,fleeZ:0};
   });
 
   const down=new THREE.Vector3(0,-1,0);
@@ -318,7 +319,7 @@ export function createCanopyGrazers(
 
   return function update(time: number,player?: THREE.Vector3) {
     for(const grazer of herd){
-      const {animal,head,tail,legs,scale}=grazer;
+      const {animal,body,head,tail,legs,scale}=grazer;
       const dt=Math.min(.05,Math.max(0,time-grazer.lastTime));
       grazer.lastTime=time;
       const distance=player?Math.hypot(player.x-animal.position.x,player.z-animal.position.z):Infinity;
@@ -326,11 +327,19 @@ export function createCanopyGrazers(
       grazer.attention=THREE.MathUtils.damp(grazer.attention,grazer.alert?1:0,5.2,dt);
       const browsing=.72+.28*Math.cos(time*.71+grazer.x);
       grazer.motion=THREE.MathUtils.damp(grazer.motion,grazer.alert?0:browsing,4.8,dt);
+      // A startled grazer gives ground instead of freezing in place. The
+      // offset is deliberately short-lived so the authored habitat remains
+      // stable after the player has passed.
+      const fleeLength=grazer.alert?Math.max(0,2.1-distance)*.62:0;
+      const fleeX=player&&distance<4.8?(animal.position.x-player.x)/Math.max(distance,.001)*fleeLength:0;
+      const fleeZ=player&&distance<4.8?(animal.position.z-player.z)/Math.max(distance,.001)*fleeLength:0;
+      grazer.fleeX=THREE.MathUtils.damp(grazer.fleeX,fleeX,6.4,dt);
+      grazer.fleeZ=THREE.MathUtils.damp(grazer.fleeZ,fleeZ,6.4,dt);
       grazer.angle+=dt*.36*grazer.motion;
       grazer.gait+=dt*.92*grazer.motion;
 
       const t=grazer.angle;
-      const herdPoint=constrainMove(grazer.x+Math.sin(t)*1.40,grazer.z+Math.cos(t)*1.14,scale*1.9);
+      const herdPoint=constrainMove(grazer.x+Math.sin(t)*1.40+grazer.fleeX,grazer.z+Math.cos(t)*1.14+grazer.fleeZ,scale*1.9);
       const safePoint=resolveObstacles(herdPoint.x,herdPoint.z,scale,grazer.heading,grazer.x+grazer.z);
       const x=safePoint.x,z=safePoint.z;
       const forward=Math.atan2(
@@ -341,6 +350,10 @@ export function createCanopyGrazers(
       grazer.heading+=shortestTurn(grazer.heading,forward)*(1-Math.exp(-dt*5))*grazer.motion;
       animal.rotation.y=grazer.heading;
       animal.userData.behavior=grazer.alert?'alert':'forage';
+      // Subtle rib-cage breathing keeps an idle animal alive while leaving
+      // the authored silhouette and planted feet intact.
+      const breath=1+.012*Math.sin(time*1.72+grazer.x*1.7+grazer.z*.43)*(grazer.alert?.45:1);
+      body.scale.set(1,breath,1);
       head.rotation.x=THREE.MathUtils.lerp(-.20-.27*Math.sin(time*.94+t)**2,.135,grazer.attention);
       const glance=THREE.MathUtils.clamp(shortestTurn(grazer.heading,observing),-.69,.69);
       head.rotation.y=(1-grazer.attention)*.12*Math.sin(time*.83+t)+glance*grazer.attention;

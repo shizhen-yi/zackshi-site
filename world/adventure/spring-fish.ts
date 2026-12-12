@@ -102,6 +102,18 @@ export function createSpringFish(
         const phase = time*(.60+index*.052)+i*.34+index*2.2+.07*Math.sin(time*.96+i*1.6);
         const r = .28+.18*i/(count-1)+.043*Math.sin(time*.87+i*1.7);
         let x = Math.cos(phase)*spring.rx*r, z = Math.sin(phase)*spring.rz*r;
+        // The shoal subtly parts around an approaching explorer before the
+        // stronger depth response below. Keeping this in the same ellipse
+        // prevents fish from crossing the rendered bank shelves.
+        if (player && distance < 4.8) {
+          const awayX=x+spring.x-player.x, awayZ=z+spring.z-player.z;
+          const away=Math.hypot(awayX,awayZ);
+          if (away>.001) {
+            const parting=(1-THREE.MathUtils.smoothstep(distance,1.1,4.8))*.24;
+            x+=awayX/away*parting;
+            z+=awayZ/away*parting;
+          }
+        }
         let pushX = 0, pushZ = 0, alarm = 0;
         for(const ripple of ripples){
           if(ripple.w<=0 || time-ripple.z>2.6)continue;
