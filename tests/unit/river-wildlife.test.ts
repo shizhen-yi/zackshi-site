@@ -44,14 +44,21 @@ test('local bank skippers make a bounded hop and settle when the walker stays ne
   update(0, 1 / 60);
   const first = pose(animals, index);
   const visitor = first.clone().add(new THREE.Vector3(-.5, 0, .12));
-  let peak = 0, latePeak = 0;
+  let peak = 0, latePeak = 0, tuckedAfterLanding = false;
+  const legs = animals.geometry.getAttribute("aJump");
   for (let frame = 1; frame <= 200; frame++) {
     update(frame / 60, 1 / 60, visitor);
     const height = pose(animals, index).y;
+    if (height > .6) expect(legs.getX(index)).toBeGreaterThan(.98);
+    if (peak > .55 && height < .001) {
+      expect(legs.getX(index)).toBeCloseTo(0);
+      tuckedAfterLanding = true;
+    }
     if (frame <= 65) peak = Math.max(peak, height);
     else latePeak = Math.max(latePeak, height);
   }
   expect(peak).toBeGreaterThan(.55);
+  expect(tuckedAfterLanding).toBe(true);
   expect(peak).toBeLessThan(.62);
   expect(latePeak).toBeLessThan(.31);
   expect(pose(animals, index).distanceTo(first)).toBeGreaterThan(.25);

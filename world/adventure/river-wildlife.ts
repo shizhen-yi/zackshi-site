@@ -23,24 +23,24 @@ function join(parts: THREE.BufferGeometry[]) {
 
 function swiftGeometry() {
   const positions: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = [];
-  // The river swifts keep their clear, light-catching wings, but their body
-  // and leading wing bones now sit in Starwing's ink-stone / dark-cyan range.
-  const ink = new THREE.Color('#19353f'), jade = new THREE.Color('#4d9499');
-  const gold = new THREE.Color('#d99a59'), paint = new THREE.Color();
-  const rows = 12, columns = 4;
+  // Bury the wing roots in the shoulders, then sweep the tips aft.
+  const ink = new THREE.Color('#102a32'), jade = new THREE.Color('#2f6972');
+  const deep = new THREE.Color('#0b1b23'), gold = new THREE.Color('#d49a55'), paint = new THREE.Color();
+  const rows = 14, columns = 5;
   for (const side of [-1, 1]) {
     const base = positions.length / 3;
     for (let row = 0; row <= rows; row += 1) {
       const span = row / rows;
       for (let column = 0; column <= columns; column += 1) {
         const chord = column / columns;
-        const trailing = Math.pow(1 - span, .68) * (.42 + .02 * Math.sin(span * 31.)) + .025;
-        const sweep = -.26 + .71 * span * span - .12 * Math.sin(span * Math.PI);
-        positions.push(side * (.08 + 1.12 * span),
-          .14 * Math.sin(span * Math.PI) - .12 * span + .085 * Math.sin(Math.PI * chord) * (1 - span),
+        const trailing = Math.pow(1 - span, .72) * (.36 + .018 * Math.sin(span * 31.)) + .009;
+        const sweep = -.24 + .81 * Math.pow(span, 1.42) - .18 * Math.sin(span * Math.PI);
+        positions.push(side * (.028 + 1.27 * span),
+          .05 + .16 * span + .042 * Math.sin(Math.PI * chord) * (1 - span),
           sweep + chord * trailing);
-        paint.copy(ink).lerp(jade, Math.sin(Math.PI * span) * (.42 + .45 * chord));
-        paint.lerp(gold, .82 * THREE.MathUtils.smoothstep(span, .77, 1) * (.22 + .78 * chord));
+        paint.copy(deep).lerp(jade, column===2||column===3?.95:.035);
+        const bar=Math.max(0,1-13*Math.abs(span-.44-.24*chord));
+        paint.lerp(gold, .58*bar+.95*THREE.MathUtils.smoothstep(span,.82,1));
         paint.toArray(colors, colors.length);
         uv.push(chord, span);
         if (row && column) {
@@ -62,15 +62,15 @@ function swiftGeometry() {
   wings.computeVertexNormals();
   return join([
     wings,
-    tint(new THREE.SphereGeometry(1, 12, 7).scale(.103,.102,.35).translate(0,.027,-.036),'#326781'),
-    tint(new THREE.SphereGeometry(1, 10, 7).scale(.078,.079,.11).translate(0,.068,-.308),'#528f9f'),
-    tint(new THREE.ConeGeometry(.033,.16,8).rotateX(-Math.PI/2).translate(0,.049,-.414),'#d9956f'),
+    tint(new THREE.SphereGeometry(1, 12, 7).scale(.078,.072,.34).translate(0,.045,-.015),'#183b45'),
+    tint(new THREE.SphereGeometry(1, 10, 7).scale(.061,.058,.095).translate(0,.068,-.325),'#326b74'),
+    tint(new THREE.ConeGeometry(.024,.14,8).rotateX(-Math.PI/2).translate(0,.057,-.404),'#d49a55'),
     ...[-1,1].map(side=>tint(
-      new THREE.SphereGeometry(1,8,5).scale(.024,.023,.018).translate(side*.067,.089,-.348),
-      '#d59a5f')),
+      new THREE.SphereGeometry(1,8,5).scale(.015,.014,.012).translate(side*.048,.087,-.352),
+      '#d49a55')),
     ...[-1,1].map(side=>tint(
-      new THREE.SphereGeometry(1,7,5).scale(.013,.014,.014).translate(side*.085,.089,-.355),
-      '#111d20')),
+      new THREE.SphereGeometry(1,7,5).scale(.008,.009,.009).translate(side*.054,.088,-.359),
+      '#081419')),
   ]);
 }
 
@@ -97,7 +97,7 @@ export function buildRiverSwifts(parent: THREE.Group, clock: {value:number}) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>','#include <common>\nuniform float uSwiftTime; attribute float aSwiftEffort;')
       .replace('#include <begin_vertex>',`#include <begin_vertex>
-        float span=clamp((abs(position.x)-.23)/.97,0.,1.);
+        float span=clamp((abs(position.x)-.23)/1.07,0.,1.);
         float phase=uSwiftTime*7.4+float(gl_InstanceID)*1.29-span*.73;
         float glide=mix(.24,1.,smoothstep(-.26,.59,cos(uSwiftTime*.77+float(gl_InstanceID)*.31)));
         glide=mix(glide,1.,aSwiftEffort);
@@ -175,37 +175,52 @@ export function buildBankSkippers(parent: THREE.Group, ground: (x:number,z:numbe
     geometry.setAttribute('aSkipperSkin', new THREE.BufferAttribute(skin,1));
     return tint(geometry,color);
   }
+  // The eyelid wraps the iris. Its swept ridge runs back along either side
+  // of the skull, leaving the throat and the front of the muzzle clear.
+  const oval=(x:number,y:number,z:number,rx:number,ry:number,rz:number,color:string,
+    detail=1,yaw=0,segments=10)=>surface(new THREE.SphereGeometry(1,segments,Math.ceil(segments*.65))
+      .scale(rx,ry,rz).rotateY(yaw).translate(x,y,z),color,detail);
   const parts = [
-    // A low, dark shell and teal throat preserve the skipper's small round
-    // silhouette while echoing the dragon's plated back.
-    surface(new THREE.SphereGeometry(1, 16, 10).scale(.224,.142,.33).translate(0,.27,.025),'#1d3d42'),
-    surface(new THREE.SphereGeometry(1, 14, 9).scale(.183,.102,.148).translate(0,.26,-.244),'#397579'),
+    oval(0,.239,.026,.224,.157,.327,'#16343b',1,0,16),
+    oval(0,.248,-.213,.201,.123,.19,'#244e50',1,0,16),
   ];
-  for (const side of [-1, 1]) {
-    const shoulder=new THREE.Vector3(side*.136,.235,-.126);
-    const wrist=new THREE.Vector3(side*.175,.068,-.204);
+  for (const s of [-1,1]) {
+    const shoulder=new THREE.Vector3(s*.133,.22,-.126), wrist=new THREE.Vector3(s*.177,.061,-.205);
     const forearm=wrist.clone().sub(shoulder);
     const joint=new THREE.CapsuleGeometry(.049,forearm.length()-.046,3,8);
     joint.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),forearm.normalize()));
     joint.translate(...shoulder.lerp(wrist,.5).toArray());
     parts.push(
-      surface(new THREE.SphereGeometry(1,12,7).scale(.107,.117,.20).translate(side*.216,.195,.10),'#2b5b5b'),
-      surface(joint,'#4d8277'),
-      surface(new THREE.SphereGeometry(1,9,6).scale(.056,.022,.069).translate(side*.173,.047,-.201),'#b67e47'),
-      surface(new THREE.SphereGeometry(1,9,6).scale(.064,.048,.161).translate(side*.244,.074,.139),'#366660'),
-      surface(new THREE.ConeGeometry(.027,.105,5).rotateX(-Math.PI/2).translate(side*.173,.055,-.254),'#d59a5f'),
-      surface(new THREE.ConeGeometry(.021,.083,5).rotateX(-Math.PI/2).translate(side*.138,.053,-.247),'#d59a5f'),
-      surface(new THREE.ConeGeometry(.021,.083,5).rotateX(-Math.PI/2).translate(side*.208,.053,-.247),'#d59a5f'),
-      surface(new THREE.SphereGeometry(1,10,7).scale(.031,.037,.024).translate(side*.122,.337,-.284),'#f0b36a',0),
-      surface(new THREE.SphereGeometry(1,8,6).scale(.02,.025,.021).translate(side*.137,.344,-.298),'#141f22',0),
+      oval(s*.2,.177,.092,.114,.119,.197,'#23484a',1,-s*.22,12),
+      oval(s*.23,.066,.136,.065,.048,.162,'#417364',1,-s*.22),
+      surface(joint,'#46756b'),
+      oval(s*.175,.041,-.206,.055,.023,.068,'#a87337'),
+      oval(s*.115,.316,-.214,.071,.074,.124,'#132e32',1,-s*.19),
+      oval(s*.145,.338,-.297,.041,.04,.029,'#e99735',0,-s*.65,12),
+      oval(s*.158,.339,-.313,.033,.015,.012,'#070f12',0,-s*.65),
+      oval(s*.155,.35,-.325,.007,.007,.006,'#fff4cd',0,0,6),
+      oval(s*.056,.291,-.38,.01,.006,.009,'#102425',0,0,6),
     );
+    for(const toe of [-1,0,1]){
+      parts.push(oval(s*(.174+toe*.039),.032,-.26+.014*Math.abs(toe),
+        .015,.011,.062,'#e09e53',0,-s*toe*.36,6));
+    }
   }
   const geometry = join(parts);
+  const habitats = [...CANOPY_SPRINGS.map(habitat=>({...habitat,count:3})),...riverBanks];
+  const count = habitats.reduce((total,habitat)=>total+habitat.count,0);
+  const extension=new THREE.InstancedBufferAttribute(new Float32Array(count),1);
+  geometry.setAttribute('aJump',extension.setUsage(THREE.DynamicDrawUsage));
   const material = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.58,metalness:.015});
   material.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader
-      .replace('#include <common>','#include <common>\nattribute float aSkipperSkin; varying vec4 vSkipperHide;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nvSkipperHide=vec4(position,aSkipperSkin);');
+      .replace('#include <common>','#include <common>\nattribute float aSkipperSkin, aJump; varying vec4 vSkipperHide;')
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        vSkipperHide=vec4(position,aSkipperSkin);
+        float ankle=(1.-smoothstep(.05,.245,position.y))*smoothstep(-.12,.1,position.z);
+        transformed.z+=aJump*ankle*.21;
+        transformed.y-=aJump*ankle*.06;
+      `);
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <common>','#include <common>\nvarying vec4 vSkipperHide;')
       .replace('#include <color_fragment>',`#include <color_fragment>
@@ -215,10 +230,14 @@ export function buildBankSkippers(parent: THREE.Group, ground: (x:number,z:numbe
         if(detail>0.){
           pigment=.5+.5*sin(dot(hide,vec3(48.,-23.,63.))+1.6*sin(dot(hide,vec3(72.,54.,-38.))));
           float flecks=sin(dot(hide,vec3(176.,-98.,145.)))*sin(dot(hide,vec3(-71.,203.,149.)));
-          float stripe=(1.-smoothstep(.011,.047,abs(hide.x+.021*sin(31.*hide.z))))*smoothstep(.27,.41,hide.y);
-          float dorsal=smoothstep(.30,.39,hide.y)*(1.-smoothstep(.035,.14,abs(hide.x)));
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.15,.16),dorsal*.42);
-          diffuseColor.rgb*=1.+detail*(.26*(pigment-.5)+.086*flecks+.18*stripe);
+          float ridge=abs(abs(hide.x)-.115+.07*hide.z+.012*sin(22.*hide.z));
+          float band=(1.-smoothstep(.005,.022,ridge))*smoothstep(.302,.365,hide.y);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.54,.27,.066),band*detail);
+          float lip=hide.y-.232+.38*hide.x*hide.x;
+          float jaw=detail*(1.-smoothstep(-.31,-.164,hide.z));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.59,.45,.21),jaw*(1.-smoothstep(-.022,0.,lip)));
+          diffuseColor.rgb*=1.-.9*jaw*(1.-smoothstep(.001,.005,abs(lip)));
+          diffuseColor.rgb*=1.+detail*(.28*(pigment-.5)+.106*flecks);
         }
       `)
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
@@ -226,8 +245,6 @@ export function buildBankSkippers(parent: THREE.Group, ground: (x:number,z:numbe
       `);
   };
   material.customProgramCacheKey=()=> 'riverbank-skipper-hide';
-  const habitats = [...CANOPY_SPRINGS.map(habitat=>({...habitat,count:3})),...riverBanks];
-  const count = habitats.reduce((total,habitat)=>total+habitat.count,0);
   const skippers = new THREE.InstancedMesh(geometry, material, count);
   skippers.name='RiverbankSkippers';
   skippers.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -277,12 +294,14 @@ export function buildBankSkippers(parent: THREE.Group, ground: (x:number,z:numbe
         const angleError=Math.atan2(Math.sin(facing-previous),Math.cos(facing-previous));
         reaction.heading=previous+angleError*(1-Math.exp(-14*dt));
         pose.position.set(x,ground(x,z)+height,z);
-        pose.rotation.set(-.17*Math.sin(landingPhase*Math.PI*2),reaction.heading,0);
+        pose.rotation.set(.17*Math.sin(landingPhase*Math.PI*2),reaction.heading,0,'YXZ');
+        extension.setX(instance,Math.sin(landingPhase*Math.PI));
         pose.scale.setScalar(.72+.20*member);
         pose.updateMatrix();
         skippers.setMatrixAt(instance++,pose.matrix);
       }
     }
+    extension.needsUpdate=true;
     skippers.instanceMatrix.needsUpdate=true;
   };
 }
