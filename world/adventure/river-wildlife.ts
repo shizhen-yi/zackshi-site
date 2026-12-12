@@ -62,14 +62,14 @@ function swiftGeometry() {
   wings.computeVertexNormals();
   return join([
     wings,
-    tint(new THREE.SphereGeometry(1, 12, 7).scale(.078,.072,.34).translate(0,.045,-.015),'#183b45'),
-    tint(new THREE.SphereGeometry(1, 10, 7).scale(.061,.058,.095).translate(0,.068,-.325),'#326b74'),
+    tint(new THREE.SphereGeometry(1, 10, 6).scale(.078,.072,.34).translate(0,.045,-.015),'#183b45'),
+    tint(new THREE.SphereGeometry(1, 9, 6).scale(.061,.058,.095).translate(0,.068,-.325),'#326b74'),
     tint(new THREE.ConeGeometry(.024,.14,8).rotateX(-Math.PI/2).translate(0,.057,-.404),'#d49a55'),
     ...[-1,1].map(side=>tint(
-      new THREE.SphereGeometry(1,8,5).scale(.015,.014,.012).translate(side*.048,.087,-.352),
+      new THREE.SphereGeometry(1,6,4).scale(.015,.014,.012).translate(side*.048,.087,-.352),
       '#d49a55')),
     ...[-1,1].map(side=>tint(
-      new THREE.SphereGeometry(1,7,5).scale(.008,.009,.009).translate(side*.054,.088,-.359),
+      new THREE.SphereGeometry(1,5,4).scale(.008,.009,.009).translate(side*.054,.088,-.359),
       '#081419')),
   ]);
 }
@@ -178,28 +178,28 @@ export function buildBankSkippers(parent: THREE.Group, ground: (x:number,z:numbe
   // The eyelid wraps the iris. Its swept ridge runs back along either side
   // of the skull, leaving the throat and the front of the muzzle clear.
   const oval=(x:number,y:number,z:number,rx:number,ry:number,rz:number,color:string,
-    detail=1,yaw=0,segments=10)=>surface(new THREE.SphereGeometry(1,segments,Math.ceil(segments*.65))
+    detail=1,yaw=0,segments=8)=>surface(new THREE.SphereGeometry(1,segments,Math.round(segments*.64))
       .scale(rx,ry,rz).rotateY(yaw).translate(x,y,z),color,detail);
   const parts = [
-    oval(0,.239,.026,.224,.157,.327,'#16343b',1,0,16),
-    oval(0,.248,-.213,.201,.123,.19,'#244e50',1,0,16),
+    oval(0,.239,.026,.224,.157,.327,'#16343b',1,0,14),
+    oval(0,.248,-.213,.201,.123,.19,'#244e50',1,0,14),
   ];
   for (const s of [-1,1]) {
     const shoulder=new THREE.Vector3(s*.133,.22,-.126), wrist=new THREE.Vector3(s*.177,.061,-.205);
     const forearm=wrist.clone().sub(shoulder);
-    const joint=new THREE.CapsuleGeometry(.049,forearm.length()-.046,3,8);
+    const joint=new THREE.CapsuleGeometry(.049,forearm.length()-.046,2,7);
     joint.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),forearm.normalize()));
     joint.translate(...shoulder.lerp(wrist,.5).toArray());
     parts.push(
-      oval(s*.2,.177,.092,.114,.119,.197,'#23484a',1,-s*.22,12),
+      oval(s*.2,.177,.092,.114,.119,.197,'#23484a',1,-s*.22,10),
       oval(s*.23,.066,.136,.065,.048,.162,'#417364',1,-s*.22),
       surface(joint,'#46756b'),
       oval(s*.175,.041,-.206,.055,.023,.068,'#a87337'),
-      oval(s*.115,.316,-.214,.071,.074,.124,'#132e32',1,-s*.19),
-      oval(s*.145,.338,-.297,.041,.04,.029,'#e99735',0,-s*.65,12),
+      oval(s*.115,.316,-.214,.071,.074,.124,'#132e32',1,-s*.19,10),
+      oval(s*.145,.338,-.297,.041,.04,.029,'#e99735',0,-s*.65,10),
       oval(s*.158,.339,-.313,.033,.015,.012,'#070f12',0,-s*.65),
-      oval(s*.155,.35,-.325,.007,.007,.006,'#fff4cd',0,0,6),
-      oval(s*.056,.291,-.38,.01,.006,.009,'#102425',0,0,6),
+      oval(s*.155,.35,-.325,.007,.007,.006,'#fff4cd',0,0,5),
+      oval(s*.056,.291,-.38,.01,.006,.009,'#102425',0,0,5),
     );
     for(const toe of [-1,0,1]){
       parts.push(oval(s*(.174+toe*.039),.032,-.26+.014*Math.abs(toe),

@@ -4,7 +4,7 @@ import {livingCrest,type LivingSignal} from './living-signal';
 
 function fishGeometry() {
   const positions: number[] = [], indices: number[] = [], colors: number[] = [];
-  const segments = 18, sides = 12;
+  const segments = 16, sides = 10;
   // Keep the shoal warm underneath, but give the upper silhouette the same
   // ink-stone / deep-teal register as Starwing's armour.
   const back = new THREE.Color('#172d39'), flank = new THREE.Color('#356b69');
@@ -48,7 +48,7 @@ function fishGeometry() {
     fin([[s*.06,-.018,.055,s*.139,-.044,-.017],[s*.06,-.025,.026,s*.171,-.045,-.062],
       [s*.06,-.03,-.04,s*.18,-.048,-.121],[s*.044,-.025,-.09,s*.085,-.042,-.135]]);
     // The iris sinks into the curved flank, with a slightly domed pupil.
-    const center=positions.length/3, steps=12;
+    const center=positions.length/3, steps=10;
     positions.push(s*.096,.027,.128);
     tint.set('#040d13').toArray(colors,colors.length);
     for(const [r,depth,tone] of [[.012,.093,'#081118'],[.015,.091,'#ffcd6d'],
