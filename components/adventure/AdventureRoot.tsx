@@ -740,7 +740,6 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       <TextParallaxHero
         locale={locale}
         worldName={worldName}
-        tagline={t("一个可以走进去的个人世界。","A portfolio you can walk into.")}
         errorMessage={errorMessage}
         headingRef={fallbackHeading}
         onReplayOpening={()=>recordVisit("replay-opening")}

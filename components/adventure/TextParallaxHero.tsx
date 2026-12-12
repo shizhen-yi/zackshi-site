@@ -2,13 +2,13 @@
 
 import {useEffect, useRef, type RefObject} from "react";
 import Image from "next/image";
+import {useTranslations} from "next-intl";
 import {AdventureIcon, StarwingMark} from "./AdventureIcons";
 import "./text-parallax-hero.css";
 
 export type TextParallaxHeroProps = {
   locale: string;
   worldName: string;
-  tagline: string;
   errorMessage: string;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onReplayOpening: () => void;
@@ -18,12 +18,12 @@ export type TextParallaxHeroProps = {
 export function TextParallaxHero({
   locale,
   worldName,
-  tagline,
   errorMessage,
   headingRef,
   onReplayOpening,
   onEnterWorld,
 }: TextParallaxHeroProps) {
+  const about = useTranslations("about");
   const heroRef = useRef<HTMLElement>(null);
   const isZh = locale !== "en";
 
@@ -54,10 +54,7 @@ export function TextParallaxHero({
       <div className="adv-text-hero__copy">
         <div className="adv-title__eyebrow">{isZh ? "文字版" : "TEXT EDITION"}</div>
         <h1 ref={headingRef} tabIndex={-1}>{worldName}</h1>
-        <p className="adv-text-hero__identity">
-          {isZh ? "师贞祎 · 华为 AI 产品经理" : "Zack Shi · AI Product Manager at Huawei"}
-        </p>
-        <p className="adv-text-hero__tagline">{tagline}</p>
+        <p className="adv-text-hero__intro">{about("intro")}</p>
         {errorMessage && <p className="adv-error" role="alert">{errorMessage}</p>}
         <div className="adv-text-hero__actions">
           <a

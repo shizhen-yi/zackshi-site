@@ -42,7 +42,7 @@ export function ProjectRecord({project, place, locale, recovered, onContact, onS
     <figure className="adv-relic-plate">
       <Image src={`/images/projects/${place.id}-relic.webp`}
         alt={isZh ? `${place.label}遗迹概念图` : `${place.en} relic archive illustration`}
-        width={1280} height={720} unoptimized/>
+        width={1280} height={720} sizes="(min-width: 801px) 720px, 100vw"/>
       <span>{place.number}　/　{isZh ? place.label : place.en}</span>
       <figcaption className="adv-project-head">
         <Image className="adv-project-icon adv-project-icon--hero"
