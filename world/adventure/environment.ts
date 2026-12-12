@@ -137,7 +137,10 @@ function dryStone(material: THREE.MeshStandardMaterial, minimum = .78) {
         vec3 stoneUp=normalize((vec4(normal,0.)*viewMatrix).xyz);
         vec3 stoneWorld=cameraPosition-transpose(mat3(viewMatrix))*vViewPosition;
         float stonePatch=.5+.5*sin(stoneWorld.x*2.3+sin(stoneWorld.z*1.7)*1.4)*cos(stoneWorld.z*2.9+stoneWorld.y*1.3);
+        // Let the underlying mineral grain take over before the small
+        // repeating tufts become a grid across the entire mountainside.
         float stoneMoss=smoothstep(.42,.88,stoneUp.y)*smoothstep(.30,.74,stonePatch)*.40;
+        stoneMoss*=1.-smoothstep(18.,49.,vViewPosition.z);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.082,.132,.060),stoneMoss);
         diffuseColor.rgb*=1.-.15*smoothstep(.25,.85,-stoneUp.y);`);
   };

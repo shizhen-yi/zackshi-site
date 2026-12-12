@@ -47,7 +47,7 @@ export function rainforestMixAt(x: number, z: number, rightX: number, rightZ: nu
   const bearing = (dx: number, dz: number, distance: number) =>
     Math.min(1, Math.max(-1, (dx * rightX + dz * rightZ) / distance));
   const falls = MOUNTAIN_STREAMS.map(([river, , , endX, endZ]) => {
-    const dx = endX + Math.sin(7.6 + river) * 2.5 - x;
+    const dx = endX - x;
     const dz = endZ - z;
     const distance = Math.max(1, Math.hypot(dx, dz));
     const proximity = 1 / (1 + (distance / 47) ** 2);

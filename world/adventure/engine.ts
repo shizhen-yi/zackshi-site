@@ -1894,8 +1894,12 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    const daylight=mode==='explore'?camBlend:0;
    const altitude=flight?.height??0;
    skyMat.uniforms.uCanopyFlight.value=altitude;
-   mist.color.lerpColors(basinHaze,sunlitHaze,altitude*.22);
-   mist.density=.00465+.0004*daylight+.00175*altitude-.0014*THREE.MathUtils.smootherstep(-player.position.z,80,115);
+   // The lookout stays clear as the rider dismounts. Only the air above
+   // the terrace thickens again to separate the furthest rows of islands.
+   const highAir=THREE.MathUtils.smootherstep(player.position.y,FLIGHT.cruise,LOOKOUT.y);
+   const haze=.0028+.0007*THREE.MathUtils.smoothstep(player.position.y,LOOKOUT.y,FLIGHT.ceiling);
+   mist.color.lerpColors(basinHaze,sunlitHaze,altitude*.22*(1-highAir));
+   mist.density=THREE.MathUtils.lerp(.00465+.0004*daylight+.00175*altitude,haze,highAir);
    sun.intensity=5.18+daylight*.92;
    hemi.intensity=1.86-daylight*.27;
    grade.strength=1+daylight*.37;

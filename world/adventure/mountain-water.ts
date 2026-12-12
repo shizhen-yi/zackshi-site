@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {MOUNTAIN_STREAMS,RIVER_FORKS,riverBankDistance} from './terrain';
 import {createForestVisibility} from './forest-visibility';
+import {plantSkyGrove, skyPlantCount} from './sky-gardens';
 
 type Clock = {value: number};
 type Stream = typeof MOUNTAIN_STREAMS[number];
@@ -29,13 +30,10 @@ function mountainSampler(geometry: THREE.BufferGeometry): SampleHeight {
   };
 }
 
-function waterfallAt([river, x0, z0, x1, z1, spread]: Stream, t: number) {
-  // Two broad bends and a finer cross-current keep distant falls from reading
-  // as perfectly straight white bars while retaining their authored mouths.
-  const bend = Math.sin(Math.PI * t) * (3.9 * Math.sin(river * .73 + .8) + 3.7 * Math.sin(9*t+river));
-  const cross = Math.sin(t * 7.6 + river) * 1.35;
-  const x = THREE.MathUtils.lerp(x0, x1, t) + bend + cross;
-  const z = THREE.MathUtils.lerp(z0, z1, t) + Math.sin(Math.PI * t) * Math.sin(river + .7) * 1.1;
+function waterfallAt([river, x0, z0, x1, z1, spread, bow, curl]: Stream, t: number) {
+  const bend = Math.sin(Math.PI*t) * (bow + curl * Math.cos(Math.PI*t));
+  const x = THREE.MathUtils.lerp(x0, x1, t) + bend;
+  const z = THREE.MathUtils.lerp(z0, z1, t);
   const crown = THREE.MathUtils.smoothstep(t, .14, .47);
   const fan = THREE.MathUtils.smoothstep(t, .61, .98);
   const width = spread * (.42 + crown * .34 + fan * .84 + Math.sin(t * 22 + river) * .12);
@@ -207,7 +205,7 @@ function buildSpray(height: SampleHeight, clock: Clock) {
   return mist;
 }
 
-export function shelfTreeGeometry(distant = false) {
+function shelfTreeGeometry(distant = false) {
   const positions: number[] = [], indices: number[] = [], colors: number[] = [], uv: number[] = [];
   const add = (x: number, y: number, z: number, r: number, g: number, b: number) => {
     positions.push(x, y, z);
@@ -355,7 +353,7 @@ export function buildFoothillTreeGeometry(distant = false) {
   return tree;
 }
 
-function buildCliffCanopy(height: SampleHeight, basinHeight: SampleHeight, forestGeometry: THREE.BufferGeometry) {
+function buildCliffCanopy(height: SampleHeight, basinHeight: SampleHeight, forestGeometry: THREE.BufferGeometry, cliffs?: THREE.BufferGeometry) {
   const material = new THREE.MeshStandardMaterial({roughness: .89, side: THREE.DoubleSide, vertexColors: true});
   material.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader
@@ -389,7 +387,7 @@ function buildCliffCanopy(height: SampleHeight, basinHeight: SampleHeight, fores
   const geometry = shelfTreeGeometry();
   const distantGeometry = shelfTreeGeometry(true);
   const cliffSamples = [61,61,32,32,16,16,16], rimSamples = 176;
-  const capacity = rimSamples + 2*cliffSamples.reduce((total,count)=>total+count,0);
+  const capacity = (cliffs ? skyPlantCount.palms : 0) + rimSamples + 2*cliffSamples.reduce((total,count)=>total+count,0);
   const canopy = new THREE.InstancedMesh(geometry,material,capacity);
   const distantCanopy = new THREE.InstancedMesh(distantGeometry,material,capacity);
   distantCanopy.name = 'DistantWaterfallCliffCanopy';
@@ -445,7 +443,7 @@ function buildCliffCanopy(height: SampleHeight, basinHeight: SampleHeight, fores
   slopeForest.name = 'FoothillForest';
   const slopes = ['#739e8d','#9cb86c','#aeb692','#78a594','#c5cd98'].map(tint=>new THREE.Color(tint));
   const sectorCount = 8, samplesPerSector = 42;
-  const trees = new THREE.InstancedMesh(forestGeometry,material,sectorCount*samplesPerSector);
+  const trees = new THREE.InstancedMesh(forestGeometry,material,(cliffs ? skyPlantCount.trees : 0)+sectorCount*samplesPerSector);
   trees.name = 'FoothillTrees';
   let placed = 0;
   for (let sector=0;sector<sectorCount;sector++) {
@@ -470,7 +468,8 @@ function buildCliffCanopy(height: SampleHeight, basinHeight: SampleHeight, fores
     }
   }
   trees.count = placed;
-  const distantTrees = new THREE.InstancedMesh(buildFoothillTreeGeometry(true), material, placed);
+  if (cliffs) plantSkyGrove(cliffs,trees,canopy);
+  const distantTrees = new THREE.InstancedMesh(buildFoothillTreeGeometry(true), material, trees.count);
   distantTrees.name = 'DistantFoothillTrees';
   distantTrees.count = 0;
   distantTrees.frustumCulled = false; // Shares the conservative bounds and selection of FoothillTrees.
@@ -485,7 +484,7 @@ function buildCliffCanopy(height: SampleHeight, basinHeight: SampleHeight, fores
 
 export function buildMountainWater(
   ground: THREE.BufferGeometry, clock: Clock, basinHeight: SampleHeight,
-  foothill = buildFoothillTreeGeometry(),
+  foothill = buildFoothillTreeGeometry(), cliffs?: THREE.BufferGeometry,
 ) {
   const height = mountainSampler(ground);
   const falls = new THREE.Group();
@@ -501,7 +500,7 @@ export function buildMountainWater(
   const fork=buildWaterSurface(forkHeight,clock,false,RIVER_FORKS,ripples);
   const banks=buildWaterSurface(forkHeight,clock,true,RIVER_FORKS);
   fork.name='NorthForkRiver';banks.name='NorthForkBanks';
-  const forest = buildCliffCanopy(height,basinHeight,foothill);
+  const forest = buildCliffCanopy(height,basinHeight,foothill,cliffs);
   falls.add(forest.root,buildWaterSurface(height,clock,true,courses),
     buildWaterSurface(height,clock,false,courses),buildSpray(height,clock),banks,fork);
   const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, .68);

@@ -6,7 +6,7 @@ import {createTrailNeighborhood} from './trail-neighborhood';
 import {buildMountainWater} from './mountain-water';
 import {buildCanopySprings} from './canopy-springs';
 import {buildSpringCascade} from './spring-cascade';
-import {buildSkyGardens} from './sky-gardens';
+import {buildSkyGardens,prepareSkyGardens} from './sky-gardens';
 import {buildGlassFanFerns} from './glass-fan-ferns';
 import {createCanopyGrazers,type GrazerObstacle} from './canopy-grazer';
 import {buildForestLight,forestBounceFragment,forestBounceVertex} from './forest-light';
@@ -959,7 +959,7 @@ export function buildAlienBiome(
 
   let springs: ReturnType<typeof buildCanopySprings> | undefined;
   let rivers: ReturnType<typeof buildMountainWater> | undefined;
-  let skyGardens: ReturnType<typeof buildSkyGardens> | undefined;
+  let skyGardens = prepared?.skyGardens;
   let wildlife: ((time: number, player: THREE.Vector3 | undefined, dt: number, reveal: number) => void) | undefined;
   const biomeColliders = [...colliders];
   const ferns = buildGlassFanFerns(height,clock,fernVisitor,woodMaterial,returnWave,livingSignal,prepared?.ferns);
@@ -971,7 +971,8 @@ export function buildAlienBiome(
   // the original scene order. Exploration still waits for every group.
   const stages = [
     () => {
-      rivers = buildMountainWater(mountain,clock,height,prepared?.foothill);
+      skyGardens ??= prepareSkyGardens();
+      rivers = buildMountainWater(mountain,clock,height,prepared?.foothill,skyGardens.cliffs);
       sightline.attachForInspection(rivers.canopyMaterial);
       root.add(rivers.root);
     },
@@ -979,7 +980,7 @@ export function buildAlienBiome(
       springs = buildCanopySprings(clock,height,forest,livingSignal);
       root.add(springs.root);
     },
-    () => { skyGardens=buildSkyGardens(clock,parent.userData.stoneMap as THREE.Texture|undefined,prepared?.skyGardens); root.add(skyGardens); },
+    () => root.add(buildSkyGardens(clock,parent.userData.stoneMap as THREE.Texture|undefined,skyGardens)),
     () => root.add(ferns.root),
     ...ferns.stages,
     () => root.add(buildForestLight(height,clock)),
@@ -1056,7 +1057,6 @@ export function buildAlienBiome(
     update, stages, colliders: biomeColliders, sightline,
     prepareView(camera: THREE.Camera, adaptDetail: boolean, arrivalRasterHeight?: number) {
       rivers?.prepareView(camera,arrivalRasterHeight);
-      skyGardens?.prepareView(camera);
       eye.setFromMatrixPosition(camera.matrixWorld);
       root.worldToLocal(eye);
       const zoom = Math.max(1, camera.projectionMatrix.elements[5] / 2.1);

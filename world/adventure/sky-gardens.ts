@@ -1,7 +1,5 @@
 import * as THREE from 'three';
-import {shelfTreeGeometry} from './mountain-water';
 import {skyGardenDawnStart} from './sky-garden-dawn';
-import {createForestVisibility} from './forest-visibility';
 
 type Crag = {
   x: number; y: number; z: number; width: number; depth: number; drop: number; seed: number; spring?: 1 | 2 | 4;
@@ -183,7 +181,8 @@ function rockMaterial(scan?: THREE.Texture) {
       float grain=dot(scanColor,vec3(.25,.6,.15));
       diffuseColor.rgb*=mix(vec3(.37),scanColor*2.7,.74);
       float moss=smoothstep(.68,.97,vSkyLedge+grain*.22+.07*fold);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.30,.064)*grain*2.3,moss*.76);`:''}
+      vec3 patina=mix(vec3(.028,.108,.065),vec3(.167,.296,.065),smoothstep(.14,.65,grain+.16*fold));
+      diffuseColor.rgb=mix(diffuseColor.rgb,patina*grain*2.32,moss*.85);`:''}
     `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
       vec3 cut=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
       normal=normalize(mix(normal,cut,.52));
@@ -194,21 +193,22 @@ function rockMaterial(scan?: THREE.Texture) {
   return material;
 }
 
-function makeGrove(cliffs: THREE.BufferGeometry) {
-  const planting=new THREE.InstancedMesh(shelfTreeGeometry(),new THREE.MeshStandardMaterial({
-    vertexColors:true,side:THREE.DoubleSide,roughness:.88,emissive:'#173421',emissiveIntensity:.09,
-  }),crags.length*15+12);
-  planting.name='SkyGardenCanopy';
+// Share the foothill forest's geometry, materials and screen-space detail.
+const crowns=3, understory=12, bridgePalms=12;
+export const skyPlantCount={trees:crags.length*crowns,palms:crags.length*understory+bridgePalms};
+export function plantSkyGrove(cliffs:THREE.BufferGeometry, trees:THREE.InstancedMesh, palms:THREE.InstancedMesh) {
   const pose=new THREE.Object3D(), tint=new THREE.Color();
-  const moss=new THREE.Color('#586e2d'), forest=new THREE.Color('#193f32');
-  let index=0;
-  function plant(x:number,y:number,z:number,size:number,phase:number){
-    pose.position.set(x,y,z);
+  const sun=new THREE.Color('#faba76'), shade=new THREE.Color('#589793');
+  const moss=new THREE.Color('#7e993f'), forest=new THREE.Color('#1a533d');
+  function plant(base:THREE.Vector3,size:number,phase:number,tree=false){
+    const target=tree ? trees : palms;
+    pose.position.copy(base);
     pose.rotation.set(.13*Math.sin(phase),phase,.14*Math.cos(phase));
-    pose.scale.set(size,size*(.8+.20*Math.sin(phase*3)),size*.93);
+    pose.scale.set(size,size*(.89+.20*Math.sin(phase*3)),size*.93);
     pose.updateMatrix();
-    planting.setMatrixAt(index,pose.matrix);
-    planting.setColorAt(index++,tint.copy(forest).lerp(moss,.14+.62*(.5+.5*Math.cos(phase*4))));
+    target.setMatrixAt(target.count,pose.matrix);
+    const warm=.5+.5*Math.cos(phase*4);
+    target.setColorAt(target.count++,tint.copy(tree?shade:forest).lerp(tree?sun:moss,warm));
   }
   // Root each tree on a radial edge of the actual canopy surface. The
   // prepared mesh is also available when loading from the offline snapshot.
@@ -217,26 +217,24 @@ function makeGrove(cliffs: THREE.BufferGeometry) {
   let start=0;
   for(const [n,crag] of crags.entries()){
     const divisions=ringDivisions(crag), stride=divisions+1;
-    for(let i=0;i<15;i++){
-      const a=i*2.39996+crag.seed, hero=i<3;
+    for(let i=0;i<crowns+understory;i++){
+      const a=i*2.39996+crag.seed, hero=i<crowns;
       const column=Math.round((a/(Math.PI*2)%1)*divisions);
       const at=start+(hero ? 0 : stride)+column;
       base.fromBufferAttribute(rock,at).lerp(outer.fromBufferAttribute(rock,at+stride),
-        hero ? .62+.18*Math.sin(a) : .40+.36*Math.cos(a*3.7));
+        hero ? .72+.19*Math.sin(a) : .50+.43*Math.cos(a*3.7));
       const size=hero
-        ? Math.min(crag.width*.54,(n<2 ? 6.2 : 4.7)+1.32*Math.sin(i*9+crag.seed))
-        : (n<2 ? 1.67 : 1.28)+.54*Math.sin(i*9+crag.seed);
-      plant(base.x,base.y,base.z,size,a);
+        ? Math.min(crag.width*.42,(n<2 ? 5.6 : 4.1)+1.30*Math.sin(i*9+crag.seed))
+        : (n<2 ? 2.08 : 1.44)+.71*Math.sin(i*9+crag.seed);
+      plant(base,size,a,hero);
     }
     start+=stride*strata.length;
   }
-  for(let i=0;i<12;i++){
-    const row=Math.round((i+.5)/12*saddleSegments);
+  for(let i=0;i<bridgePalms;i++){
+    const row=Math.round((i+.5)/bridgePalms*saddleSegments);
     base.fromBufferAttribute(rock,start+row*saddleStride+(i%2 ? 1 : saddleStride-2));
-    plant(base.x,base.y,base.z,1.16+.72*Math.sin(i*7),i*2.39);
+    plant(base,1.16+.72*Math.sin(i*7),i*2.39);
   }
-  planting.instanceMatrix.needsUpdate=true;
-  return planting;
 }
 
 // Triangular strands anchored to the outer seam. Thicker moss at the
@@ -246,11 +244,11 @@ function addRoot(roots: Surface, rock: Surface, at: number, length: number, phas
   const [x,y,z]=rock.positions.slice(3*at,3*at+3);
   for(let row=0;row<=7;row++){
     const t=row/7, twist=phase+t*4;
-    const radius=(.20+.08*Math.cos(phase*3))*(1-t*.97)+.66*(1-t)**7;
-    const drift=t*(.5*Math.sin(twist)+.83*Math.sin(phase*2));
+    const radius=(.135+.054*Math.cos(phase*3))*(1-t*.90)+.18*(1-t)**7;
+    const drift=t*(1.05*Math.sin(twist)+1.12*Math.sin(phase*2));
     for(let side=0;side<4;side++){
       const a=side*2*Math.PI/3+.33*twist;
-      color.setRGB(.105,.185,.043).multiplyScalar((1.35-.93*t)*(.86+.28*Math.cos(a)));
+      color.setRGB(.043,.105,.044).multiplyScalar((1.35-.93*t)*(.86+.28*Math.cos(a)));
       roots.push(x+drift+Math.cos(a)*radius,y-length*t,
         z+.18+t*.63+Math.sin(a)*radius,color,side/3,t,rock.dawn[at]);
     }
@@ -294,13 +292,15 @@ function fallingWater(geometry: THREE.BufferGeometry, clock: {value:number}) {
         float lane=x+.028*sin(t*13.+x*6.)+.021*sin(x*21.+t*5.);
         float stream=1.-smoothstep(.20,.49,abs(lane-.5));
         float flow=travel*45.-uSkyFallTime*5.8+sin(x*17.);
-        float veils=.5+.5*sin(lane*41.+sin(lane*15.)+sin(flow)*.24);
+        float veils=.5+.5*sin(lane*56.+sin(lane*19.)+sin(flow)*.43);
+        float fringe=.5+.5*sin(lane*127.+2.*sin(lane*33.)+sin(flow*1.7)*.62);
+        float threads=mix(.5,fringe,1.-smoothstep(.008,.04,fwidth(lane)));
         float ropes=.5+.5*cos(lane*15.-.4+1.2*sin(lane*4.));
         float whitewater=smoothstep(.45,.89,.24*veils+.51*ropes+.18*sin(flow)+.23);
         float mist=smoothstep(.23,.92,t)*(1.-smoothstep(.19,.5,abs(x-.5)));
         float tail=1.-smoothstep(.50+.24*ropes,1.,t);
         diffuseColor.rgb*=vec3(.83,1.,1.06)+whitewater*vec3(.84,.48,.36);
-        diffuseColor.a*=tail*(stream*(.19+.28*ropes+.20*veils+.25*whitewater)+.37*mist);
+        diffuseColor.a*=tail*(stream*(.08+.19*ropes+.21*veils+.21*whitewater+.28*threads)+.37*mist);
       `);
   };
   material.forceSinglePass=true;
@@ -330,7 +330,7 @@ export function prepareSkyGardens(): PreparedSkyGardens {
   return {...buildSkyGardenSurfaces(roots), roots:roots.geometry()};
 }
 
-/** Suspended geology sits outside the playable basin and shares the scene light. */
+/** Suspended geology sits above the northern rim and shares the scene light. */
 export function buildSkyGardens(clock:{value:number},scan?:THREE.Texture,prepared = prepareSkyGardens()) {
   const root=new THREE.Group(); root.name='SkyGardens';
   const {cliffs,water,roots}=prepared;
@@ -338,7 +338,6 @@ export function buildSkyGardens(clock:{value:number},scan?:THREE.Texture,prepare
   rock.name='SuspendedCliffs';
   const hangingRoots=new THREE.Mesh(roots,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96}));
   hangingRoots.name='HangingGardenRoots';
-  const planting=makeGrove(cliffs);
-  root.add(rock,planting,hangingRoots,fallingWater(water,clock));
-  return Object.assign(root,{prepareView:createForestVisibility(planting)});
+  root.add(rock,hangingRoots,fallingWater(water,clock));
+  return root;
 }

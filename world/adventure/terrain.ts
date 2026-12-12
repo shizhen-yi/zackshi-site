@@ -9,14 +9,19 @@ export const PLACES = [
  {id:'beacon' as const,x:-4,z:-38,radius:6,label:'归途灯塔',en:'THE RETURN BEACON',number:'04'},
 ];
 export const SPAWN = {x:0,z:20};
+// Spring, mouth, half-width and two bend amplitudes. Resolve each mouth
+// once so the water, valley forks and positional sound agree exactly.
+function stream(id:number,x:number,z:number,endX:number,endZ:number,width:number,bow:number,curl:number) {
+  return [id,x,z,endX+2.5*Math.sin(7.6+id),endZ,width,bow,curl] as const;
+}
 export const MOUNTAIN_STREAMS = [
-  [0, -39, -130, -28, -83, 2.2],
-  [1, 38, -161, 27, -88, 2.9],
-  [2, -76, -151, -47, -99, 2.1],
-  [3, 81, -172, 55, -109, 2.4],
- [4, -97, -95, -71, -65, 2.5],
- [5, 2, -160, -8, -97, 2.45],
- [6, 112, -128, 84, -73, 2.7],
+  stream(0, -41.1, -130.5, -28, -83, 2.2, 0, 2.1),
+  stream(1, 36.2, -157.1, 27, -88, 2.9, -3.6, 2.2),
+  stream(2, -51.2, -111.2, -47, -99, 2.1, -1.5, 1.3),
+  stream(3, 53.1, -145.2, 55, -109, 2.4, 2.1, 2.1),
+  stream(4, -99.1, -99.1, -71, -65, 2.5, .2, -2.2),
+  stream(5, .2, -140.3, -8, -97, 2.45, 1.2, 2),
+  stream(6, 103.9, -99.1, 84, -73, 2.7, 0, 2.1),
 ] as const;
 export const RAINFOREST_GROVES = [
   [-5.4,25,2], [5.4,23,2.2], [-6.0,16,2.4], [6,16,2.3], [-11,14,2.7], [11,9,2.7],
@@ -27,7 +32,7 @@ export const ARRIVAL_SPRING = {x:-5.35,z:17.1,rx:3.72,rz:3.78,level:.34} as cons
 export const NORTH_LAGOON = {x:7.8,z:-38.2,rx:4.95,rz:3.15,level:-.12} as const;
 const northCascade = MOUNTAIN_STREAMS[1];
 export const NORTH_FORK = {
- source: {x:northCascade[3]+Math.sin(7.6+northCascade[0])*2.5,z:northCascade[4]},
+ source: {x:northCascade[3],z:northCascade[4]},
  mouth: {x:9.1,z:-39.8},
 } as const;
 
@@ -43,7 +48,7 @@ export function northForkAt(t: number) {
 
 const westCascade=MOUNTAIN_STREAMS[0];
 const WEST_FORK = {
- source:{x:westCascade[3]+Math.sin(7.6+westCascade[0])*2.5,z:westCascade[4]},
+ source:{x:westCascade[3],z:westCascade[4]},
  mouth:{x:-15.5,z:-25.5},
 } as const;
 export function westForkAt(t:number) {
