@@ -108,11 +108,16 @@ function Wayfinder({frame, target, locale, mission, onOpen}: {
   const angle = objectiveBearing(frame, target, frame.heading) * 180 / Math.PI;
   return <button type="button" className="adv-compass" onClick={event=>onOpen(event.currentTarget)}
     aria-label={locale==="en" ? `Open map · ${target.en}, ${distance} m` : `打开地图 · ${target.label}，${distance} 米`}>
-    <svg viewBox="-22 -22 44 44" aria-hidden="true">
-      <path d="M0-20 20 0 0 20-20 0Z" fill="#0b282ab3" stroke="currentColor" strokeOpacity=".52"/>
+    <svg viewBox="-28 -28 56 56" aria-hidden="true">
+      <circle r="24" fill="#061c21bf" stroke="currentColor" strokeOpacity=".68"/>
+      <g transform={`rotate(${frame.heading*180/Math.PI})`}>
+        <circle r="20.5" fill="none" stroke="#ffebc0" strokeOpacity=".66" pathLength="24" strokeWidth="3" strokeDasharray=".15 .85"/>
+        <path fill="#92ffe2" d="M0-28 3-24 0-20-3-24Z"/>
+      </g>
       <g transform={`rotate(${angle})`}>
-        <path fill="currentColor" d="M0-14 7 9 0 4-7 9Z"/>
-        <path fill="#b17e40" d="M0-14 7 9 0 4Z"/>
+        <path fill="#ffe4a4" d="M0-18 6 11 0 6-6 11Z"/>
+        <path fill="#be8746" d="M0-18 6 11 0 6Z"/>
+        <circle r="2.6" fill="#0a332e" stroke="currentColor"/>
       </g>
     </svg>
     <span className="adv-compass__caption"><strong>{mission}</strong><b>{distance} m</b></span>
@@ -254,7 +259,9 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     if(entryRequest.current)selectEntry(null);
     const candidate=opener??(document.activeElement instanceof HTMLElement?document.activeElement:null);
     if(!candidate?.closest("dialog"))modalOpener.current=candidate;
-    setMapOpen(name==="map");
+    // A remote project is a second native modal. Keep its atlas mounted
+    // underneath so closing the record restores the dial, scroll and focus.
+    if(name!=="project"||live)setMapOpen(name==="map");
     setAboutOpen(name==="about");
     setLiveInspection(name==="project"&&live);
     setProjectOpen(name==="project"?projectId??null:null);
@@ -530,10 +537,17 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   }), [progress, mode, closeAllDialogs]);
   useEffect(()=>{const onKey=(e:KeyboardEvent)=>{
     if(process.env.NODE_ENV==="development"&&(e.defaultPrevented||canvas.current?.hasAttribute("data-intro-preview")))return;
-    const target=e.target instanceof Element?e.target:null;if(e.key==="Escape"){if(mode==="title"&&!projectOpen&&!aboutOpen&&!mapOpen){e.preventDefault();recordVisit("skip-opening");start(true);return;}if(mode==="prologue"){e.preventDefault();closePrologue();return;}if(projectOpen){e.preventDefault();closeDialog("project");return;}if(aboutOpen){e.preventDefault();closeDialog("about");return;}if(mapOpen){e.preventDefault();if(atlasArchive)returnFromAtlasArchive();else closeDialog("map");return;}if(pauseOpen){e.preventDefault();closeDialog("pause");return;}if(mode==="explore"){e.preventDefault();openDialog("pause");return;}}if(target?.closest("input,textarea,select,[contenteditable=true],iframe,a,button"))return;if(mode==="title"&&!entryRequest.current&&!projectOpen&&!aboutOpen&&!mapOpen&&!e.repeat&&(e.code==="Enter"||e.code==="Space")){
+    const target=e.target instanceof Element?e.target:null;if(e.key==="Escape"){if(mode==="title"&&!projectOpen&&!aboutOpen&&!mapOpen){e.preventDefault();recordVisit("skip-opening");start(true);return;}if(mode==="prologue"){e.preventDefault();closePrologue();return;}if(projectOpen){e.preventDefault();closeDialog("project");return;}if(aboutOpen){e.preventDefault();closeDialog("about");return;}if(mapOpen){e.preventDefault();if(atlasArchive)returnFromAtlasArchive();else closeDialog("map");return;}if(pauseOpen){e.preventDefault();closeDialog("pause");return;}if(mode==="explore"){e.preventDefault();openDialog("pause");return;}}
+    const hudButton=target?.closest(".adv-hud button");
+    if(!hudButton&&target?.closest("input,textarea,select,[contenteditable=true],iframe,a,button"))return;
+    if(mode==="title"&&!entryRequest.current&&!projectOpen&&!aboutOpen&&!mapOpen&&!e.repeat&&(e.code==="Enter"||e.code==="Space")){
       if(openingReady){e.preventDefault();openThroughGate(muted);return;}
     }
     if(mode==="explore"&&!mapOpen&&!aboutOpen&&!projectOpen&&!pauseOpen&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+      // After a dialog, Space activates its opener until movement resumes.
+      if(hudButton&&!e.repeat&&/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)){
+        canvas.current?.querySelector("canvas")?.focus({preventScroll:true});
+      }
       if(e.key.toLowerCase()==="m"){e.preventDefault();openMap(true);}
       if(e.key.toLowerCase()==="h"&&!e.repeat){e.preventDefault();setCleanView(current=>!current);}
     }};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[mapOpen,atlasArchive,returnFromAtlasArchive,aboutOpen,projectOpen,pauseOpen,mode,openMap,openDialog,closeDialog,closePrologue,start,recordVisit,openingReady,muted,openThroughGate]);
@@ -618,6 +632,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     openMap(false);
   };
   const storyTarget=ride?.objective??nextObjective(frame,found);
+  const targetWork=projects.find(work=>work.id===storyTarget.id);
   const below=ride&&PLACES.find(p=>p.id===ride.station);
   const waiting=awaitingRider(flight);
   const descending=ride?.phase==="landing"||ride?.phase==="returning";
@@ -631,7 +646,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   const lookoutName=t("双瀑观景台","Twin Falls Lookout");
   const bridgeLanding=ride?.canLandOnBridge||ride?.phase==="landing"&&!below;
   const region=bridgeLanding?lookoutName:below?(isZh?below.label:below.en):t("翡翠星谷","Emerald Star Valley");
-  const overProject=below&&projects.find(project=>project.id===below.id);
+  const localWork=projects.find(work=>work.id===(ride?below:nearest)?.id);
   const radio = fieldCall(locale);
   const signalLine=!found.length&&(firstSignalHeard||inFirstSignalRange(frame));
   const finaleSeen = progress.finaleSeen();
@@ -703,7 +718,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       <header className="adv-hud">
         {ride ? <div className="adv-air" data-phase={ride.phase} data-ending={ride.seconds<=7||undefined}>
           {waiting?<strong>{t("星翎","STARWING")}</strong>:bridge&&!descending?
-            <strong>{t("双瀑悬桥","Twin Falls Bridge")} {ride.canLandOnBridge?t("· 已抵达","· Arrived"):`· ${bridgeDistance} m`}</strong>:descending||below?<strong>{overProject?.name??region}</strong>:
+            <strong>{t("双瀑悬桥","Twin Falls Bridge")} {ride.canLandOnBridge?t("· 已抵达","· Arrived"):`· ${bridgeDistance} m`}</strong>:descending||below?<strong>{localWork?.name??region}</strong>:
             <Wayfinder frame={frame} target={storyTarget} locale={locale} onOpen={opener=>openMap(true,opener)}
               mission={isZh?storyTarget.label:storyTarget.en}/>}
           <small>{waiting?launchHint:ride.phase==="landing"?t("正在降落","Landing"):ride.phase==="returning"?t("正在返航","Returning home"):ride.phase==="turning"?t("谷边气流 · 自动转向","Rim current · Turning back"):`${t("高度","Alt.")} ${ride.altitude} m　 /　${ride.seconds} s`}</small>
@@ -718,6 +733,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
               <span className="adv-kicker">{callStatus}</span>
               <small>{found.length} / 3</small>
             </button>
+            {desktopLive&&targetWork&&<span>{targetWork.name}</span>}
           </div>
           <Wayfinder frame={frame} target={storyTarget} locale={locale} onOpen={opener=>openMap(true,opener)}
             mission={finaleSeen?t("归途灯塔已点亮","THE RETURN BEACON IS LIT"):storyMission(storyTarget,locale)} />
@@ -733,7 +749,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         </div>}
         <nav className="adv-hud__tools">
           <button onClick={event=>openAbout(true,event.currentTarget)}>{t("关于","ABOUT")}</button>
-          <button onClick={event=>openMap(true,event.currentTarget)}>{t("地图","MAP")} <kbd>M</kbd></button>
+          <button onClick={event=>openMap(true,event.currentTarget)}>{desktopLive?t("作品地图","PROJECT MAP"):t("地图","MAP")} <kbd>M</kbd></button>
           <button onClick={toggleMute} aria-label={muted?t("开启声音","Enable sound"):t("静音","Mute")}><AdventureIcon name={muted?"sound-off":"sound-on"}/></button>
           <button className="adv-desktop-pause" onClick={event=>openDialog("pause",event.currentTarget)} aria-label={t("打开暂停菜单","Open pause menu")}><AdventureIcon name="pause"/></button>
         </nav>
@@ -750,7 +766,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         <span><kbd>H</kbd> {t("隐藏界面","Hide UI")}</span>
       </div>):<>
         {nearest&&canInteract&&<button className="adv-nearby" onClick={()=>controls.current?.interact()}>
-          <strong>{isZh?nearest.label:nearest.en}</strong>
+          <strong>{isZh?nearest.label:nearest.en}{desktopLive&&localWork&&` · ${localWork.name}`}</strong>
           <em>{nearest.id!=="beacon" ? t("按 E 查看作品","PRESS E TO INSPECT")
             : found.length===3 ? t("按 E 唤醒归途","PRESS E TO AWAKEN") : t("按 E 查看点亮条件","PRESS E FOR REQUIREMENTS")}</em>
         </button>}
@@ -836,15 +852,15 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         <div className="adv-dialog__head">
           <span className="adv-kicker">{worldHeading}</span>
           <h2 id="adv-map-heading">{t("地图与作品","Atlas & projects")}</h2>
-          <p>{ready?t("拖动指针规划路线，或点击信标直接前往。","Drag the needle to trace a route or click a beacon to travel."):t("地形正在载入，你可以先查看作品。","You can browse projects while the valley loads.")}</p>
+          <p>{ready?t("点击作品试用。拖动指针选站，点击信标前往。","Try a project, turn the dial or click a station to travel."):t("地形正在载入，你可以先查看作品。","You can browse projects while the valley loads.")}</p>
         </div>
       }>
-        <div className="adv-atlas-layout">
-          {mapOpen&&<FieldAtlas trails={trails} initialDestination={storyTarget} archiveOpen={atlasArchive} diagnostics={debug}
-            x={frame.x} z={frame.z} heading={frame.heading} found={found} locale={locale} disabled={!ready}
+        {mapOpen&&<div className="adv-atlas-layout">
+          <FieldAtlas trails={trails} initialDestination={storyTarget} archiveOpen={atlasArchive} diagnostics={debug}
+            x={frame.x} z={frame.z} heading={frame.heading} airborne={atLookout||!!ride&&(!waiting||ride.fromLookout)} found={found} locale={locale} disabled={!ready}
             onTravel={travelFromMap} onTick={()=>controls.current?.atlasTick()}
             onArchive={()=>{recordVisit("archive-open");setAtlasArchive(true);}}
-            onSecret={()=>setSecret(t("你绕了世界一圈，它仍然指向你。","A full turn around the world. The needle still finds you."))}/>}
+            onSecret={()=>setSecret(t("你绕了世界一圈，它仍然指向你。","A full turn around the world. The needle still finds you."))}/>
           {atlasArchive?<section className="adv-atlas-archive" aria-label={t("个人档案","Personal archive")}>
             <div className="adv-atlas-archive__head">
               <span className="adv-kicker">{t("个人档案 / ZACK SHI","PERSONAL ARCHIVE / ZACK SHI")}</span>
@@ -860,23 +876,35 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
               {PLACES.map(p=>{
                 const item=projects.find(x=>x.id===p.id);
                 const foundPlace=discovered(p.id);
+                const purpose={
+                  painbomber:t("给待办设到期提醒","Set a deadline reminder"),
+                  zhiji:t("把一句话拆成日程","Turn a note into a schedule"),
+                  virtualpad:t("用手机当游戏手柄","Use a phone as a gamepad"),
+                  beacon:foundPlace?t("三枚信标已集齐","All three beacons found"):t("找到三枚信标后点亮","Find three beacons to relight it"),
+                }[p.id];
+                const record=<><Image src={item?`/images/projects/${p.id}-relic.webp`:"/images/adventure/finale-beacon-awakened.webp"}
+                  alt="" width={256} height={144}/>
+                  <span>
+                    <small>{p.number}　{item?(isZh?p.label:p.en.replace(/^THE /,"")):t("终章","FINALE")}</small>
+                    <strong>{item?.name??t("归途灯塔","Return Beacon")}</strong>
+                    {purpose}
+                  </span>
+                </>;
                 return <article key={p.id} className={foundPlace?"is-found":"is-locked"}
                   aria-label={`${isZh?p.label:p.en} · ${foundPlace?t("已解锁","Unlocked"):t("尚未发现","Undiscovered")}`}>
-                  <span>{p.number}</span>
-                  <Image className={item?"adv-project-icon":"adv-project-icon adv-project-icon--beacon"}
-                    src={item?.image??`/images/projects/${p.id}-icon.png`} alt="" width={42} height={42}/>
-                  <div><small>{item ? (isZh?p.label:p.en) : t("终章","FINALE")}</small><strong>{item?.name ?? t("归途灯塔","RETURN BEACON")}</strong></div>
-                  {item&&<button className="adv-map-list__view" onClick={event=>openDialog("project",event.currentTarget,p.id)}>
-                    {t("查看作品","VIEW WORK")}
-                  </button>}
-                  <button disabled={!ready} onClick={()=>travelFromMap(p.id)}>{t("前往","TRAVEL")} <AdventureIcon name="external"/></button>
+                  {item ? <button className="adv-map-list__view" aria-label={`${t("查看作品","VIEW WORK")} · ${item.name} · ${purpose}`}
+                    onClick={event=>{event.currentTarget.focus({preventScroll:true});openDialog("project",event.currentTarget,p.id);}}>
+                    {record}
+                  </button> : <div>{record}</div>}
+                  <button className="adv-map-list__travel" disabled={!ready} onClick={()=>travelFromMap(p.id)}
+                    aria-label={isZh?`前往${p.label}`:`TRAVEL TO ${p.en}`}>{t("前往","TRAVEL")} <AdventureIcon name="external"/></button>
                 </article>;
               })}
             </div>
             <BeaconCallLog found={found} callReceived={openingSignal||firstSignalHeard||found.length>0}
               replyReceived={firstSignalHeard} locale={locale} logRef={callLog}/>
           </div>}
-        </div>
+        </div>}
         {secret&&mapOpen&&<p className="adv-atlas-secret" role="status">{secret}</p>}
       </TabletContents>
     </dialog>

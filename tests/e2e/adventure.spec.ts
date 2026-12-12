@@ -113,15 +113,45 @@ test("looking up a project in the atlas and inspecting it at its station have di
   await expect(radioReply).toBeVisible({timeout:12_000});
   const reply = await radioReply.innerText();
   const atlas=await openMap(page);
-  await expect(atlas.getByRole("slider")).toHaveAttribute("aria-valuetext","双界控制台");
+  const atlasSlider=atlas.getByRole("slider");
+  const assertPointerAlignment=async()=>{
+    await expect.poll(async()=>atlas.locator(".field-atlas__svg").evaluate(svg=>{
+      const pointer=svg.querySelector<SVGGElement>(".atlas-pointer");
+      const selected=svg.parentElement?.querySelector<HTMLElement>(".atlas-marker.is-selected");
+      const pointerMatrix=pointer?.getScreenCTM(), svgRect=svg.getBoundingClientRect(), markerRect=selected?.getBoundingClientRect();
+      if(!pointerMatrix||!markerRect)return false;
+      const center=new DOMPoint(50,50).matrixTransform(pointerMatrix);
+      const tip=new DOMPoint(50,10).matrixTransform(pointerMatrix);
+      const svgCenter={x:svgRect.left+svgRect.width/2,y:svgRect.top+svgRect.height/2};
+      const markerCenter={x:markerRect.left+markerRect.width/2,y:markerRect.top+markerRect.height/2};
+      // The needle extends past the marker to the rim. Compare the bearings.
+      const bearing=(point:{x:number;y:number})=>Math.atan2(point.y-center.y,point.x-center.x);
+      return Math.hypot(center.x-svgCenter.x,center.y-svgCenter.y)<1 &&
+        Math.cos(bearing(tip)-bearing(markerCenter))>Math.cos(Math.PI/180);
+    }),{timeout:1_000,intervals:[50,100,200]}).toBe(true);
+  };
+  await expect(atlasSlider).toHaveAttribute("aria-valuetext","双界控制台");
+  await assertPointerAlignment();
+  await atlasSlider.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(atlasSlider).toHaveAttribute("aria-valuetext","记忆档案馆");
+  await assertPointerAlignment();
   const entry=atlas.locator(".adv-map-list article").filter({hasText:"VirtualPad"});
-  await entry.getByRole("button",{name:"查看作品"}).click();
+  const viewButton=entry.getByRole("button",{name:"查看作品"});
+  await viewButton.click();
   const archive=page.locator("dialog.adv-dialog--project");
   await expect(archive.getByRole("link",{name:"打开项目"})).toHaveAttribute("href",/VirtualPad$/);
   await expect(archive.locator(".adv-inspection__stage")).toHaveCount(0);
   await expect(archive.locator(".adv-story-fragment")).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await expect(archive).toBeHidden();
+  await expect(atlas).toBeVisible();
+  await expect(atlasSlider).toHaveAttribute("aria-valuetext","记忆档案馆");
+  await expect(viewButton).toBeFocused();
   await expect(page.locator(".adv-progress small")).toHaveText(/0 \/ 3/);
+  await page.keyboard.press("Escape");
+  await expect(atlas).toBeHidden();
+  await expect(page.locator(".adv-hud")).toBeVisible();
 
   await travelToMarker(page,2,/双界控制台/);
   await page.keyboard.press("e");
@@ -763,11 +793,24 @@ test("Starwing W plus Shift crosses the falls, lands on the lookout and returns 
   await expect(help).toContainText("返回谷底");
   await expect(help.getByText("E",{exact:true})).toHaveCount(0);
   await page.keyboard.press("Escape");
-  const [,height,center]=await readPosition();
+  const [x,height,center]=await readPosition();
   expect(height).toBeCloseTo(72);
+  const map=await openMap(page);
+  await expect(map.locator(".field-atlas__kicker")).toContainText("图外航线");
+  await expect(map.getByRole("slider")).toHaveAttribute("aria-valuetext","记忆档案馆");
+  // The line from the rim must keep the real approach from the lookout.
+  const bearing=await map.locator(".atlas-player").evaluate(player=>{
+    const toChart=(player as SVGGElement).transform.baseVal.getItem(0).matrix;
+    const marker=player.closest(".field-atlas")!.querySelector<HTMLElement>(".atlas-marker.is-selected")!;
+    return Math.atan2(parseFloat(marker.style.top)-toChart.f,parseFloat(marker.style.left)-toChart.e);
+  });
+  expect(bearing).toBeCloseTo(Math.atan2(-24-center,22-x),3);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".adv-hud__tools").getByRole("button",{name:/地图/})).toBeFocused();
   await page.keyboard.down("w");
   try { await expect.poll(async()=>(await readPosition())[2]).toBeGreaterThan(center+3); }
   finally { await page.keyboard.up("w"); }
+  await expect(canvas).toBeFocused();
   await page.keyboard.press("Space");
   await expect.poll(async()=>(await readPosition())[1],{intervals:[40]}).toBeGreaterThan(height+.3);
   await expect.poll(async()=>(await readPosition())[1]).toBeCloseTo(height);
