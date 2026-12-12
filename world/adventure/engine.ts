@@ -971,7 +971,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   if(!inspection?.update(dt,host.clientWidth,host.clientHeight))return;
   const previousCamera=scenePass.camera;
   const labelVisible=stationLabel?.visible;
-  world?.setExplorerSightline();
+  world?.setInspectionSightline(inspection.foliageDepth);
   scenePass.camera=inspection.camera;
   if(stationLabel)stationLabel.visible=false;
   try{

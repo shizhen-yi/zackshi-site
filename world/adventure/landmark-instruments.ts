@@ -10,7 +10,8 @@ export function createInstrumentKit(ground: number, map?: THREE.Texture, normalM
   function masonry(color: string) {
     const material = new THREE.MeshStandardMaterial({
       color, map: map ?? null, normalMap: normalMap ?? null, normalScale: new THREE.Vector2(1.1, 1.1),
-      roughness: .85, metalness: .02, envMapIntensity: .85, emissive: '#2c251d', emissiveIntensity: .5,
+      // Reserve most of the glow for the inlaid signals.
+      roughness: .88, metalness: .02, envMapIntensity: .72, emissive: '#171812', emissiveIntensity: .12,
     });
     applyArchitecturalStone(material, ground, shrineRelief, {tileScale: 0.38, albedoMix: 0.34, grooveGlow: 0.12});
     const dress=material.onBeforeCompile;
@@ -30,9 +31,9 @@ export function createInstrumentKit(ground: number, map?: THREE.Texture, normalM
     return material;
   }
   return {
-    stone: masonry('#cbbda4'), dark: masonry('#9b927e'),
-    bronze: new THREE.MeshStandardMaterial({color: '#816a47', metalness: .62, roughness: .44, envMapIntensity: .55}),
-    teal: new THREE.MeshStandardMaterial({color: '#20443f', emissive: '#43aa99', emissiveIntensity: .55, roughness: .62}),
+    stone: masonry('#918875'), dark: masonry('#4c524b'),
+    bronze: new THREE.MeshStandardMaterial({color: '#765735', metalness: .72, roughness: .34, envMapIntensity: .62}),
+    teal: new THREE.MeshStandardMaterial({color: '#173e39', emissive: '#43aa99', emissiveIntensity: .62, roughness: .58}),
   };
 }
 

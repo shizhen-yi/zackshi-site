@@ -451,7 +451,7 @@ function buildCliffCanopy(height: SampleHeight, basinHeight: SampleHeight, fores
   slopeForest.add(trees,distantTrees,canopy,distantCanopy);
   const visibleTrees = createForestVisibility(trees,distantTrees);
   const visibleCliffs = createForestVisibility(canopy,distantCanopy);
-  return {root:slopeForest, prepareView(camera:THREE.Camera, arrivalRasterHeight=0) {
+  return {root:slopeForest, material, prepareView(camera:THREE.Camera, arrivalRasterHeight=0) {
     visibleTrees(camera,arrivalRasterHeight);
     visibleCliffs(camera,arrivalRasterHeight);
   }};
@@ -496,5 +496,5 @@ export function buildMountainWater(
     nextRipple = (nextRipple + 1) % RIVER_RIPPLE_COUNT;
     return true;
   }
-  return {root: falls, footfall, prepareView:forest.prepareView};
+  return {root: falls, footfall, prepareView:forest.prepareView, canopyMaterial:forest.material};
 }

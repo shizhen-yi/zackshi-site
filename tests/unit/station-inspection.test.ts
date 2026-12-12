@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {describe, expect, it} from 'vitest';
+import {createExplorerSightline} from '../../world/adventure/explorer-sightline';
 import {createStationInspection, type ArchiveStation} from '../../world/adventure/station-inspection';
 import {buildStationInstrument} from '../../world/adventure/legacy-landmarks';
 import {createInstrumentKit} from '../../world/adventure/landmark-instruments';
@@ -20,13 +21,14 @@ describe('station inspection', () => {
     model.position.set(place.x, stationFooting(id, place.x, place.z).top, place.z);
     if (id === 'virtualpad') model.rotation.y = VIRTUALPAD_ENTRY_YAW;
     model.updateMatrixWorld(true);
-    const projected: THREE.Vector3[] = [];
+    const vertices: THREE.Vector3[] = [];
     model.traverse(object => {
       const mesh = object as THREE.Mesh;
       if (!mesh.isMesh || !mesh.geometry.attributes.position) return;
       const position = mesh.geometry.attributes.position;
-      for (let i = 0; i < position.count; i += 1) projected.push(new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).project(shot.camera));
+      for (let i = 0; i < position.count; i += 1) vertices.push(new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld));
     });
+    const projected = vertices.map(point => point.clone().project(shot.camera));
     expect(projected.length).toBeGreaterThan(0);
     const xs = projected.map(point => (point.x + 1) / 2), ys = projected.map(point => (1 - point.y) / 2);
     expect(Math.min(...xs)).toBeGreaterThan(0);
@@ -39,10 +41,37 @@ describe('station inspection', () => {
     expect(shot.update(.05, 1440, 760)).toBe(true);
     expect(shot.camera.aspect).toBe(1440 / 760);
     expect(shot.update(.05, 1440, 760)).toBe(false);
+    const vertex = new THREE.Vector3();
+    for (let step = 0; step < 12; ++step) {
+      shot.rotate(Math.PI / 6);
+      shot.update(.05, 1440, 900);
+      expect(shot.camera.near).toBe(walk.near);
+      const focus = shot.camera.getWorldDirection(vertex).multiplyScalar(shot.foliageDepth).add(shot.camera.position);
+      expect(focus.x).toBeCloseTo(place.x);
+      expect(focus.z).toBeCloseTo(place.z);
+      expect(vertices.every(point => -vertex.copy(point).applyMatrix4(shot.camera.matrixWorldInverse).z > shot.camera.near)).toBe(true);
+    }
     const original = shot.camera.position.clone();
     shot.rotate(.45); expect(shot.update(.05, 1440, 900)).toBe(true);
     expect(shot.camera.position.distanceTo(original)).toBeGreaterThan(2);
     expect(walk.position.toArray()).toEqual([10, 2, 20]);
     expect(walk.view).toBeNull();
+  });
+
+  it('restores foliage after returning from the archive to walking or riding', () => {
+    const sightline = createExplorerSightline();
+    const material = new THREE.MeshStandardMaterial();
+    sightline.attachForInspection(material);
+    const shader = {fragmentShader: THREE.ShaderLib.standard.fragmentShader, uniforms: {}} as Parameters<THREE.Material['onBeforeCompile']>[0];
+    material.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+    const visibility = shader.uniforms.uExplorerVisibility.value as THREE.Vector3;
+    sightline.inspect(14);
+    expect(visibility.toArray()).toEqual([0, 0, 14]);
+    sightline.update(new THREE.PerspectiveCamera(), new THREE.Vector3(0, 0, -3));
+    expect(visibility.toArray()).toEqual([3, 1, 0]);
+    sightline.inspect(10);
+    sightline.update();
+    expect(visibility.toArray()).toEqual([0, 0, 0]);
+    material.dispose();
   });
 });

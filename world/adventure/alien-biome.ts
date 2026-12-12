@@ -910,6 +910,7 @@ export function buildAlienBiome(
     catchReturnWave(flowerMaterial,returnWave,.40);
   }
   const sightline = createExplorerSightline();
+  sightline.attachForInspection(woodMaterial);
   sightline.attach(leafMaterial);
   sightline.attach(flowerMaterial);
   const wood = new THREE.Group(), canopy = new THREE.Group(), flowers = new THREE.Group();
@@ -969,6 +970,7 @@ export function buildAlienBiome(
   const stages = [
     () => {
       rivers = buildMountainWater(mountain,clock,height,prepared?.foothill);
+      sightline.attachForInspection(rivers.canopyMaterial);
       root.add(rivers.root);
     },
     () => {

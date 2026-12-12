@@ -1,14 +1,15 @@
-import {Vector2, Vector3, Vector4, type Camera, type Material} from 'three';
+import {Vector3, Vector4, type Camera, type Material} from 'three';
 
-/** Make room for the explorer through foreground foliage in the walking camera. */
+/** Clear foreground vegetation for the explorer or the active exhibit. */
 export function createExplorerSightline() {
   const segment = {value: new Vector4()};
-  const visibility = {value: new Vector2()};
+  // Walking depth and opacity in xy, inspection cut-off in z. The views are exclusive.
+  const visibility = {value: new Vector3()};
   const lower = new Vector3(), upper = new Vector3();
 
   function update(camera?: Camera, explorer?: Vector3, amount = 1) {
     if (!camera || !explorer || amount <= 0) {
-      visibility.value.set(0, 0);
+      visibility.value.set(0, 0, 0);
       return;
     }
     lower.copy(explorer).y += .40;
@@ -17,17 +18,21 @@ export function createExplorerSightline() {
     upper.applyMatrix4(camera.matrixWorldInverse);
     const depth = -(lower.z + upper.z) * .5;
     if (depth < 2.1 || lower.z >= 0 || upper.z >= 0) {
-      visibility.value.set(0, 0);
+      visibility.value.set(0, 0, 0);
       return;
     }
     // Compare fragments where their sight rays reach the explorer's depth.
     // That makes the clearance independent of camera zoom and render scale.
     const lowerScale = -depth / lower.z, upperScale = -depth / upper.z;
     segment.value.set(lower.x * lowerScale, lower.y * lowerScale, upper.x * upperScale, upper.y * upperScale);
-    visibility.value.set(depth, amount);
+    visibility.value.set(depth, amount, 0);
   }
 
-  function attach(material: Material) {
+  function inspect(depth: number) {
+    visibility.value.set(0, 0, depth);
+  }
+
+  function attach(material: Material, inspectionOnly: boolean) {
     const compile = material.onBeforeCompile, key = material.customProgramCacheKey();
     material.onBeforeCompile = function(shader, renderer) {
       compile.call(this, shader, renderer);
@@ -36,12 +41,13 @@ export function createExplorerSightline() {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
           uniform vec4 uExplorerSegment;
-          uniform vec2 uExplorerVisibility;
+          uniform vec3 uExplorerVisibility;
         `)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
           float explorerDepth = uExplorerVisibility.x;
           float plantDepth = vViewPosition.z;
-          if (plantDepth < explorerDepth - .20 && plantDepth > .02) {
+          if (plantDepth < uExplorerVisibility.z) discard;
+          if (${!inspectionOnly} && plantDepth < explorerDepth - .20 && plantDepth > .02) {
             vec2 onExplorer = -vViewPosition.xy * (explorerDepth / plantDepth);
             vec2 alongBody = uExplorerSegment.zw - uExplorerSegment.xy;
             vec2 fromLegs = onExplorer - uExplorerSegment.xy;
@@ -60,8 +66,12 @@ export function createExplorerSightline() {
           }
         `);
     };
-    material.customProgramCacheKey = () => `${key}-explorer-sightline`;
+    material.customProgramCacheKey = () => `${key}-explorer-sightline-${inspectionOnly}`;
   }
 
-  return {attach, update};
+  return {
+    attach: (material: Material) => attach(material, false),
+    attachForInspection: (material: Material) => attach(material, true),
+    update, inspect,
+  };
 }

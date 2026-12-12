@@ -73,6 +73,7 @@ type Environment = {
   degraded(): boolean;
   setReveal(amount:number, travel?:number): void;
   registerExplorerMaterial(material:THREE.Material): void;
+  setInspectionSightline(depth: number): void;
   setExplorerSightline(camera?: THREE.Camera, explorer?: THREE.Vector3, amount?: number): void;
   setSurveyLight(point:THREE.Vector3|undefined,amount:number,focus?:string):void;
   surveySurfaces():THREE.Mesh[];
@@ -827,6 +828,7 @@ export function buildEnvironment(scene: THREE.Scene,onProgress?:(value:number)=>
       else draw();
     },
     prepareView(camera,adaptDetail,arrivalRasterHeight){if(root.visible)biome?.prepareView(camera,adaptDetail,arrivalRasterHeight);},
+    setInspectionSightline(depth){biome?.sightline.inspect(depth);},
     setExplorerSightline(camera,explorer,amount){biome?.sightline.update(camera,explorer,amount);},
     sendTrailReply,clearTrailReply,waterFootfall(foot,time){return biome?.waterFootfall(foot,time);},pulseBeaconWitness:id=>beacon?.pulseWitness(id),sendReturnSignal:broadcast.send,clearReturnSignal:broadcast.clear,
     update(time,dt,found,cameraPosition,playerPosition,returnLit,temporalViewportHeight){
