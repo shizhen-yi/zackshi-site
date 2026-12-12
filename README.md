@@ -1,12 +1,16 @@
 # 翡翠星谷 · ZACK SHI
 
-翡翠星谷是 [ZACK SHI](https://zackshi.online) 的双语第三人称 3D 个人作品集。这个开发分支以 RC377 为基础，重新设计了桌面入口、探索界面和作品地图，加入了飞龙星翎。下方是开发版画面，线上版本可能不同。
+翡翠星谷是 [ZACK SHI](https://zackshi.online) 的双语第三人称 3D 个人作品集。这个开发分支以 RC377 为基础，重新设计了桌面入口、探索界面和作品地图，加入了曜岩龙「星翎」。下方是开发版画面，线上版本可能不同。
 
 ![翡翠星谷的启程插画](public/images/adventure/starwing-valley.webp)
 
 ## 先看作品，或走进山谷
 
-首页的「查看作品」和「关于与联系」可以直接打开。进入山谷后，按 **Q** 扫描，跟随左上角的金色指针寻找三座作品信标。按 **M** 查看地图、前往站点或直接读作品。在站点按 **E** 检视展品。按 **H** 隐藏或恢复界面。
+从首页的「查看作品」和「关于与联系」可以直接读资料。进入山谷后也能按 **M** 打开地图，选择前往站点或直接查阅。远程查阅不会改变探索进度。
+
+徒步时用 **W / A / S / D** 移动，拖动鼠标环顾。入口处按 **Q** 扫描，跟着蝶群走到岔路口。左上角的指针指向下一座信标，石板上的金色翼纹标出沿路的走法。到站后按 **E** 检视作品。
+
+想观察生物，可以按 **H** 暂时隐藏界面。沿池边走，看泉鱼散开、溪跳蛙跳走。穿过林间小径时留意林角兽，飞过树冠时看看身边的风鳐。
 
 ## 桌面飞行
 
@@ -42,6 +46,8 @@
 | 角色沿斜坡和障碍物移动 | [world/adventure/locomotion.ts](world/adventure/locomotion.ts)、[tests/unit/adventure-locomotion.test.ts](tests/unit/adventure-locomotion.test.ts) |
 | 第三人称镜头避开障碍 | [world/adventure/camera-config.ts](world/adventure/camera-config.ts)、[world/adventure/camera-clearance.ts](world/adventure/camera-clearance.ts) |
 | 骑龙飞行和动作 | [飞行控制](world/adventure/flight.ts)、[龙的骨骼动作](world/adventure/starwing.ts)、[骑姿](world/adventure/riding-pose.ts) |
+| 石路与岔路引导 | [石板](world/adventure/stone-trails.ts)、[翼纹](world/adventure/trail-inlays.ts)、[路径选择](world/adventure/trail-guidance.ts) |
+| 山谷生物 | [林角兽](world/adventure/canopy-grazer.ts)、[风鳐](world/adventure/sky-rays.ts)、[河岸生物](world/adventure/river-wildlife.ts)、[泉鱼](world/adventure/spring-fish.ts) |
 | 地图上的路线和净空 | [world/adventure/journey.ts](world/adventure/journey.ts)、[tests/unit/journey.test.ts](tests/unit/journey.test.ts) |
 | 进度保存与信标发现 | [world/state/progress.ts](world/state/progress.ts)、[tests/unit/progress.test.ts](tests/unit/progress.test.ts) |
 | 首屏分批编译与纹理队列 | [world/adventure/compile-scene.ts](world/adventure/compile-scene.ts)、[world/adventure/texture-upload-queue.ts](world/adventure/texture-upload-queue.ts) |
