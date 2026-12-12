@@ -282,6 +282,7 @@ for (const locale of ["zh", "en"] as const) {
     );
     await expect(callLog.locator('[data-record="painbomber"] dd')).toHaveText(story.painbomber.call);
     await expect(callLog.locator('[data-record="zhiji"]')).toHaveAttribute("data-recovered", "false");
+    await expect(callLog.locator("blockquote")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(logTrigger).toBeFocused();
     await discoverProject(page, 1, /记忆档案馆|THE MEMORY ARCHIVE/, /zhiji-public/i, 2, story.zhiji.clue, story.zhiji.call);
@@ -297,13 +298,15 @@ for (const locale of ["zh", "en"] as const) {
     await dial.press("Enter");
     await expect(returnMap).toBeHidden();
     const nearbyBeacon = page.locator(".adv-nearby").filter({hasText:returnBeacon});
-    await expect(nearbyBeacon.locator("em")).toHaveText(/按 E|PRESS E/, {timeout: 45_000});
+    await expect(nearbyBeacon.locator("em")).toHaveText(/按 E 唤醒归途|PRESS E TO AWAKEN/, {timeout: 45_000});
     await page.keyboard.press("e");
     const relay = page.locator(".adv-beacon-relay");
     await expect(relay.locator('[data-contact="painbomber"]')).toHaveAttribute("data-connected", "true");
     await expect(relay.locator('[data-contact="virtualpad"]')).toHaveAttribute("data-connected", "true");
     const transcript = relay.getByRole("list", {name: locale === "zh" ? "灯塔接入的记录" : "Beacon recordings"});
-    await expect(transcript.locator("li")).toHaveText([story.painbomber.call, story.zhiji.call, story.virtualpad.call]);
+    await expect(transcript.locator("li strong")).toHaveText(["PainBomber", locale === "zh" ? "智记 Zhiji" : "Zhiji", "VirtualPad"]);
+    await expect(transcript.locator("li p")).toHaveText([story.painbomber.call, story.zhiji.call, story.virtualpad.call]);
+    await expect(transcript.locator("li p").last()).toBeVisible();
     const bounds = await relay.boundingBox();
     const viewport = page.viewportSize();
     expect(bounds && viewport && bounds.x >= 0 && bounds.y >= 0
@@ -329,6 +332,8 @@ for (const locale of ["zh", "en"] as const) {
     const connectedCall = locale === "zh" ? "Zack，我听见你了。线路已经接通。下次再进雨林，循着这盏灯回来。" : "Zack, I hear you. The line is open. Follow this light the next time you come through the rainforest.";
     await expect(finale.locator(".adv-finale__signal").nth(0)).toContainText(restoredCall);
     await expect(finale.locator(".adv-finale__signal").nth(1)).toHaveText(connectedCall);
+    const signature = locale === "zh" ? "师贞祎 · AI Product Manager" : "Zack Shi · AI Product Manager";
+    await expect(finale.locator("figcaption")).toContainText(signature);
     await expect(finale.getByRole("link", {name: /GitHub/i})).toBeVisible();
     await expect(finale).toHaveCSS("opacity", "1");
     const layout = await finale.evaluate(panel => {
@@ -358,12 +363,27 @@ for (const locale of ["zh", "en"] as const) {
     await finale.getByRole("button", {name: /返回大陆|RETURN TO THE LAND/}).click();
     await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout: 15_000});
     await expect(page.locator(".adv-progress small")).toHaveText(/3 \/ 3/);
+    await expect(nearbyBeacon.locator("em")).toHaveText(/按 E 重播终章|PRESS E TO REPLAY THE FINALE/);
+    const read = page.getByRole("button",{name:/重读灯塔回信|READ THE BEACON LETTER/});
+    await read.press("Enter");
+    await expect(callLog.locator("summary")).toBeFocused();
+    await expect(callLog.locator("blockquote")).toHaveText(connectedCall);
+    await expect(callLog.locator("figcaption")).toContainText(signature);
+    await page.keyboard.press("Escape");
+    await expect(read).toBeFocused();
 
     await page.reload({waitUntil: "domcontentloaded"});
     await skipMetalOpening(page);
     await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout: 45_000});
     await expect(page.locator(".adv-progress small")).toHaveText(/3 \/ 3/);
     const persistedMap = await openMap(page);
+    const letter = persistedMap.getByRole("button",{name:/重读灯塔回信|READ THE BEACON LETTER/});
+    await letter.click();
+    await expect(callLog.locator("blockquote")).toHaveText(connectedCall);
+    await expect(callLog.locator("blockquote")).toBeInViewport({ratio:1});
+    await expect(callLog.locator("summary")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(letter).toBeVisible();
     const persistedProject = persistedMap.locator(".adv-map-list article").filter({hasText: /PainBomber|回声之环/});
     await persistedProject.getByRole("button", {name: /查看作品|VIEW WORK/}).click();
     const persistedDialog = page.locator("dialog.adv-dialog--project");

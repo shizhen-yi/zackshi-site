@@ -21,14 +21,14 @@ import {isQualityMode,type QualityMode} from "@/world/adventure/quality";
 import type {AdventureControls, AdventureFrame, FlightStatus, InstrumentReading} from "@/world/adventure/types";
 import {AdventureIcon, StarwingMark} from "./AdventureIcons";
 import {ArchiveInspection, ProjectRecord} from "./ArchiveInspection";
-import {BeaconCallLog, BeaconFieldTransmission, BeaconRelay} from "./BeaconStoryFragment";
+import {BeaconCallLog, BeaconFieldTransmission, BeaconLetter, BeaconRelay} from "./BeaconStoryFragment";
 import {TextParallaxHero} from "./TextParallaxHero";
 import {TravelerSeal} from "./TravelerSeal";
 import {ShrineDivider, ShrineFrame} from "./ShrineFrame";
 import {recordedSound} from "@/world/adventure/sound-assets";
 import {prepareEntryAudioOutput} from "@/world/adventure/entry-audio-output";
 import {preloadIntroRecordings} from "@/world/adventure/intro-recordings";
-import {completeBeaconCall,inFirstSignalRange,reassembledBeaconCall,storyMission,fieldCall} from "@/world/adventure/beacon-story";
+import {inFirstSignalRange,reassembledBeaconCall,storyMission,fieldCall} from "@/world/adventure/beacon-story";
 import "./adventure.css";
 import "./beacon-story.css";
 import "./expedition.css";
@@ -105,6 +105,11 @@ function TravelControls({flight, station, atLookout, launchHint, returnLabel, gu
     )}</ul>
     <p>{tip}</p>
   </div>;
+}
+
+function revealCallLog(panel: HTMLDetailsElement) {
+  panel.open = true;
+  panel.querySelector("summary")?.focus();
 }
 
 function Wayfinder({frame, target, locale, mission, onOpen, navigate}: {
@@ -319,6 +324,10 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   };
   const openCallLog = (opener: HTMLElement) => {
     recordVisit("journal-open");
+    if (mapOpen && callLog.current) {
+      revealCallLog(callLog.current);
+      return;
+    }
     callLogRequested.current = true;
     openMap(opener);
   };
@@ -632,9 +641,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     const panel = callLog.current;
     if (!mapOpen || atlasArchive || !callLogRequested.current || !panel) return;
     callLogRequested.current = false;
-    panel.open = true;
-    panel.querySelector("summary")?.focus({preventScroll: true});
-    panel.scrollIntoView({block: "nearest"});
+    revealCallLog(panel);
   }, [mapOpen, atlasArchive]);
   useEffect(()=>{controls.current?.setPaused(mapOpen||aboutOpen||!!projectOpen||pauseOpen||mode==="text");},[mapOpen,aboutOpen,projectOpen,pauseOpen,mode]);
   const anyDialogOpen=mapOpen||aboutOpen||!!projectOpen||pauseOpen; const hadDialogOpen=useRef(false);
@@ -729,8 +736,8 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   const localWork=projects.find(work=>work.id===(ride?below:nearest)?.id);
   const radio = fieldCall(locale);
   const signalLine=!found.length&&!canInteract&&(firstSignalHeard||inFirstSignalRange(frame));
-  const finaleSeen = progress.finaleSeen();
-  const callStatus = finaleSeen ? t("通联已恢复", "CONTACT RESTORED")
+  const finaleSeen = found.length===productIds.length && progress.finaleSeen();
+  const callStatus = finaleSeen ? t("重读灯塔回信", "READ THE BEACON LETTER")
     : storyTarget.id === "beacon" ? t("等待灯塔接通", "BEACON STANDING BY")
     : found.length || firstSignalHeard ? t("正在追踪信号", "TRACKING THE CALL")
     : t("失联呼叫", "LOST CALL");
@@ -792,7 +799,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       />
       <div className="adv-text-fallback__body adv-fallback-content" data-ready={hydrated||undefined}>{archive}</div>
     </section>}
-    {mode==="transition"&&<BeaconRelay connected={relayCount} locale={locale}/>}
+    {mode==="transition"&&<BeaconRelay connected={relayCount} locale={locale} projects={projects}/>}
     {mode==="explore"&&<>
       <header className="adv-hud">
         {ride ? <div className="adv-air" data-phase={ride.phase} data-guided={ride.guided||undefined} data-ending={ride.seconds<=7||undefined}>
@@ -806,16 +813,17 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
           <span className="adv-kicker">{lookoutName}　·　{LOOKOUT.y} m</span>
           <p className="adv-storyline">{t(`金针指向${destination}。呼唤星翎后按 Q 出发。`,`The gold needle points to ${destination}. Call Starwing, then press Q.`)}</p>
         </div>:<div className="adv-hud__mission">
-          <div className="adv-progress" role="status" aria-live="polite" aria-atomic="true">
+          <div className="adv-progress" data-complete={finaleSeen||undefined} role="status" aria-live="polite" aria-atomic="true">
             <button className="adv-call-trigger" type="button" onClick={event=>openCallLog(event.currentTarget)}
-              aria-label={t("查看灯塔通联记录", "Open beacon call log")}>
+              aria-label={finaleSeen?callStatus:t("查看灯塔通联记录", "Open beacon call log")}>
+              {finaleSeen&&<StarwingMark/>}
               <span className="adv-kicker">{callStatus}</span>
               <small>{found.length} / 3</small>
             </button>
             {desktopLive&&targetWork&&<span>{targetWork.name}</span>}
           </div>
-          <Wayfinder frame={frame} target={storyTarget} locale={locale} navigate={navigate} onOpen={openMap}
-            mission={finaleSeen?t("归途灯塔已点亮","THE RETURN BEACON IS LIT"):storyMission(storyTarget,locale)} />
+          {!finaleSeen&&<Wayfinder frame={frame} target={storyTarget} locale={locale} navigate={navigate} onOpen={openMap}
+            mission={storyMission(storyTarget,locale)} />}
           {signalLine&&<p key={String(firstSignalHeard)} className="adv-storyline adv-storyline--signal" role="status" data-state={firstSignalHeard?"received":"waiting"}>
             {firstSignalHeard ? radio.reply : <>
               <span>{openingSignal ? radio.incoming : radio.lostBeacon}</span>
@@ -855,6 +863,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         {nearest&&canInteract&&<button className="adv-nearby" onClick={()=>controls.current?.interact()}>
           <strong>{isZh?nearest.label:nearest.en}{desktopLive&&localWork&&` · ${localWork.name}`}</strong>
           <em>{nearest.id!=="beacon" ? t("按 E 查看作品","PRESS E TO INSPECT")
+            : finaleSeen ? t("按 E 重播终章","PRESS E TO REPLAY THE FINALE")
             : found.length===3 ? t("按 E 唤醒归途","PRESS E TO AWAKEN") : t("按 E 查看点亮条件","PRESS E FOR REQUIREMENTS")}</em>
         </button>}
         <div className="adv-controls">
@@ -865,10 +874,13 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         </div>
         <div className="adv-touch"><div className="adv-stick" onPointerDown={joystickDown} onPointerMove={joystickMove} onPointerUp={joystickUp} onPointerCancel={joystickUp}><span className="adv-stick__thumb">·</span></div><div className="adv-touch__buttons"><button aria-label={t("扫描","SCAN")} onClick={()=>controls.current?.scan()}><AdventureIcon name="scan"/><small>{t("扫描","SCAN")}</small></button><button aria-label={t("跳跃","JUMP")} onClick={()=>controls.current?.jump()}><AdventureIcon name="jump"/><small>{t("跳跃","JUMP")}</small></button><button aria-label={t("奔跑","RUN")} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);controls.current?.setRunning(true);}} onPointerUp={()=>controls.current?.setRunning(false)} onPointerCancel={()=>controls.current?.setRunning(false)}><AdventureIcon name="run"/><small>{t("奔跑","RUN")}</small></button><button aria-label={t("交互","USE")} onClick={()=>controls.current?.interact()}>E<small>{t("使用","USE")}</small></button></div><button className="adv-touch__pause" onClick={event=>openDialog("pause",event.currentTarget)} aria-label={t("打开暂停菜单","Open pause menu")}><AdventureIcon name="pause"/></button></div></>}{secret&&!mapOpen&&<div className="adv-secret" role="status">{secret}</div>}</>}
     {mode==="finale"&&<section className="adv-finale" aria-labelledby="adv-last-call">
-      <ShrineFrame variant="finale" />
       <div className="adv-finale__content">
         <header>
-          <span className="adv-kicker">{t("北岸灯塔　/　通联已恢复","BEACON　/　CONNECTED")}</span>
+          <div className="adv-letterhead">
+            <StarwingMark/>
+            <span className="adv-kicker">{t("北岸灯塔的回信","A LETTER FROM THE BEACON")}</span>
+            {desktopLive&&<span><kbd>H</kbd> {t("隐藏界面","Hide UI")}</span>}
+          </div>
           <h2 id="adv-last-call" ref={finaleHeading} tabIndex={-1}>{t("世界的另一端，还是我","THE OTHER SIDE OF THE WORLD, STILL ME")}</h2>
           <p>{radio.ending}</p>
         </header>
@@ -878,7 +890,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
             <summary>{t("三段通话记录","Three recordings")}</summary>
             <p className="adv-finale__signal">{reassembledBeaconCall(locale)}</p>
           </details>
-          <blockquote className="adv-finale__signal">{completeBeaconCall(locale)}</blockquote>
+          <BeaconLetter locale={locale}/>
         </div>
         <div className="adv-finale__actions">
           <button className="adv-button adv-button--primary" onClick={returnToLand}>{t("返回大陆","RETURN TO THE LAND")}</button>
@@ -977,7 +989,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
                   painbomber:t("给待办设到期提醒","Set a deadline reminder"),
                   zhiji:t("把一句话拆成日程","Turn a note into a schedule"),
                   virtualpad:t("用手机当游戏手柄","Use a phone as a gamepad"),
-                  beacon:foundPlace?t("三枚信标已集齐","All three beacons found"):t("找到三枚信标后点亮","Find three beacons to relight it"),
+                  beacon:finaleSeen?callStatus:foundPlace?t("三枚信标已集齐","All three beacons found"):t("找到三枚信标后点亮","Find three beacons to relight it"),
                 }[p.id];
                 const record=<><Image src={item?`/images/projects/${p.id}-relic.webp`:"/images/adventure/finale-beacon-awakened.webp"}
                   alt="" width={256} height={144}/>
@@ -992,14 +1004,15 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
                   {item ? <button className="adv-map-list__view" aria-label={`${t("查看作品","VIEW WORK")} · ${item.name} · ${purpose}`}
                     onClick={event=>openDialog("project",event.currentTarget,p.id)}>
                     {record}
-                  </button> : <div>{record}</div>}
+                  </button> : finaleSeen ? <button className="adv-map-list__view" aria-label={callStatus}
+                    onClick={event=>openCallLog(event.currentTarget)}>{record}</button> : <div>{record}</div>}
                   <button className="adv-map-list__travel" disabled={!ready||descending} onClick={()=>travelFromMap(p.id)}
                     aria-label={isZh?`${travelLabel}${p.label}`:`${flying?"FLY":"TRAVEL"} TO ${p.en}`}>{travelLabel} <AdventureIcon name="external"/></button>
                 </article>;
               })}
             </div>
             <BeaconCallLog found={found} callReceived={openingSignal||firstSignalHeard||found.length>0}
-              replyReceived={firstSignalHeard} locale={locale} logRef={callLog}/>
+              replyReceived={firstSignalHeard} finaleSeen={finaleSeen} locale={locale} logRef={callLog}/>
           </div>}
         </div>}
         {secret&&mapOpen&&<p className="adv-atlas-secret" role="status">{secret}</p>}

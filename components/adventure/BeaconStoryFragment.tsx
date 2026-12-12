@@ -1,5 +1,6 @@
 import type {Ref} from "react";
-import {BEACON_STORIES, beaconStory, fieldCall} from "@/world/adventure/beacon-story";
+import {useTranslations} from "next-intl";
+import {BEACON_STORIES, beaconStory, completeBeaconCall, fieldCall} from "@/world/adventure/beacon-story";
 import {PLACES, type PlaceId} from "@/world/adventure/terrain";
 
 type Props = {id: string; locale: string};
@@ -24,15 +25,16 @@ export function BeaconFieldTransmission({record, destination, locale}: {
   </div>;
 }
 
-export function BeaconContactStrip({connected}: {connected: readonly string[]}) {
-  return <span className="adv-call-contacts" aria-hidden="true">
-    {BEACON_STORIES.map(({id}, index) => <span key={id} data-contact={id}
-      data-connected={connected.includes(id)}>{index + 1}</span>)}
-  </span>;
+export function BeaconLetter({locale}: {locale: string}) {
+  const about = useTranslations("about");
+  return <figure className="adv-letter">
+    <blockquote className="adv-finale__signal">{completeBeaconCall(locale)}</blockquote>
+    <figcaption>{about("signature")}</figcaption>
+  </figure>;
 }
 
-export function BeaconCallLog({found, callReceived, replyReceived, locale, logRef}: {
-  found: readonly string[]; callReceived: boolean; replyReceived: boolean; locale: string; logRef: Ref<HTMLDetailsElement>;
+export function BeaconCallLog({found, callReceived, replyReceived, finaleSeen, locale, logRef}: {
+  found: readonly string[]; callReceived: boolean; replyReceived: boolean; finaleSeen: boolean; locale: string; logRef: Ref<HTMLDetailsElement>;
 }) {
   const language = locale === "en" ? "en" : "zh";
   const en = language === "en";
@@ -40,8 +42,10 @@ export function BeaconCallLog({found, callReceived, replyReceived, locale, logRe
   return <details className="adv-call-log" ref={logRef}>
     <summary>
       <span>{en ? "Beacon call log" : "灯塔通联记录"}</span>
+      <span className="adv-call-log__back">{en ? "Back to projects" : "返回作品"}</span>
       <span>{found.length} / {BEACON_STORIES.length}</span>
     </summary>
+    {finaleSeen && <BeaconLetter locale={locale}/>}
     <dl>
       {callReceived && <div data-record="arrival">
         <dt>{en ? "Incoming call" : "入谷呼叫"}</dt>
@@ -63,21 +67,23 @@ export function BeaconCallLog({found, callReceived, replyReceived, locale, logRe
   </details>;
 }
 
-export function BeaconRelay({connected, locale}: {connected: number; locale: string}) {
+export function BeaconRelay({connected, locale, projects}: {
+  connected: number; locale: string; projects: readonly {id: string; name: string}[];
+}) {
   const language = locale === "en" ? "en" : "zh";
-  const received = BEACON_STORIES.slice(0, connected);
-  const complete = received.length === BEACON_STORIES.length;
+  const complete = connected === BEACON_STORIES.length;
   const status = complete
     ? (language === "en" ? "Transmitting from the beacon…" : "灯塔正在回传……")
     : (language === "en" ? "Connecting the recordings…" : "正在接入三段记录……");
 
   return <div className="adv-beacon-relay" data-connected={connected}>
-    <BeaconContactStrip connected={received.map(({id}) => id)}/>
-    <span className="adv-beacon-relay__status" role="status">{status}</span>
-    {received.length > 0 && <ol className="adv-beacon-relay__transcript" role="list"
-      aria-label={language === "en" ? "Beacon recordings" : "灯塔接入的记录"}>
-      {received.map(story => <li key={story.id} data-relay-line={story.id}>{story[language].call}</li>)}
-    </ol>}
+    <span className="adv-kicker" role="status">{status}</span>
+    <ol role="list" aria-label={language === "en" ? "Beacon recordings" : "灯塔接入的记录"}>
+      {BEACON_STORIES.map((story, i) => <li key={story.id} data-contact={story.id} data-connected={i<connected}>
+        <strong>{projects.find(work=>work.id===story.id)?.name}</strong>
+        <p data-relay-line={story.id}>{story[language].call}</p>
+      </li>)}
+    </ol>
   </div>;
 }
 

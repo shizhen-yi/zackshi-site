@@ -25,6 +25,9 @@
 .adv-hud__mission {max-width:min(49vw,465px);--dial:68px}
 .adv-call-trigger,.adv-compass,.adv-hud__tools,.adv-mount,.adv-mount button,.adv-controls {display:flex;align-items:center}
 .adv-progress {display:flex;align-items:center;gap:10px;padding-left:calc(var(--dial) + 10px);white-space:nowrap}
+.adv-hud .adv-progress[data-complete] {padding:0}
+.adv-progress[data-complete] .adv-call-trigger {min-height:42px;color:var(--gold)}
+.adv-progress[data-complete] .adv-wing {width:38px}
 .adv-progress>span {font:500 14px/1.1 var(--font-ui);padding-left:10px;border-left:1px solid #e9c78880}
 .adv-call-trigger {gap:10px;min-height:26px}
 .adv-call-trigger small {color:#daf1e7;font-size:13px;letter-spacing:.08em}

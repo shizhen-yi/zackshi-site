@@ -1,7 +1,7 @@
 import Image from "next/image";
 
 type ShrineFrameProps = {
-  variant?: "tablet" | "wing" | "finale";
+  variant?: "tablet" | "wing";
   vine?: "bl" | "tr" | "none";
 };
 

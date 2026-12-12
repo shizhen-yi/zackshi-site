@@ -20,7 +20,9 @@
 
 想观察生物，可以按 **H** 暂时隐藏界面。落地后看左侧泉边，按 **Q** 或单击地面。波纹传到林角兽身边时，它会放慢脚步，抬头望向信号来源。沿池边走，看泉鱼散开、溪跳蛙跳走。飞过树冠时再看看身边的风鳐。
 
-在终章按 **H** 可以收起回信看风景，再按 **H** 或 **Esc** 恢复。点击「联系 Zack Shi」可扫码或查看个人经历。从档案打开作品，试用后按 **Esc** 会回到之前读到的位置。
+走访三件作品后，到北岸灯塔按 **E** 接收回信。按 **H** 收起界面看风景，再按 **H** 或 **Esc** 恢复。点击「联系 Zack Shi」可扫码或查看个人经历。从档案打开作品，试用后按 **Esc** 会回到之前读到的位置。
+
+返回大陆后，点左上角「重读灯塔回信」或地图里的灯塔插画就能读信。想再看一次完整终章，到灯塔旁按 **E**。
 
 ## 桌面飞行
 
@@ -89,5 +91,7 @@
 ## English
 
 This development branch of Zack Shi’s bilingual 3D portfolio lets you browse projects from the title screen or explore the rainforest. Press **F** to ride Starwing or return home, **M** for the map and **H** to toggle the interface. After calling Starwing with **F**, press **Q** to fly to Twin Falls and **E** to land. From the lookout, call Starwing again and press **Q** to follow the gold needle to the next undiscovered project or the beacon. You can change course on the map or take over with **WASD**. You can land at any station with **E**, then press **E** again to interact. A discovery counts on touchdown. Flights last up to 42 seconds before automatic recall. Press **Esc** to pause the clock. You can still open the map with **M** and try the projects. Press **Esc** to step back through the menus, or choose a destination to resume flight.
+
+After visiting all three exhibits, press **E** at the north-shore beacon to receive the letter. Back on foot, click **Read the beacon letter** or the beacon illustration on the map to read it again. Press **E** at the beacon to replay the finale.
 
 Run npm ci, copy .env.example to .env.local, then start with npm run dev. Visit /en or /zh. Visit analytics is disabled by default. The repository is source-available for personal study and attributed non-commercial reference. Publishing this site as your own portfolio, commercial use, template resale, and redistribution are prohibited without written permission. Third-party assets keep their original licenses. See [LICENSE](LICENSE).
