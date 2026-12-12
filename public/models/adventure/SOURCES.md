@@ -2,7 +2,7 @@
 
 ## explorer.glb (source: Soldier.glb)
 
-- Local runtime file: `public/models/adventure/explorer.glb`, an unchanged local copy of `Soldier.glb`.
+- Local runtime file: `public/models/adventure/explorer.glb`, repacked from the original `Soldier.glb`.
 - Source: `https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/Soldier.glb`
 - Raw source: `https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/Soldier.glb`
 - The three.js repository and example code are MIT-licensed (`LICENSE.txt`
@@ -10,9 +10,20 @@
   Choonyung**, supplied through Adobe Mixamo, and is covered by Mixamo's asset
   terms rather than by the three.js MIT license. The three.js example itself
   credits the model as “model from mixamo.com”.
-- SHA-256: `dfb230fc1f942f259dd00281a1186953ad602fc5d69067ce63e24b2aa439736b`
-- Size: 2,160,468 bytes (2.06 MiB)
+- Source SHA-256: `dfb230fc1f942f259dd00281a1186953ad602fc5d69067ce63e24b2aa439736b`
+- Source size: 2,160,468 bytes (2.06 MiB)
+- Runtime SHA-256: `3a1e6e1285b75da46ea932692ca5e4d8c5ce9cfa38672aa675e3d497588253e9`
+- Runtime size: 1,496,988 bytes (1.43 MiB)
 - Format: glTF 2.0 binary, Blender glTF exporter 1.2.0
+
+The runtime GLB shares identical texture coordinates across all seven UV
+sets on each mesh. Joint indices and weights use tightly packed buffers.
+The export shares identical animation data and omits redundant binary
+layout metadata. It retains the original images, vertex positions, bone
+hierarchy, and all four clips. The weights of 65 vertices are stored with
+the same normalization that Three.js applied when loading the source.
+The loaded attributes and animation tracks were checked against the source
+in commit `5ada224` with the site's GLTFLoader.
 
 The asset contains a skinned humanoid with a Mixamo-style skeleton. The GLB has 2
 meshes (`vanguard_Mesh`, `vanguard_visor`), 49-joint body skin plus a 2-joint
