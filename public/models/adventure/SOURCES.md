@@ -127,3 +127,6 @@ wings, jaw, head and tail during takeoff and flight, while
 `world/adventure/riding-pose.ts` poses the explorer separately.
 The illustrated cover `public/images/adventure/starwing-valley.webp`
 was created with ImageGen using the design and rendered model as references.
+The About panel and text edition share its full-resolution AVIF rendition
+(`starwing-valley.avif`, 1672 × 941). It was encoded by the Next.js image
+optimizer at quality 75. Both views fall back to the WebP above.

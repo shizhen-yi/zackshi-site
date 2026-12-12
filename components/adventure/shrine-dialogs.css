@@ -66,8 +66,8 @@
 /* The route and the address book share one page. */
 .adv-dialog--about {width:min(882px,calc(100vw - 56px));background:#0a242a}
 .adv-dialog--about[open] .adv-dialog__masthead {padding:0;isolation:isolate}
-.adv-about-panorama {
-  z-index:-1;object-fit:cover;object-position:60% 34%;
+.adv-dialog--about .adv-dialog__masthead::before {
+  z-index:-1;background-position:60% 34%;
   mask-image:linear-gradient(90deg,transparent 3%,#000 68%),linear-gradient(0deg,transparent 0%,#000 30%);
   mask-composite:intersect;
 }

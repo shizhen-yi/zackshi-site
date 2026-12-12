@@ -1028,7 +1028,6 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     <dialog ref={aboutDialog} className="adv-dialog adv-dialog--about" aria-labelledby="adv-about-heading" onCancel={()=>closeDialog("about")}>
       <TabletContents closeLabel={t("关闭关于","Close about")} onClose={()=>closeDialog("about")} heading={
         <div className="adv-about-header">
-          {aboutOpen && <Image className="adv-about-panorama" src="/images/adventure/starwing-valley.webp" alt="" fill sizes="(min-width: 940px) 880px, 94vw"/>}
           <StarwingMark/>
           <div>
             <span className="adv-kicker">{t("ZACK SHI　/　AI 产品经理","AI PRODUCT MANAGER")}</span>

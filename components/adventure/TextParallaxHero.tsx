@@ -1,7 +1,6 @@
 "use client";
 
 import {useEffect, useRef, type RefObject} from "react";
-import Image from "next/image";
 import {useTranslations} from "next-intl";
 import {AdventureIcon, StarwingMark} from "./AdventureIcons";
 import "./text-parallax-hero.css";
@@ -49,8 +48,6 @@ export function TextParallaxHero({
         hero.style.setProperty("--look", `${x}px, ${y}px`);
       }}
       onPointerLeave={event => event.currentTarget.style.removeProperty("--look")}>
-      <Image className="adv-text-hero__scene" src="/images/adventure/starwing-valley.webp"
-        alt="" fill unoptimized loading="eager" />
       <div className="adv-text-hero__copy">
         <div className="adv-title__eyebrow">{isZh ? "文字版" : "TEXT EDITION"}</div>
         <h1 ref={headingRef} tabIndex={-1}>{worldName}</h1>

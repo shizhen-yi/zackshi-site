@@ -117,9 +117,14 @@
   background: #081b21;
   isolation: isolate;
 }
-.adv-text-hero__scene { object-fit:cover; object-position:54% 35%; }
+.adv-text-hero::before, .adv-dialog--about[open] .adv-dialog__masthead::before {
+  content:""; position:absolute; inset:0; background-size:cover;
+  background-image:url("/images/adventure/starwing-valley.webp");
+  background-image:image-set(url("/images/adventure/starwing-valley.avif") type("image/avif"), url("/images/adventure/starwing-valley.webp") type("image/webp"));
+}
+.adv-text-hero::before { background-position:54% 35%; }
 @media (prefers-reduced-motion:no-preference) {
-  .adv-text-hero__scene {
+  .adv-text-hero::before {
     transform:translate(var(--look, 0px, 0px)) translateY(var(--drift, 0px)) scale(1.07);
     transition:transform .38s ease-out;
   }
