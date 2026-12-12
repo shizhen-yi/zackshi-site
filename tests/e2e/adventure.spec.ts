@@ -862,7 +862,10 @@ test("flying past the lookout clears the arrival prompt together with the landin
     await expect(land).toBeHidden({timeout:20_000});
     expect(await panel.innerText()).not.toContain("Arrived");
     await page.keyboard.press("e");
+    await expect(panel).toContainText("Rim ahead",{timeout:7_000});
+    await expect(panel).toHaveAttribute("data-phase","flying");
     await expect(panel).toHaveAttribute("data-phase","turning",{timeout:7_000});
+    await expect(panel.locator("small")).toHaveText(/Turning back.*\d+ s/);
   } finally {
     await page.keyboard.up("Shift");
     await page.keyboard.up("w");

@@ -4,10 +4,11 @@ import {PLACES, terrainHeight, type PlaceId, type Point} from './terrain';
 
 const {clamp, damp, lerp, smootherstep} = MathUtils;
 const angle = (a:number) => Math.atan2(Math.sin(a), Math.cos(a));
+const turnBuffer = 10;
 export {FLIGHT} from './navigation';
 export type FlightReadout = {
   phase:'calling'|'perched'|'rising'|'flying'|'turning'|'returning'|'landing';
-  seconds:number; altitude:number; station?:PlaceId; objective:ReturnType<typeof nextObjective>;
+  seconds:number; altitude:number; rimAhead:boolean; station?:PlaceId; objective:ReturnType<typeof nextObjective>;
   canLandOnBridge:boolean; fromLookout:boolean; guided:boolean; toStation:boolean;
 };
 
@@ -25,12 +26,23 @@ export function stationApproach(place:Point & {id:PlaceId}) {
 
 // At tree height the rim is circular. Above the canopy its northern half
 // becomes an ellipse, long enough to cross the hanging bridge.
-export function flightBoundaryAt(x:number,z:number,height:number) {
+function flightRim(x:number,z:number,height:number) {
   const {radius,outerRadius,northRadius,cruise,ceiling}=FLIGHT;
   const width=lerp(radius,outerRadius,smootherstep(height,cruise,ceiling));
-  if(z>=0)return width;
-  const depth=lerp(width,northRadius,smootherstep(height,62,ceiling));
-  return Math.hypot(x,z)/Math.hypot(x/width,z/depth);
+  // Preserve the approach to the bridge. The final stretch opens only
+  // once the rider is above the lookout and its surrounding trees.
+  const reach=lerp(155,northRadius,smootherstep(height,80,ceiling));
+  const depth=z>=0?width:lerp(width,reach,smootherstep(height,62,ceiling));
+  // The shortest way off an elliptical rim follows its normal, which need
+  // not point at the centre of the valley along the northern flanks.
+  return {
+    radius:depth===width?width:Math.hypot(x,z)/Math.hypot(x/width,z/depth),
+    inward:Math.atan2(x,z*(width/depth)**2),
+  };
+}
+
+export function flightBoundaryAt(x:number,z:number,height:number) {
+  return flightRim(x,z,height).radius;
 }
 
 // The rider meets the saddle before the first power stroke.
@@ -131,10 +143,24 @@ export class ValleyFlight {
     return true;
   }
 
+  // Look two seconds along the current course. A rising rider can clear a
+  // ridge that would turn them back at their present altitude.
+  private approachingRim() {
+    if(this.time<FLIGHT.lift||this.recall||this.guided||this.turning)return false;
+    const p=this.position,dx=this.speed*Math.sin(this.yaw),dz=this.speed*Math.cos(this.yaw);
+    for(let t=2;t>=0;t-=.5){
+      const x=p.x-t*dx,z=p.z-t*dz;
+      const rim=flightRim(x,z,p.y+t*this.vertical);
+      // A little tolerance for the changing radius between samples.
+      if(Math.hypot(x,z)>rim.radius-turnBuffer-.5&&Math.abs(angle(rim.inward-this.yaw))>1.6)return true;
+    }
+    return false;
+  }
+
   readout():FlightReadout {
     return {
       guided:this.guided, toStation:this.guide==='station', objective:this.objective, station:this.landingAt??this.stationInReach()?.id,
-      canLandOnBridge:this.canLandOnBridge, fromLookout:this.fromLookout,
+      canLandOnBridge:this.canLandOnBridge, fromLookout:this.fromLookout, rimAhead:this.approachingRim(),
       phase:this.waiting?(this.approach<1?'calling':'perched'):this.destination||this.landingOnBridge?'landing':this.recall?'returning':this.time<FLIGHT.lift?'rising':this.turning?'turning':'flying',
       seconds:Math.max(0, Math.ceil(FLIGHT.duration-this.time)), altitude:Math.round(this.position.y)
     };
@@ -193,7 +219,7 @@ export class ValleyFlight {
         boost=!!held('ShiftLeft','ShiftRight');
         turn=held('KeyA','ArrowLeft')-held('KeyD','ArrowRight');
         climb=held('KeyW','ArrowUp')-held('KeyS','ArrowDown');
-        const r=Math.hypot(p.x,p.z), boundary=flightBoundaryAt(p.x,p.z,p.y);
+        const r=Math.hypot(p.x,p.z), rim=flightRim(p.x,p.z,p.y);
         // Keep the same climbing envelope and time budget as free flight.
         // Slow down to turn onto course and gain height before the northern rim.
         if(turn||climb||this.canLandOnBridge)this.guide=undefined;
@@ -207,13 +233,15 @@ export class ValleyFlight {
           const altitude=lerp(FLIGHT.cruise,ceiling,smootherstep(-p.z,40,110));
           climb=inbound?clamp((altitude-p.y)/6.4,-1,1):1;
           boost=true;
-          pace=(inbound?13:clamp(boundary-r-3,0,13))*Math.max(0,Math.cos(bearing));
+          pace=(inbound?13:clamp(rim.radius-r-3,0,13))*Math.max(0,Math.cos(bearing));
         }
         // Follow the inward tangent before reaching the rim, even when flying directly outward.
-        const inward=angle(Math.atan2(p.x,p.z)-this.yaw);
-        if(!this.guided&&r>boundary-10 && Math.abs(inward)>1.65)this.turning=true;
-        if(r<boundary-12 || Math.abs(inward)<.65)this.turning=false;
-        if(this.turning&&!this.guided)turn=Math.sign(inward);
+        const inward=angle(rim.inward-this.yaw);
+        if(!this.guided&&r>rim.radius-turnBuffer && Math.abs(inward)>1.65)this.turning=true;
+        if(r<rim.radius-turnBuffer-2 || Math.abs(inward)<(turn?1.4:.65))this.turning=false;
+        // Head-on, either bank is safe. Respect the rider's choice until
+        // committed to a side, then release steering as soon as it is safe.
+        if(this.turning&&!this.guided&&(!turn||Math.abs(inward)<2.7))turn=Math.sign(inward);
         this.yaw+=turn*(this.turning?1.34:1.02)*dt;
         this.speed=damp(this.speed,this.turning?6.8:pace,3,dt);
         p.x-=Math.sin(this.yaw)*this.speed*dt;p.z-=Math.cos(this.yaw)*this.speed*dt;

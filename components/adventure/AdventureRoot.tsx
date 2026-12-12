@@ -686,6 +686,9 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     : t("自由飞行，或让星翎带路","Fly freely or let Starwing lead");
   const returnLabel=ride?.fromLookout ? t("返回谷底","Return to valley") : t("返回起点","Return home");
   const lookoutName=t("双瀑观景台","Twin Falls Lookout");
+  const airStatus=ride&&(ride.phase==="turning"?t("谷边气流 · 自动转向","Rim current · Turning back")
+    :ride.rimAhead?t("接近谷边 · A / D 转向","Rim ahead · A / D to turn")
+    :`${t("高度","Alt.")} ${ride.altitude} m`);
   const bridgeLanding=ride?.canLandOnBridge||ride?.phase==="landing"&&!below;
   const region=bridgeLanding?lookoutName:below?(isZh?below.label:below.en):t("翡翠星谷","Emerald Star Valley");
   const localWork=projects.find(work=>work.id===(ride?below:nearest)?.id);
@@ -762,7 +765,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
             <strong>{lookoutName} {ride.canLandOnBridge?t("· 已抵达","· Arrived"):`· ${bridgeDistance} m`}</strong>:descending||below?<strong>{localWork?.name??region}</strong>:
             <Wayfinder frame={frame} target={storyTarget} locale={locale} onOpen={opener=>openMap(true,opener)}
               mission={isZh?storyTarget.label:storyTarget.en}/>}
-          <small>{waiting?launchHint:ride.phase==="landing"?t("正在降落","Landing"):ride.phase==="returning"?t("正在返航","Returning home"):ride.phase==="turning"?t("谷边气流 · 自动转向","Rim current · Turning back"):`${t("高度","Alt.")} ${ride.altitude} m　 /　${ride.seconds} s`}</small>
+          <small>{waiting?launchHint:ride.phase==="landing"?t("正在降落","Landing"):ride.phase==="returning"?t("正在返航","Returning home"):`${airStatus}　 /　${ride.seconds} s`}</small>
           {!waiting&&!descending&&<span><i style={{transform:`scaleX(${ride.seconds / FLIGHT.duration})`}}/></span>}
         </div> : atLookout?<div className="adv-hud__mission" data-lookout>
           <span className="adv-kicker">{lookoutName}　·　{LOOKOUT.y} m</span>

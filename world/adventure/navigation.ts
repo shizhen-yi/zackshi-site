@@ -3,7 +3,7 @@ import {PLACES, type Point} from './terrain';
 // The basin rim remains the safe low-flight boundary. Altitude gradually
 // opens a second ring above the mountain shoulders so riders can reach the
 // falls and sky gardens without making a low pass through their walls.
-export const FLIGHT = {radius:46, outerRadius:88, northRadius:155, floor:26, cruise:35, ceiling:92, duration:42, lift:2.6, landingRange:15};
+export const FLIGHT = {radius:46, outerRadius:88, northRadius:185, floor:26, cruise:35, ceiling:92, duration:42, lift:2.6, landingRange:15};
 
 // A non-station overlook on the twin-falls bridge. It is deliberately kept
 // out of PlaceId/discovery state; flight may opt into it as a safe lookout.

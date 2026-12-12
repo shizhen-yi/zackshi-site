@@ -248,6 +248,40 @@ describe('ValleyFlight', () => {
     expect(flight.position).toEqual(origin);
   });
 
+  it('warns beyond Twin Falls, banks over the clouds and still accepts a station course', () => {
+    const flight=new ValleyFlight(new Vector3(0,0,20),0);
+    const climb=hold('KeyW','ShiftLeft');
+    advance(flight,15,climb);
+    expect(flight.readout()).toMatchObject({canLandOnBridge:true,rimAhead:false});
+    advance(flight,1.1,climb);
+    expect(flight.readout()).toMatchObject({canLandOnBridge:false,rimAhead:true,phase:'flying'});
+    advance(flight,1.5,climb);
+    expect(flight.readout().rimAhead).toBe(true);
+    advance(flight,1.4,climb);
+    expect(flight.readout()).toMatchObject({phase:'turning',rimAhead:false});
+    expect(flight.position.z).toBeLessThan(-180);
+    expect(flight.position.z).toBeGreaterThan(-FLIGHT.northRadius);
+    const destination=PLACES[0];
+    expect(flight.flyTo(destination)).toBe(true);
+    expect(flight.readout()).toMatchObject({guided:true,rimAhead:false,seconds:23});
+    while(flight.time<FLIGHT.duration&&!flight.step(1/30,empty,false)){
+      if(flight.position.z<-110)expect(flight.position.y).toBeGreaterThan(LOOKOUT.y);
+    }
+    expect(flight.landingAt).toBe(destination.id);
+    expect(flight.position).toEqual(flight.touchdown);
+  });
+
+  it.each([['KeyA',-1],['KeyD',1]] as const)('respects %s at the start of a head-on rim turn', (key,side) => {
+    const flight=new ValleyFlight(new Vector3(0,0,20),0);
+    advance(flight,18,hold('KeyW','ShiftLeft'));
+    expect(flight.turning).toBe(true);
+    advance(flight,1.6,hold(key,'ShiftLeft'));
+    expect(flight.position.x*side).toBeGreaterThan(4);
+    expect(flight.turning).toBe(false);
+    flight.returnHome();
+    expect(flight.readout().rimAhead).toBe(false);
+  });
+
   it('commits a safe lookout landing without creating a station', () => {
     const ride=new ValleyFlight(new Vector3(0,FLIGHT.cruise,20),0);
     advance(ride,15,hold('ShiftLeft','KeyW'));
