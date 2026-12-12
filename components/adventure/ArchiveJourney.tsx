@@ -4,6 +4,7 @@ export type ArchiveJourneyItem = {
   title: string;
   organization: string;
   summary: string;
+  highlight?: string;
 };
 
 export type ArchiveJourneyProps = {

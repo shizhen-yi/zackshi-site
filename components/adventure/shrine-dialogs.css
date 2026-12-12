@@ -11,6 +11,10 @@
 }
 
 :is(.adv-dialog, .adv-finale) { color: var(--shrine-ivory); font-family: var(--font-ui); }
+/* Prefer a full Chinese serif to mixing weights from the small Latin/CJK subset. */
+[data-locale="zh"] :is(.adv-dialog,.adv-finale) {
+  --font-display:"Source Han Serif SC","Songti SC","SimSun","Noto Serif CJK SC","Noto Serif SC",serif;
+}
 .adv-dialog { inset: 0; margin: auto; }
 :where(.adv-dialog[open]:not(.adv-dialog--inspection):not(.adv-dialog--prologue)) {
   display: flex;
@@ -60,17 +64,46 @@
 .adventure-root .adv-button:active { transform: translateY(1px); }
 :is(.adv-dialog, .adv-finale) :is(a, button, input, summary, .wechat-id):focus-visible { outline: 1px solid var(--shrine-light); outline-offset: 3px; }
 
-/* About and contact */
-.adv-about-header { display: flex; align-items: center; gap: 14px; }
-.adv-about-header > div { min-width: 0; }
-.adv-about-header h2 { text-wrap: balance; }
+/* The route and the address book share one page. */
+.adv-dialog--about {width:min(882px,calc(100vw - 56px));background:#0a242a}
+.adv-dialog--about[open] .adv-dialog__masthead {
+  padding:0;
+  background:linear-gradient(90deg,#071d23 4%,#0b2227d4 28%,transparent 74%),
+    linear-gradient(0deg,#0a242a 0%,transparent 46%),url(/images/adventure/text-hero-far.webp) right 33% / 85% auto no-repeat;
+}
+.adv-about-header {display:flex;align-items:center;gap:20px;padding:40px 46px;min-height:clamp(122px,20vh,188px)}
+.adv-about-header .adv-wing {color:var(--gold);width:58px}
+.adv-dialog--about .adv-dialog__scroll {padding-top:16px}
+.adv-profile {display:grid;grid-template-columns:minmax(0,1fr) 256px;gap:clamp(24px,4vw,60px)}
+.adv-route {list-style:none;margin:0;padding:0}
+.adv-route li {position:relative;padding:0 0 22px 24px}
+.adv-route li:first-child::before {content:"";position:absolute;inset:13px auto -13px 4px;border-left:1px solid #85dec960}
+.adv-route li::after {content:"";position:absolute;top:10px;left:0;width:9px;height:9px;rotate:45deg;border:1px solid var(--jade);background:#103234}
+.adv-route li:first-child::after {background:var(--jade);box-shadow:0 0 12px #76ffcc90}
+.adv-route h3 {font:500 21px/1.35 var(--font-display);color:var(--ivory)}
+.adv-route p {margin:7px 0 0;color:var(--shrine-copy);font:16px/1.68 var(--font-ui);text-wrap:pretty}
+.adv-about-journey {margin-left:24px}
+.adv-qr {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;padding-left:24px;border-left:1px solid #90c7bc36}
+.adv-qr img {order:-1;width:144px;aspect-ratio:1}
+.adv-qr .contact-links {display:grid;justify-content:center;justify-items:center;gap:2px;font:14px/1.6 var(--font-ui)}
+.adv-qr .wechat-contact {order:-1;justify-content:center}
+.adv-credits {border-top:1px solid #90c7bc36;margin-top:21px;padding:12px 0 0;color:#abc1bc;font:13px/1.7 var(--font-ui)}
+.adv-credits summary, .adv-finale summary {cursor:pointer;width:fit-content}
+.adv-credits summary:hover, .adv-credits a,.adv-finale summary:hover {color:var(--gold)}
+@media(min-width:801px) and (max-height:700px) {
+  .adv-about-header {padding-block:22px}
+  .adv-route li {padding-bottom:15px}
+  .adv-route p {font-size:15px}
+}
+@media(max-width:800px) {
+  .adv-profile {grid-template-columns:1fr}
+  .adv-qr {border:none;padding:0}
+  .adv-about-header {padding:28px 24px;gap:10px}
+}
 .adv-traveler-seal { display: inline-grid; place-items: center; flex: none; }
 .adv-traveler-seal img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .adv-traveler-seal--md { width: 64px; height: 64px; }
 .adv-traveler-seal--sm { width: 48px; height: 48px; }
-.adv-about-journey { margin: 0 0 17px; }
-.adv-about-copy { margin-bottom: 20px; }
-.adv-about-header .adv-wing {color:var(--gold);width:62px}
 .adv-dialog .field-index { width: 100%; padding: 0; }
 .adv-dialog .field-index .index-heading h1 { margin: 0 0 8px; color: var(--shrine-ivory); font: 500 27px/1.2 var(--font-display), serif; }
 .adv-dialog .field-index h2 { margin: 20px 0 9px; color: var(--shrine-gold); font: 500 12px/1.4 var(--font-ui); letter-spacing: .16em; text-transform: uppercase; }
@@ -83,17 +116,17 @@
 .adv-dialog .field-work__head h3 a { color: var(--shrine-ivory); }
 .adv-dialog .field-work__head h3 a:hover { color: var(--shrine-light); }
 .adv-dialog .field-work__plate { margin-top: 12px; border-radius: 0; border-color: #92e6ce35; }
-.adv-about-foot { display: flex; align-items: center; gap: 18px; margin-top: 4px; padding-top: 18px; border-top: 1px solid #92e6ce25; }
-.adv-qr { display: grid; justify-items: center; gap: 5px; flex: none; }
-.adv-qr img { width: 80px; height: 80px; border: 1px solid #e9c78880; }
-.adv-qr small, .adv-credits { color: var(--shrine-copy); font: 11px/1.6 var(--font-ui); }
-.adv-credits { margin: 0; }
 .adv-dialog .field-index .contact-links, .adv-finale .contact-links { display: flex; flex-wrap: wrap; gap: 8px 17px; color: var(--shrine-copy); font: normal 13px/1.7 var(--font-ui); }
 :is(.adv-dialog, .adv-finale) .contact-links a { color: var(--shrine-gold); min-height: 28px; }
 :is(.adv-dialog, .adv-finale) .contact-links a:hover { color: var(--shrine-light); }
 :is(.adv-dialog, .adv-finale) .wechat-contact { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 :is(.adv-dialog, .adv-finale) .wechat-label { color: var(--shrine-copy); }
-:is(.adv-dialog, .adv-finale) .wechat-copy { border: 0; border-bottom: 1px solid #e9c78866; background: transparent; color: var(--shrine-gold); cursor: pointer; font: inherit; }
+:is(.adv-dialog, .adv-finale) .wechat-copy { padding:0; min-height:30px; border:0; border-radius:0; background: transparent; color: var(--shrine-gold); cursor: pointer; font: inherit; }
+
+:is(.adv-dialog,.adv-finale) .wechat-id {min-width:0}
+:is(.adv-dialog,.adv-finale) .wechat-copy-feedback:empty {display:none}
+:is(.adv-dialog,.adv-finale) .wechat-copy-feedback {font-size:12px}
+
 
 /* Map, dial and call log */
 .adv-dialog--map { width: min(1050px, calc(100vw - 56px)) !important; }
@@ -137,7 +170,7 @@
 .adv-call-log dd { margin: 0; }
 .adv-atlas-archive { max-height: min(60svh,550px); overflow:auto; overscroll-behavior:contain; padding-right:10px; scrollbar-color: #a18558 transparent; }
 .adv-atlas-archive .adv-atlas-archive__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; padding-bottom: 9px; border-bottom: 1px solid #92e6ce32; }
-.adv-atlas-archive__head .adv-kicker { color: var(--shrine-gold); font-size: 12px; }
+.adv-atlas-archive .index-heading small { display:none }
 .adv-atlas-archive__title { display: flex; align-items: center; gap: 10px; }
 .adv-atlas-archive__title h3 { margin: 0; color: var(--shrine-ivory); font: 500 25px/1.2 var(--font-display), serif; }
 .adv-dialog .adv-atlas-archive__copy .adv-journey__summary { color: var(--shrine-copy); }
@@ -201,25 +234,37 @@
   .adv-help {order:1;margin-top:18px}
 }
 
-/* The finale sits in the camera's lower-right negative space. It never owns
-   an internal scrollport, keeping the end card readable over the painting. */
-.adventure-root .adv-finale { position: absolute; right: clamp(26px, 4.5vw, 68px); bottom: clamp(22px, 4svh, 54px); left: auto; width: min(560px, 44vw); max-height: none; margin: 0; padding: 0; border: 1px solid #e9c78888; background: #081b21e8; box-shadow: 0 18px 50px #020708c7; overflow: visible; }
-.adv-finale__backdrop { position: absolute; inset: 0; z-index: -1; opacity: .44; overflow: hidden; }
-.adv-finale__backdrop img { width: 100%; height: 100%; object-fit: cover; object-position: 64% 28%; }
-.adv-finale__scrim { position: absolute; inset: 0; background: #081b21a8; }
-.adv-finale .adv-finale__content { display: block; margin: 0; padding: 22px 24px 20px; overflow: visible; }
-.adv-finale__intro { width: 82%; }
-.adventure-root .adv-finale__intro h2 { margin: 8px 0; color: var(--shrine-ivory); font: 500 clamp(23px, 2.35vw, 34px)/1.2 var(--font-display), serif; text-wrap: balance; }
-.adventure-root .adv-finale__content p { max-width: none; margin: 0; color: var(--shrine-copy); font: 13px/1.6 var(--font-ui); text-wrap: pretty; }
-.adv-finale__content .adv-shrine-divider { margin: 9px auto; }
-.adv-finale__transcript { padding: 11px 14px; border-inline-start: 1px solid #e9c78876; background: #081b218a; }
-.adv-finale__signal { max-width: none; margin: 0 0 8px; color: var(--shrine-copy); font: 13px/1.6 var(--font-display), serif; }
-.adv-finale__signal .adv-storyline__label { display: block; margin-bottom: 5px; color: var(--shrine-gold); font: 600 9px/1.3 var(--font-ui); letter-spacing: .14em; }
-.adv-finale__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; margin: 14px 0 10px; }
-.adv-finale .adv-button { min-height: 37px; padding: 9px 8px; font-size: 13px; }
-.adv-finale .contact-links { font-size: 11px; }
-.adv-finale .wechat-contact { flex-basis: 100%; }
+/* Keep the beacon and the illuminated letters in the scene visible. */
+.adv-finale {
+  position:absolute; right:clamp(26px,4.5vw,68px);bottom:var(--inset-y);width:min(560px,44vw);
+  border:1px solid #e9c78888;box-shadow:0 18px 50px #02070877;
+  background:linear-gradient(90deg,#061920f5 10%,#071b22d9 52%,transparent 95%),
+    linear-gradient(0deg,#071b22 55%,transparent 92%),url(/images/adventure/finale-beacon-awakened.webp) 32% 0 / 117% auto no-repeat,#081b21;
+}
+.adv-finale__content {padding:clamp(22px,2.2vw,36px);max-height:calc(100svh - 2 * var(--inset-y) - 2px);overflow:auto;scrollbar-width:thin}
+.adv-finale header {max-width:74%}
+.adv-finale h2 {margin:12px 0;color:var(--ivory);font:500 clamp(23px,2.3vw,34px)/1.28 var(--font-display);text-wrap:balance;outline:none}
+.adv-finale p {margin:0;font:14px/1.65 var(--font-ui);color:#ceded9;text-wrap:pretty}
+.adv-finale .adv-shrine-divider {margin:12px 0;height:16px}
+.adv-finale__transcript {display:flex;flex-direction:column-reverse;gap:12px}
+.adv-finale blockquote {margin:0;font:500 19px/1.65 var(--font-display);color:#ffebbb;text-wrap:balance}
+.adv-finale summary {font:14px/1.5 var(--font-ui);color:var(--jade)}
+.adv-finale details p {padding:8px 0 0}
+.adv-finale__actions {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0 12px}
+.adv-finale .contact-links {justify-content:space-between;gap:3px 10px}
+@media (max-width:1199px), (max-height:740px) {
+  .adv-finale header {max-width:81%}
+  .adv-finale h2 {margin:8px 0;font-size:23px}
+  .adv-finale blockquote {font-size:16px}
+  .adv-finale .adv-shrine-divider {margin:7px 0}
+  .adv-finale .adv-button {padding:7px 4px;font-size:13px;letter-spacing:.02em}
+  .adv-finale__actions {margin:12px 0 7px}
+}
 
+[data-clean]>.adv-finale {visibility:hidden}
+@media (max-width:1040px) and (max-height:760px) {
+  [data-locale="en"] .adv-finale__content:has(details[open]) :is(header p,.adv-shrine-divider,blockquote) {display:none}
+}
 @media (max-width: 800px) {
   .adv-dialog[open]:not(.adv-dialog--inspection):not(.adv-dialog--prologue) { width: calc(100vw - 20px); max-height: calc(100svh - 24px); }
   .adv-dialog__masthead { min-height: 68px; padding: 23px 58px 0 24px; }

@@ -39,9 +39,9 @@ export function finaleComposition(width: number, height: number, fov: number) {
   const aspect=width/height;
   const verticalTan=Math.tan(fov*Math.PI/360);
   const horizontalTan=verticalTan*aspect;
-  const stacked=width<900;
+  const stacked=width<=800;
   const portrait=aspect<1;
-  // The side journal in beacon-story.css occupies up to 44% of the viewport.
+  // Match the side journal and its breakpoint in shrine-dialogs.css.
   const journalWidth=stacked?0:Math.min(560,width*.44);
   const journalInset=stacked?0:Math.min(68,Math.max(26,width*.045));
   const clearWidth=width-journalWidth-journalInset;

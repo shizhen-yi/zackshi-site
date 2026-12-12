@@ -307,7 +307,19 @@ for (const locale of ["zh", "en"] as const) {
     await page.screenshot({path: test.info().outputPath("beacon-transcript.png")});
     const finale = page.locator(".adv-finale");
     await expect(finale).toBeVisible({timeout: 20_000});
-    await expect(finale.getByRole("heading", {name: /世界的另一端|THE OTHER SIDE OF THE WORLD/})).toBeVisible();
+    const finaleHeading=finale.getByRole("heading", {name: /世界的另一端|THE OTHER SIDE OF THE WORLD/});
+    await expect(finaleHeading).toBeFocused();
+    await page.keyboard.press("h");
+    await expect(finale).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(finaleHeading).toBeFocused();
+    const finaleDetails=finale.locator("details");
+    await expect(finaleDetails).toHaveCount(1);
+    await expect(finaleDetails).not.toHaveAttribute("open", "");
+    await finaleDetails.locator("summary").click();
+    await expect(finale.locator(".adv-finale__signal").first()).toBeVisible();
+    await finaleDetails.locator("summary").click();
+    await expect(finaleDetails).not.toHaveAttribute("open", "");
     const restoredCall = [story.painbomber.call, story.zhiji.call, story.virtualpad.call].join(locale === "zh" ? "" : " ");
     const connectedCall = locale === "zh" ? "Zack，我听见你了。线路已经接通。下次再进雨林，循着这盏灯回来。" : "Zack, I hear you. The line is open. Follow this light the next time you come through the rainforest.";
     await expect(finale.locator(".adv-finale__signal").nth(0)).toContainText(restoredCall);
@@ -323,6 +335,17 @@ for (const locale of ["zh", "en"] as const) {
     expect(layout.right).toBeLessThan(layout.width);
     expect(layout.bottom).toBeLessThan(layout.height);
     expect(layout.overflow).toBeLessThanOrEqual(1);
+    const contactButton=finale.getByRole("button", {name: /联系 Zack Shi|CONTACT ZACK SHI/});
+    await contactButton.click();
+    const about=page.locator(".adv-dialog--about");
+    await expect(about).toBeVisible();
+    await expect(about.locator('a[href^="mailto:"]')).toBeVisible();
+    await expect(about.locator('a[href="https://github.com/shizhen-yi"]')).toBeVisible();
+    await expect(about.locator(".adv-qr img")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(about).toBeHidden();
+    await expect(finale).toBeVisible();
+    await expect(contactButton).toBeFocused();
     const finalePath = test.info().outputPath("finale.png");
     await page.screenshot({path: finalePath});
     await test.info().attach("adventure-finale", {path: finalePath, contentType: "image/png"});
@@ -345,6 +368,33 @@ for (const locale of ["zh", "en"] as const) {
     expect(pageErrors, pageErrors.map(error => error.stack ?? error.message).join("\n")).toEqual([]);
   });
 }
+
+test("a narrow desktop can travel from the finale through About to a real exhibit", async ({page}) => {
+  await page.setViewportSize({width:801, height:600});
+  await page.addInitScript(() => localStorage.setItem("unknown-land:progress:v1", JSON.stringify({
+    found:["painbomber","zhiji","virtualpad"], introSeen:true, finaleSeen:false
+  })));
+  await page.goto("/en?debug=1", {waitUntil:"domcontentloaded"});
+  await skipMetalOpening(page);
+  const progress = page.locator(".adv-progress small");
+  await expect(progress).toHaveText(/3 \/ 3/, {timeout:30_000});
+  await travelToMarker(page, 3, /THE RETURN BEACON/);
+  await page.keyboard.press("e");
+  const finale = page.locator(".adv-finale");
+  await expect(finale).toBeInViewport({ratio:1, timeout:20_000});
+  await finale.locator("summary").click();
+  const contact = finale.getByRole("button", {name:"CONTACT ZACK SHI"});
+  await expect(contact).toBeInViewport({ratio:1});
+  await contact.click();
+  await page.locator(".adv-about-journey").click();
+  await page.locator('.atlas-marker[data-place="virtualpad"]').click();
+  const exhibit = page.locator(".adv-nearby").filter({hasText:"VirtualPad"});
+  await expect(exhibit.locator("em")).toContainText("PRESS E", {timeout:30_000});
+  await page.keyboard.press("e");
+  await expect(page.locator(".adv-dialog--inspection")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(progress).toHaveText(/3 \/ 3/);
+});
 
 test("loading WebGL loss falls back to readable English and retries into movement", async ({page}) => {
   const asset = "**/models/adventure/explorer.glb";

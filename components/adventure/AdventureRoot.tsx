@@ -129,6 +129,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   const canvas = useRef<HTMLDivElement>(null); const controls = useRef<AdventureControls|null>(null); const mapDialog = useRef<HTMLDialogElement>(null); const aboutDialog = useRef<HTMLDialogElement>(null); const projectDialog = useRef<HTMLDialogElement>(null); const pauseDialog = useRef<HTMLDialogElement>(null); const directPrologueExit = useRef(false);
   const modalOpener = useRef<HTMLElement|null>(null);
   const callLog = useRef<HTMLDetailsElement>(null);
+  const finaleHeading=useRef<HTMLHeadingElement>(null);
   const fallbackHeading = useRef<HTMLHeadingElement>(null);
   const callLogRequested = useRef(false);
   const replayOpening = useRef(false);
@@ -419,7 +420,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
           recordVisit(visitProjectAction("discover", id));
           setFound([...progress.found()].filter(item=>productIds.includes(item as PlaceId)));
           setTransmission(id);
-        },onInteract:(id:PlaceId)=>{if(productIds.includes(id)){openDialog("project",undefined,id,true);}},onSecret:setSecret,onFatal:failToText,onFinale:()=>{recordVisit("finale-reached");progress.markFinaleSeen();setTransmission(null);setMode("finale");},onBeaconRelay:setRelayCount,onPrologue:(phase,amount)=>{setProloguePhase(phase);setPrologueAmount(amount);},onPrologueShortBurst:announceShortBurst,onSignal:source=>{
+        },onInteract:(id:PlaceId)=>{if(productIds.includes(id)){openDialog("project",undefined,id,true);}},onSecret:setSecret,onFatal:failToText,onFinale:()=>{recordVisit("finale-reached");progress.markFinaleSeen();setLanding(false);setCleanView(false);setTransmission(null);setMode("finale");},onBeaconRelay:setRelayCount,onPrologue:(phase,amount)=>{setProloguePhase(phase);setPrologueAmount(amount);},onPrologueShortBurst:announceShortBurst,onSignal:source=>{
           if (source==="arch") {
             if (openingCallCapture.current==="listening") openingCallCapture.current="heard";
           } else if (progress.markFirstReply()) setFirstSignalHeard(true);
@@ -509,13 +510,13 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     return()=>cancelAnimationFrame(restore);
   },[closeAllDialogs,progress,selectEntry,openDialog]);
   useEffect(()=>{
-    if(!hydrated || mode!=="title")return;
+    if(!hydrated || mode!=="title" || mapOpen)return;
     const url=new URL(location.href);
     if(url.searchParams.get("project")===projectOpen)return;
     if(projectOpen)url.searchParams.set("project",projectOpen);
     else url.searchParams.delete("project");
     history.replaceState(history.state,"",url);
-  },[hydrated,mode,projectOpen]);
+  },[hydrated,mode,projectOpen,mapOpen]);
   useEffect(() => progress.observe(newExpedition => {
     const ids = [...progress.found()].filter(id => productIds.includes(id as PlaceId));
     setFound(ids);
@@ -537,20 +538,22 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   }), [progress, mode, closeAllDialogs]);
   useEffect(()=>{const onKey=(e:KeyboardEvent)=>{
     if(process.env.NODE_ENV==="development"&&(e.defaultPrevented||canvas.current?.hasAttribute("data-intro-preview")))return;
-    const target=e.target instanceof Element?e.target:null;if(e.key==="Escape"){if(mode==="title"&&!projectOpen&&!aboutOpen&&!mapOpen){e.preventDefault();recordVisit("skip-opening");start(true);return;}if(mode==="prologue"){e.preventDefault();closePrologue();return;}if(projectOpen){e.preventDefault();closeDialog("project");return;}if(aboutOpen){e.preventDefault();closeDialog("about");return;}if(mapOpen){e.preventDefault();if(atlasArchive)returnFromAtlasArchive();else closeDialog("map");return;}if(pauseOpen){e.preventDefault();closeDialog("pause");return;}if(mode==="explore"){e.preventDefault();openDialog("pause");return;}}
+    const target=e.target instanceof Element?e.target:null;if(e.key==="Escape"){
+      if(mode==="finale"&&cleanView){e.preventDefault();setCleanView(false);return;}
+      if(mode==="title"&&!projectOpen&&!aboutOpen&&!mapOpen){e.preventDefault();recordVisit("skip-opening");start(true);return;}if(mode==="prologue"){e.preventDefault();closePrologue();return;}if(projectOpen){e.preventDefault();closeDialog("project");return;}if(aboutOpen){e.preventDefault();closeDialog("about");return;}if(mapOpen){e.preventDefault();if(atlasArchive)returnFromAtlasArchive();else closeDialog("map");return;}if(pauseOpen){e.preventDefault();closeDialog("pause");return;}if(mode==="explore"){e.preventDefault();openDialog("pause");return;}}
     const hudButton=target?.closest(".adv-hud button");
-    if(!hudButton&&target?.closest("input,textarea,select,[contenteditable=true],iframe,a,button"))return;
+    if(mode!=="finale"&&!hudButton&&target?.closest("input,textarea,select,[contenteditable=true],iframe,a,button"))return;
     if(mode==="title"&&!entryRequest.current&&!projectOpen&&!aboutOpen&&!mapOpen&&!e.repeat&&(e.code==="Enter"||e.code==="Space")){
       if(openingReady){e.preventDefault();openThroughGate(muted);return;}
     }
-    if(mode==="explore"&&!mapOpen&&!aboutOpen&&!projectOpen&&!pauseOpen&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+    if((mode==="explore"||mode==="finale")&&!mapOpen&&!aboutOpen&&!projectOpen&&!pauseOpen&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
       // After a dialog, Space activates its opener until movement resumes.
       if(hudButton&&!e.repeat&&/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)){
         canvas.current?.querySelector("canvas")?.focus({preventScroll:true});
       }
-      if(e.key.toLowerCase()==="m"){e.preventDefault();openMap(true);}
-      if(e.key.toLowerCase()==="h"&&!e.repeat){e.preventDefault();setCleanView(current=>!current);}
-    }};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[mapOpen,atlasArchive,returnFromAtlasArchive,aboutOpen,projectOpen,pauseOpen,mode,openMap,openDialog,closeDialog,closePrologue,start,recordVisit,openingReady,muted,openThroughGate]);
+      if(mode==="explore"&&e.key.toLowerCase()==="m"){e.preventDefault();openMap(true);}
+      if(e.key.toLowerCase()==="h"&&!e.repeat&&!target?.closest("input,textarea,select,[contenteditable=true]")){e.preventDefault();setCleanView(current=>!current);}
+    }};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[cleanView,mapOpen,atlasArchive,returnFromAtlasArchive,aboutOpen,projectOpen,pauseOpen,mode,openMap,openDialog,closeDialog,closePrologue,start,recordVisit,openingReady,muted,openThroughGate]);
   useEffect(()=>{const media=window.matchMedia("(min-width: 801px) and (pointer: fine)");const sync=()=>setDesktopLive(media.matches);sync();media.addEventListener("change",sync);return()=>media.removeEventListener("change",sync);},[]);
   const inspectStation=useCallback((fraction:number)=>{const id=projectOpen as Exclude<PlaceId,"beacon">|null;controls.current?.inspectStation(liveInspection&&desktopLive&&id?id:null,liveInspection&&desktopLive?fraction:undefined);},[desktopLive,liveInspection,projectOpen]);
   useEffect(()=>{if(!projectOpen||!liveInspection||!desktopLive)controls.current?.inspectStation(null);},[desktopLive,liveInspection,projectOpen]);
@@ -584,6 +587,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   }, [anyDialogOpen, mode, transmission]);
 
   useEffect(() => {
+    if(mode==="finale"&&!cleanView)finaleHeading.current?.focus({preventScroll:true});
     const worldCanvas = canvas.current?.querySelector("canvas");
     if (!worldCanvas) return;
     worldCanvas.tabIndex = mode === "prologue" || mode === "explore" ? 0 : -1;
@@ -594,7 +598,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     if (active === document.body || active === document.documentElement || active?.closest(".adv-ritual[data-departing]")) {
       worldCanvas.focus({preventScroll: true});
     }
-  }, [mode, ready]);
+  }, [mode, ready, cleanView]);
 
   useEffect(()=>{if(mode==="title"&&ready)controls.current?.showTitle();},[mode,ready]);
   useEffect(()=>{if(!secret)return;const timer=setTimeout(()=>setSecret(""),5000);return()=>clearTimeout(timer);},[secret]);
@@ -622,13 +626,20 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
 
   const project=projects.find(p=>p.id===projectOpen);
   const projectPlace=PLACES.find(p=>p.id===projectOpen);
+  const returnToLand = () => {
+    focusEntryCanvas.current=true;
+    setMode("explore");
+    controls.current?.start();
+  };
   const travelFromMap = (id: PlaceId) => {
     if (!ready) {
       setSecret(t("大陆仍在载入，请稍候。","The land is still loading. Please wait."));
       return;
     }
+    // Travel ignores requests while the ending camera still owns the world.
+    if(mode==="finale")returnToLand();
+    else setMode("explore");
     controls.current?.travel(id);
-    setMode("explore");
     openMap(false);
   };
   const storyTarget=ride?.objective??nextObjective(frame,found);
@@ -657,10 +668,13 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   const joystickDown=(e:React.PointerEvent<HTMLDivElement>)=>{e.currentTarget.setPointerCapture(e.pointerId);joystickMove(e);};
   const joystickMove=(e:React.PointerEvent<HTMLDivElement>)=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))return;const r=e.currentTarget.getBoundingClientRect();const dx=(e.clientX-(r.left+r.width/2))/(r.width*.42);const dy=(e.clientY-(r.top+r.height/2))/(r.height*.42);const m=Math.hypot(dx,dy)||1;e.currentTarget.style.setProperty("--stick-x",`${dx/m*Math.min(1,m)*30}px`);e.currentTarget.style.setProperty("--stick-y",`${dy/m*Math.min(1,m)*30}px`);controls.current?.move(Math.max(-1,Math.min(1,dx/m*Math.min(1,m))),Math.max(-1,Math.min(1,-dy/m*Math.min(1,m))));};
   const joystickUp=(e:React.PointerEvent<HTMLDivElement>)=>{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);e.currentTarget.style.setProperty("--stick-x","0px");e.currentTarget.style.setProperty("--stick-y","0px");controls.current?.move(0,0);};
-  return <div className={`adventure-root is-${mode}${liveInspection&&desktopLive?" is-inspection-open":""}`} data-locale={locale} data-clean={desktopLive&&mode==="explore"&&cleanView||undefined} data-natural-landing={landing?"true":undefined} onPointerDownCapture={event=>{const target=event.target instanceof Element?event.target:null;if(target?.closest(".adv-touch__buttons button:nth-child(3)"))controls.current?.atlasTick();}} onClickCapture={event=>{
+  return <div className={`adventure-root is-${mode}${liveInspection&&desktopLive?" is-inspection-open":""}`} data-locale={locale} data-clean={desktopLive&&(mode==="explore"||mode==="finale")&&cleanView||undefined} data-natural-landing={landing?"true":undefined} onPointerDownCapture={event=>{const target=event.target instanceof Element?event.target:null;if(target?.closest(".adv-touch__buttons button:nth-child(3)"))controls.current?.atlasTick();}} onClickCapture={event=>{
     const target=event.target instanceof Element?event.target:null;
     const preview=target?.closest<HTMLButtonElement>("button[data-work-preview]");
-    if(preview&&mode==="text")openDialog("project",preview,preview.dataset.workPreview);
+    if(preview&&(mode==="text"||atlasArchive)){
+      preview.focus({preventScroll:true});
+      openDialog("project",preview,preview.dataset.workPreview);
+    }
     const link=target?.closest<HTMLAnchorElement>("a[data-visit-project],a[data-visit-text]");
     if (link?.dataset.visitProject) recordVisit(visitProjectAction("link",link.dataset.visitProject));
     if (link?.hasAttribute("data-visit-text")) recordVisit("text-edition-open");
@@ -777,24 +791,26 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
           <span><kbd>Esc</kbd> {t("帮助","Help")}</span>
         </div>
         <div className="adv-touch"><div className="adv-stick" onPointerDown={joystickDown} onPointerMove={joystickMove} onPointerUp={joystickUp} onPointerCancel={joystickUp}><span className="adv-stick__thumb">·</span></div><div className="adv-touch__buttons"><button aria-label={t("扫描","SCAN")} onClick={()=>controls.current?.scan()}><AdventureIcon name="scan"/><small>{t("扫描","SCAN")}</small></button><button aria-label={t("跳跃","JUMP")} onClick={()=>controls.current?.jump()}><AdventureIcon name="jump"/><small>{t("跳跃","JUMP")}</small></button><button aria-label={t("奔跑","RUN")} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);controls.current?.setRunning(true);}} onPointerUp={()=>controls.current?.setRunning(false)} onPointerCancel={()=>controls.current?.setRunning(false)}><AdventureIcon name="run"/><small>{t("奔跑","RUN")}</small></button><button aria-label={t("交互","USE")} onClick={()=>controls.current?.interact()}>E<small>{t("使用","USE")}</small></button></div><button className="adv-touch__pause" onClick={event=>openDialog("pause",event.currentTarget)} aria-label={t("打开暂停菜单","Open pause menu")}><AdventureIcon name="pause"/></button></div></>}{secret&&!mapOpen&&<div className="adv-secret" role="status">{secret}</div>}</>}
-    {mode==="finale"&&<section className="adv-finale">
-      <ShrineFrame variant="finale" vine="tr" />
-      <div className="adv-finale__backdrop" aria-hidden="true" data-asset-slot="finale-beacon-awakened">
-        <Image src="/images/adventure/finale-beacon-awakened.webp" alt="" fill sizes="100vw" unoptimized />
-        <div className="adv-finale__scrim" />
-      </div>
+    {mode==="finale"&&<section className="adv-finale" aria-labelledby="adv-last-call">
+      <ShrineFrame variant="finale" />
       <div className="adv-finale__content">
-        <header className="adv-finale__intro">
-          <span className="adv-kicker">{t("远征日志 / 终点","FIELD JOURNAL / END OF ROUTE")}</span>
-          <h2>{t("世界的另一端，还是我","THE OTHER SIDE OF THE WORLD, STILL ME")}</h2>
+        <header>
+          <span className="adv-kicker">{t("北岸灯塔　/　通联已恢复","BEACON　/　CONNECTED")}</span>
+          <h2 id="adv-last-call" ref={finaleHeading} tabIndex={-1}>{t("世界的另一端，还是我","THE OTHER SIDE OF THE WORLD, STILL ME")}</h2>
           <p>{radio.ending}</p>
         </header>
         <ShrineDivider />
         <div className="adv-finale__transcript">
-          <p className="adv-finale__signal"><span className="adv-storyline__label">{t("复原的通话","RESTORED CALL")}</span>{reassembledBeaconCall(locale)}</p>
-          <p className="adv-finale__signal">{completeBeaconCall(locale)}</p>
+          <details>
+            <summary>{t("三段通话记录","Three recordings")}</summary>
+            <p className="adv-finale__signal">{reassembledBeaconCall(locale)}</p>
+          </details>
+          <blockquote className="adv-finale__signal">{completeBeaconCall(locale)}</blockquote>
         </div>
-        <div className="adv-finale__actions"><button className="adv-button adv-button--primary" onClick={()=>{setMode("explore");controls.current?.start();}}>{t("返回大陆","RETURN TO THE LAND")} <AdventureIcon name="external"/></button><button className="adv-button" onClick={event=>openAbout(true,event.currentTarget)}>{t("联系 Zack Shi","CONTACT ZACK SHI")} <AdventureIcon name="external"/></button></div>
+        <div className="adv-finale__actions">
+          <button className="adv-button adv-button--primary" onClick={returnToLand}>{t("返回大陆","RETURN TO THE LAND")}</button>
+          <button className="adv-button" onClick={event=>openAbout(true,event.currentTarget)}>{t("联系 Zack Shi","CONTACT ZACK SHI")}</button>
+        </div>
         <ContactLinks/>
       </div>
     </section>}
@@ -852,7 +868,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         <div className="adv-dialog__head">
           <span className="adv-kicker">{worldHeading}</span>
           <h2 id="adv-map-heading">{t("地图与作品","Atlas & projects")}</h2>
-          <p>{ready?t("点击作品试用。拖动指针选站，点击信标前往。","Try a project, turn the dial or click a station to travel."):t("地形正在载入，你可以先查看作品。","You can browse projects while the valley loads.")}</p>
+          <p>{atlasArchive?t("展开项目阅读细节，点击插画试用开源作品。","Expand a project to read more or try the illustrated demos."):ready?t("点击作品试用。拖动指针选站，点击信标前往。","Try a project, turn the dial or click a station to travel."):t("地形正在载入，你可以先查看作品。","You can browse projects while the valley loads.")}</p>
         </div>
       }>
         {mapOpen&&<div className="adv-atlas-layout">
@@ -863,12 +879,11 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
             onSecret={()=>setSecret(t("你绕了世界一圈，它仍然指向你。","A full turn around the world. The needle still finds you."))}/>
           {atlasArchive?<section className="adv-atlas-archive" aria-label={t("个人档案","Personal archive")}>
             <div className="adv-atlas-archive__head">
-              <span className="adv-kicker">{t("个人档案 / ZACK SHI","PERSONAL ARCHIVE / ZACK SHI")}</span>
-              <button onClick={returnFromAtlasArchive}>{t("返回信标","BACK TO BEACONS")} <AdventureIcon name="external"/></button>
-            </div>
-            <div className="adv-atlas-archive__title">
-              <TravelerSeal locale={locale} size="sm" />
-              <h3 ref={archiveHeading} tabIndex={-1}>{t("旅人手记","TRAVELER'S NOTES")}</h3>
+              <div className="adv-atlas-archive__title">
+                <TravelerSeal locale={locale} size="sm" />
+                <h3 ref={archiveHeading} tabIndex={-1}>{t("旅人手记","TRAVELER'S NOTES")}</h3>
+              </div>
+              <button onClick={returnFromAtlasArchive}>{t("返回信标","BACK TO BEACONS")}</button>
             </div>
             <div className="adv-atlas-archive__copy">{archive}</div>
           </section>:<div>
@@ -918,19 +933,25 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
           </div>
         </div>
       }>
-        <div className="adv-about-copy">{children}</div>
-        <button className="adv-button adv-about-journey" onClick={event=>{
-          recordVisit("archive-open");setAtlasArchive(true);openMap(true,event.currentTarget);
-        }}>{t("查看个人经历","View experience")} <AdventureIcon name="external"/></button>
-        <div className="adv-about-foot">
-          <div className="adv-qr">
-            <Image loading="lazy" src="/images/generated-ui/wechat-qr.png" width={128} height={128} unoptimized alt={t("微信二维码","WeChat QR code")}/>
-            <small>Jay_sz1</small>
+        {aboutOpen&&<>
+          <div className="adv-profile">
+            <div>
+              {children}
+              <button className="adv-button adv-about-journey" onClick={event=>{
+                recordVisit("archive-open");setAtlasArchive(true);openMap(true,event.currentTarget);
+              }}>{t("查看个人经历与项目","View experience & projects")} <AdventureIcon name="external"/></button>
+            </div>
+            <div className="adv-qr">
+              <ContactLinks/>
+              <Image src="/images/generated-ui/wechat-qr.png" width={144} height={144} unoptimized alt={t("微信二维码","WeChat QR code")}/>
+            </div>
           </div>
-          <p className="adv-credits">Vanguard by T. Choonyung · Adobe Mixamo<br/>Landscape lighting & stone · Poly Haven (CC0)<br/>
+          <details className="adv-credits">
+            <summary>{t("美术与音频来源","Art & audio credits")}</summary>
+            Vanguard by T. Choonyung · Adobe Mixamo<br/>Landscape lighting & stone · Poly Haven (CC0)<br/>
             <a href="/audio/adventure/SOURCES.md" target="_blank" rel="noreferrer">{t("音频来源","Audio credits")}</a>
-          </p>
-        </div>
+          </details>
+        </>}
       </TabletContents>
     </dialog>
     <dialog ref={projectDialog} className={`adv-dialog adv-dialog--project${liveInspection&&desktopLive?" adv-dialog--inspection":""}`}

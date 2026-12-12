@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
+import {PerspectiveCamera, Vector3} from 'three';
 import {cameraAvatarVisibility, cameraClearanceFraction, recoverCameraBoom, recoverShortCameraBoom, type CameraSolid} from '../../world/adventure/camera-clearance';
-import {setWalkAim, setWalkEye, WALK_CAMERA} from '../../world/adventure/camera-config';
+import {FINALE_ANCHOR, finaleComposition, setWalkAim, setWalkEye, WALK_CAMERA} from '../../world/adventure/camera-config';
 
 const flat = () => 0;
 const solid = (x: number, z: number, r: number, height = 3) => ({x, z, r, height});
@@ -8,6 +9,21 @@ const ray = (desired: {x:number;y:number;z:number}, solids: readonly CameraSolid
   cameraClearanceFraction({x: 0, y: 1.5, z: 0}, desired, solids, ground);
 
 describe('adventure camera clearance', () => {
+  it.each([[801,600],[899,640],[1440,900]])('frames the entire name left of the finale at %dx%d', (width, height) => {
+    const view = finaleComposition(width, height, 52);
+    const camera = new PerspectiveCamera(view.fov, width / height);
+    camera.position.set(view.eyeX, view.eyeY, view.eyeZ);
+    camera.lookAt(view.aimX, view.aimY, FINALE_ANCHOR.z);
+    camera.updateMatrixWorld();
+    const panelLeft = width - Math.min(560, width * .44) - Math.min(68, width * .045);
+    for (const dx of [-8.1,8.1]) for (const dy of [-1.5,1.5]) {
+      const corner = new Vector3(dx,dy,0).multiplyScalar(view.nameScale).add(FINALE_ANCHOR).project(camera);
+      const x = (corner.x + 1) * width / 2;
+      expect(x).toBeGreaterThan(0);
+      expect(x).toBeLessThan(panelLeft);
+    }
+  });
+
   it.each([WALK_CAMERA.distance, 2.1])('keeps the %.1fm boom above ground while aiming at the canopy', distance => {
     const pivot = {x: 3, y: 1.45, z: -5};
     const level = {x: 0, y: 0, z: 0};

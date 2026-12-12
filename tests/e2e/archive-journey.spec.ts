@@ -55,6 +55,11 @@ test("the zh personal archive opens its journey from About and the Meridian arch
   await expect(map).toBeVisible();
   await assertJourney(archive, "zh");
   await assertWorksAndContact(archive, "zh");
+  const demo = archive.locator('[data-work-preview="virtualpad"]');
+  await demo.click();
+  await expect(page.locator("dialog.adv-dialog--project .adv-sample-pad")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(demo).toBeFocused();
 
   await map.getByRole("button", {name: "返回信标"}).click();
   const archiveButton = page.getByRole("button", {name: "打开 Zack Shi 个人档案"});
