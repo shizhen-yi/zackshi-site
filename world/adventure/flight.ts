@@ -5,6 +5,7 @@ import {PLACES, terrainHeight, type PlaceId, type Point} from './terrain';
 const {clamp, damp, lerp, smootherstep} = MathUtils;
 const angle = (a:number) => Math.atan2(Math.sin(a), Math.cos(a));
 const turnBuffer = 10;
+const returnTurnRate = 1.75;
 export {FLIGHT} from './navigation';
 export type FlightReadout = {
   phase:'calling'|'perched'|'rising'|'flying'|'turning'|'returning'|'landing';
@@ -36,7 +37,7 @@ function flightRim(x:number,z:number,height:number) {
   // The shortest way off an elliptical rim follows its normal, which need
   // not point at the centre of the valley along the northern flanks.
   return {
-    radius:depth===width?width:Math.hypot(x,z)/Math.hypot(x/width,z/depth),
+    width, radius:depth===width?width:Math.hypot(x,z)/Math.hypot(x/width,z/depth),
     inward:Math.atan2(x,z*(width/depth)**2),
   };
 }
@@ -70,7 +71,7 @@ export class ValleyFlight {
   private overlook?:Vector3;
   get fromLookout(){return !!this.home;}
   get landingOnBridge(){return !!this.overlook;}
-  private returning?:{point:Vector3; yaw:number; time:number; approach:number};
+  private returning?:ReturnType<ValleyFlight['planReturn']>;
   private destination?:{id:PlaceId; point:Vector3};
   private recall=false;
   private vertical=0;
@@ -80,11 +81,11 @@ export class ValleyFlight {
   // Passing a different station never changes the selected bearing.
   private objective:FlightReadout['objective'];
 
-  constructor(start:Vector3, readonly initialYaw:number, found:ReadonlySet<string>=new Set(), home?:Vector3, private readonly groundHeight=terrainHeight) {
+  constructor(start:Vector3, private readonly returnYaw:number, found:ReadonlySet<string>=new Set(), home?:Vector3, private readonly groundHeight=terrainHeight) {
     this.objective=nextObjective(start,found);
     this.position=start.clone();
     this.origin=start.clone();
-    this.yaw=initialYaw;
+    this.yaw=home?Math.PI:returnYaw;
     this.home=home?.clone();
     this.bridgeLaunchClear=Math.hypot(start.x-LOOKOUT.x,start.z-LOOKOUT.z)>LOOKOUT.range;
   }
@@ -166,6 +167,40 @@ export class ValleyFlight {
     };
   }
 
+  // Turn onto the tangent before gliding. Leave the whole turn inside
+  // the flying area, including on the narrow side of the northern ellipse.
+  private planReturn(target:Vector3) {
+    const {position:p,yaw}=this;
+    const range=Math.hypot(target.x-p.x,target.z-p.z);
+    const rim=flightRim(p.x,p.z,p.y);
+    const room=rim.width*(1-Math.hypot(p.x,p.z)/rim.radius);
+    const bearing=range>0?Math.atan2(p.x-target.x,p.z-target.z):yaw;
+    const delta=angle(bearing-yaw);
+    const radius=Math.sign(delta)*Math.max(0,Math.min(4.5,range*.22,room*.5));
+    const point=p.clone();
+    point.x-=radius*Math.cos(yaw);
+    point.z+=radius*Math.sin(yaw);
+    const dx=point.x-target.x,dz=point.z-target.z;
+    const tangent=radius?Math.atan2(dx,dz)+Math.asin(radius/Math.hypot(dx,dz)):bearing;
+    const sweep=delta+angle(tangent-bearing);
+    const course=yaw+sweep;
+    point.x+=radius*Math.cos(course);
+    point.z-=radius*Math.sin(course);
+    const run=Math.hypot(point.x-target.x,point.z-target.z);
+    const approach=Math.max(.6,Math.hypot(run,this.landingOnBridge?0:p.y-FLIGHT.cruise)/15);
+    const bend=Math.abs(sweep)/returnTurnRate;
+    const heading=this.landingOnBridge?Math.PI:this.destination?STATION_HEADING[this.destination.id]:this.returnYaw;
+    const entry=Math.min(1,returnTurnRate*Math.abs(radius)*approach/Math.max(.01,run));
+    return {time:this.time,yaw,point,radius,course,bend,approach,heading,entry,altitude:p.y};
+  }
+
+  // Let the dragon turn across the frame instead of spinning the chase
+  // camera all the way round and back again at touchdown.
+  get viewYaw(){
+    const h=this.returning;
+    return h?h.yaw+angle(h.heading-h.yaw)*smootherstep(this.time-h.time,0,h.bend+h.approach+1.35):this.yaw;
+  }
+
   /** Returns true after touchdown. No simulation clocks or timers advance while paused. */
   step(dt:number, keys:ReadonlySet<string>, dragging:boolean) {
     if(this.waiting){
@@ -179,27 +214,32 @@ export class ValleyFlight {
     if(t>=FLIGHT.duration)this.returnHome();
     if(this.guide==='station')this.landAtStation();
     const target=this.touchdown;
-    if(this.recall && !this.returning && t>=lift) {
-      // Give a high approach enough time to shed altitude above the trees.
-      const distance=Math.hypot(p.x-target.x,p.z-target.z,this.destination?p.y-FLIGHT.cruise:0);
-      this.returning={point:p.clone(),yaw:this.yaw,time:t,approach:Math.max(.6,distance/15)};
-    }
+    if(this.recall&&!this.returning&&t>=lift)this.returning=this.planReturn(target);
     const home=this.returning;
     let turn=0, climb=0, boost=false;
     if(home){
-      const age=t-home.time;
-      const glide=smootherstep(age,0,home.approach);
+      const age=t-home.time-home.bend;
+      const u=clamp(age/home.approach,0,1);
+      // Match the tangent speed at the end of the turn and brake to a hover.
+      const glide=u*u*(3-2*u)+home.entry*u*(1-u)**2;
       const land=smootherstep(age,home.approach,home.approach+lift);
       p.lerpVectors(home.point,target,glide);
-      // Stay above the hanging gardens until the return path clears the ridge.
+      if(age<0){
+        turn=Math.sign(home.course-home.yaw);
+        this.yaw=home.course+returnTurnRate*turn*age;
+        p.x+=home.radius*(Math.cos(this.yaw)-Math.cos(home.course));
+        p.z-=home.radius*(Math.sin(this.yaw)-Math.sin(home.course));
+      }else{
+        this.yaw=home.course+angle(home.heading-home.course)*smootherstep(age,home.approach,home.approach+1.8);
+      }
+      // Hold above the high shelf until the return fits inside the
+      // lower flight boundary. Ease down from the actual approach height.
       const clearance=smootherstep(-p.z,50,110);
-      // Flare above the platform before the rider drops past the corner posts.
-      const approachY=this.landingOnBridge?lerp(home.point.y,ceiling,glide):lerp(home.point.y,FLIGHT.cruise,glide*(1-clearance));
-      p.y=lerp(approachY,target.y,this.landingOnBridge?land**1.7:land);
-      const bearing=Math.atan2(home.point.x-target.x,home.point.z-target.z);
-      const aim=home.yaw+angle(bearing-home.yaw)*smootherstep(age,0,Math.min(1.9,home.approach))*smootherstep(home.approach,.6,1.8);
-      const heading=this.landingOnBridge?Math.PI:this.destination?STATION_HEADING[this.destination.id]:this.initialYaw;
-      this.yaw=aim+angle(heading-aim)*smootherstep(age,home.approach,home.approach+1.8);
+      const desired=lerp(home.point.y,FLIGHT.cruise,glide*(1-clearance));
+      const next=Math.max(desired,home.altitude-18*dt);
+      if(this.landingOnBridge)home.altitude=lerp(home.point.y,ceiling,glide);
+      else if(!land&&Math.hypot(p.x,p.z)<=flightBoundaryAt(p.x,p.z,next))home.altitude=next;
+      p.y=lerp(home.altitude,target.y,this.landingOnBridge?land**1.7:land);
       climb=-Math.sin(land*Math.PI);
       this.height=1-land;
       this.speed=damp(this.speed,0,2,dt);

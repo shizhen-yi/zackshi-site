@@ -1118,7 +1118,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   }
   clearSonar();clearInput();
   landingEye.copy(camera.position);landingAim.copy(smoothLook);
-  flight=new ValleyFlight(player.position,valley?Math.PI:yaw,found,valley?.point,playerGround);flight.summon();
+  flight=new ValleyFlight(player.position,valley?.yaw??yaw,found,valley?.point,playerGround);flight.summon();
   overlook?.aim(nextObjective(LOOKOUT,found));
   mount.settle(flight,playerGround);
   options.onFlight?.(flight.readout());audio.play('scan');
@@ -1147,7 +1147,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   const pan=ride.guide==='lookout'&&!reducedFlight.matches?THREE.MathUtils.smootherstep(-p.z,32,94):0;
   if(activePointer===null)lookoutPan=THREE.MathUtils.damp(lookoutPan,pan,pan?3:1.18,dt);
   const azimuth=orbit+1.09*(1-reveal)*(1-greeting)+lookoutPan*.78;
-  const view=ride.yaw+azimuth;
+  const view=ride.viewYaw+azimuth;
   const back=Math.max(11.28,15.2/camera.aspect)-1.35*(1-reveal)+Math.max(0,ride.pitch)*3.2+1.6*(high+reveal);
   const shoulderLift=Math.sin(azimuth)**2*2.25;
   desiredCamera.set(Math.sin(view)*back,2.52+reveal*2.46+tilt+shoulderLift+high*6,Math.cos(view)*back);

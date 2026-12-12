@@ -400,6 +400,53 @@ describe('ValleyFlight', () => {
     expect(lowest).toBeGreaterThanOrEqual(FLIGHT.floor);
   });
 
+  it.each([20,60,120])('banks through a reversal without flying backwards or spinning the view at %i Hz', hz => {
+    const start=new Vector3(0,.1,20);
+    const ride=new ValleyFlight(start,0);
+    const dt=1/hz;
+    advance(ride,6.15,empty,dt);
+    ride.returnHome();
+    let bank=0, reverse=0, lateral=0, pan=0, landed=false;
+    for(let i=0;i<8*hz&&!landed;i++){
+      const {x,z}=ride.position;
+      landed=ride.step(dt,empty,false);
+      const dx=ride.position.x-x,dz=ride.position.z-z;
+      reverse+=Math.max(0,dx*Math.sin(ride.yaw)+dz*Math.cos(ride.yaw));
+      lateral=Math.max(lateral,Math.abs(ride.position.x));
+      bank=Math.max(bank,Math.abs(ride.bank));
+      pan=Math.max(pan,Math.abs(ride.viewYaw));
+    }
+    expect(landed).toBe(true);
+    expect(ride.position).toEqual(start);
+    expect(bank).toBeGreaterThan(.35);
+    expect(lateral).toBeGreaterThan(5);
+    expect(reverse).toBeLessThan(.01);
+    expect(pan).toBeLessThan(.01);
+  });
+
+  it('stays inside the northern rim and faces the saved valley heading when returning from the deck', () => {
+    const start=new Vector3(LOOKOUT.x,LOOKOUT.y,LOOKOUT.z);
+    const home=new Vector3(-5.8,.1,-34.4);
+    const ride=new ValleyFlight(start,-.7,empty,home);
+    expect(ride.yaw).toBe(Math.PI);
+    ride.time=16;
+    ride.position.set(16.9,82.7,-125.1);
+    ride.yaw=-.18;
+    ride.returnHome();
+    let landed=false;
+    for(let i=0;i<600&&!landed;i++){
+      const before=ride.position.clone();
+      landed=ride.step(1/30,empty,false);
+      const {x,y,z}=ride.position;
+      expect(Math.hypot(x,z)).toBeLessThanOrEqual(flightBoundaryAt(x,z,y)+1e-6);
+      expect(before.distanceTo(ride.position)).toBeLessThan(1);
+    }
+    expect(landed).toBe(true);
+    expect(ride.position).toEqual(home);
+    expect(Math.cos(ride.yaw+.7)).toBeCloseTo(1);
+    expect(Math.cos(ride.viewYaw+.7)).toBeCloseTo(1);
+  });
+
   it('honours an active recall during takeoff and lands at the exact origin', () => {
     const origin = new Vector3(4, FLIGHT.floor + 2, -6);
     const flight = new ValleyFlight(origin, .4);
