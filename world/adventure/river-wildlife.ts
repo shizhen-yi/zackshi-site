@@ -71,6 +71,9 @@ function swiftGeometry() {
   return join([
     wings,
     tint(new THREE.SphereGeometry(1, 10, 6).scale(.078,.072,.34).translate(0,.045,-.015),'#102632'),
+    // A compact shoulder/chest volume makes the wing root read into the neck
+    // instead of disappearing as a flat seam behind the head.
+    tint(new THREE.SphereGeometry(1, 8, 5).scale(.091,.074,.12).translate(0,.054,-.232),'#183b43'),
     tint(new THREE.SphereGeometry(1, 9, 6).scale(.061,.058,.095).translate(0,.068,-.325),'#1f484e'),
     tint(new THREE.ConeGeometry(.024,.14,8).rotateX(-Math.PI/2).translate(0,.057,-.404),'#d49a55'),
     ...[-1,1].map(side=>tint(
@@ -207,10 +210,10 @@ export function buildBankSkippers(parent: THREE.Group, ground: (x:number,z:numbe
       oval(s*.23,.066,.136,.065,.048,.162,'#417364',1,-s*.22),
       surface(joint,'#46756b'),
       oval(s*.175,.041,-.206,.055,.023,.068,'#a87337'),
-      oval(s*.115,.316,-.214,.071,.074,.124,'#132e32',1,-s*.19,10),
-      oval(s*.145,.338,-.297,.033,.032,.024,'#d08f3b',0,-s*.65,10),
-      oval(s*.158,.339,-.313,.026,.012,.010,'#070f12',0,-s*.65),
-      oval(s*.155,.35,-.325,.007,.007,.006,'#fff4cd',0,0,5),
+      oval(s*.105,.314,-.214,.074,.081,.138,'#132e32',1,-s*.19,10),
+      oval(s*.154,.334,-.309,.032,.024,.016,'#c1843b',0,-s*.65,10),
+      oval(s*.163,.335,-.321,.021,.009,.005,'#070f12',0,-s*.65),
+      oval(s*.161,.341,-.324,.004,.004,.004,'#fff4cd',0,0,5),
       oval(s*.056,.291,-.38,.01,.006,.009,'#102425',0,0,5),
     );
     for(const toe of [-1,0,1]){
