@@ -1,17 +1,14 @@
-import {useCallback, useEffect, useRef, type ReactNode} from "react";
-import Image from "next/image";
+import type {ReactNode} from "react";
 import {AdventureIcon, StarwingMark} from "./AdventureIcons";
 import {useTranslations} from "next-intl";
 import {loadingPercent} from "./loading-readout";
 import "./loading-ritual.css";
 
-const stillStars = Array.from({length:116},(_,index)=>{
-  const turn = (index+1)*2.39996323;
-  const radius = Math.sqrt((index+.5)/116);
-  const light = (Math.sin(index*45.1)+1)*.5;
-  return {left: (50 + Math.cos(turn)*radius*69).toFixed(2) + "%", top: (50 + Math.sin(turn)*radius*69).toFixed(2) + "%",
-    width: light>.975 ? 2 : 1, height: light>.975 ? 2 : 1, opacity: .18+light*.58};
-});
+// Two layers of pinpoints keep the server-rendered sky light.
+const starLayers = [160, 23].map((count,layer)=>Array.from({length:count},(_,i)=>{
+  const x=((i+1)*61.8034+layer*8)%100, y=((i+1)*41.42136)%100;
+  return `${x.toFixed(2)}vw ${y.toFixed(2)}vh ${layer?"4px 1px #ffda87":"0 #d3dbe4"}`;
+}).join(","));
 
 export interface LoadingRitualProps {
   directory: ReactNode;
@@ -26,7 +23,6 @@ export interface LoadingRitualProps {
   returning: boolean;
   onRetryOpening?: () => void;
   onSkip: (keyboard: boolean) => void;
-  onWarmEntry: () => void;
   onGateEntry: (muted: boolean) => void;
 }
 
@@ -48,34 +44,7 @@ export function LoadingRitual({
   onRetryOpening,
   onSkip,
   onGateEntry,
-  onWarmEntry,
 }: LoadingRitualProps) {
-  const warmTimer = useRef<number | undefined>(undefined);
-  const cancelWarmEntry = useCallback(() => {
-    window.clearTimeout(warmTimer.current);
-    warmTimer.current = undefined;
-  }, []);
-  useEffect(() => cancelWarmEntry, [cancelWarmEntry, departing, requested]);
-
-  const warmAfterPause = () => {
-    if (!hydrated || requested || departing || warmTimer.current !== undefined
-        || !matchMedia("(min-width: 700px) and (pointer: fine)").matches) return;
-    warmTimer.current = window.setTimeout(() => {
-      warmTimer.current = undefined;
-      onWarmEntry();
-    }, 150);
-  };
-  const warmEntryEvents = {
-    onPointerEnter: (event: React.PointerEvent<HTMLButtonElement>) => {
-      if (event.pointerType === "mouse") warmAfterPause();
-    },
-    onPointerLeave: cancelWarmEntry,
-    onPointerDownCapture: cancelWarmEntry,
-    onFocus: (event: React.FocusEvent<HTMLButtonElement>) => {
-      if (event.currentTarget.matches(":focus-visible")) warmAfterPause();
-    },
-    onBlur: cancelWarmEntry,
-  };
   const isZh = locale === "zh";
   const gate = !departing;
 
@@ -101,14 +70,7 @@ export function LoadingRitual({
       data-enter-gate={gate || undefined} data-hydrated={hydrated || undefined} data-departing={departing || undefined}
       data-loading-complete={ready || undefined}
       data-entry={pendingEntry ?? undefined} aria-labelledby={gate?"adv-ritual-heading":undefined}>
-      {!gate&&<div className="adv-ritual__stars" aria-hidden="true">{stillStars.map((star,index)=><i key={index} style={star}/>)}</div>}
-      {gate && <>
-        <Image className="adv-ritual__art" src="/images/adventure/starwing-valley.webp" alt="" fill unoptimized preload />
-        <div className="adv-ritual__shade" aria-hidden="true"/>
-        <div className="adv-ritual__motes" aria-hidden="true">
-          {stillStars.slice(0,17).map(({left,top},i)=><i key={i} style={{left,top,animationDelay:`-${(i*.83).toFixed(2)}s`}}/>)}
-        </div>
-      </>}
+      <div className="adv-ritual__stars" aria-hidden="true">{starLayers.map((boxShadow,index)=><i key={index} style={{boxShadow}}/>)}</div>
       <span className="adv-ritual__kicker adv-sr-only">ZACK SHI / {worldName.toUpperCase()}</span>
 
       <div className="adv-ritual__loading-readout" data-loading-percent={percent}>
@@ -120,14 +82,16 @@ export function LoadingRitual({
       </div>
 
       {gate && <div className="adv-ritual__gate">
-        <div className="adv-ritual__signature"><StarwingMark/>ZACK SHI</div>
-        <h1 id="adv-ritual-heading">{isZh ? worldName : <>Emerald<br/>Star Valley</>}</h1>
-        <p>{isZh ? "师贞祎　/　AI 产品经理" : "AI Product Manager　/　Portfolio"}</p>
+        <div className="adv-ritual__signature"><StarwingMark/>{worldName}</div>
+        <div className="adv-ritual__name">
+          <h1 id="adv-ritual-heading">ZACK SHI</h1>
+          <p>{isZh ? "师贞祎　/　AI 产品经理" : "AI PRODUCT MANAGER"}</p>
+        </div>
         <div className="adv-ritual__gate-choices" aria-busy={!hydrated || (!openingReady && !returning)}>
           {hydrated && (openingReady || returning || onRetryOpening) ? <>
             {openingReady && <button type="button" className="adv-begin" onClick={()=>onGateEntry(false)}
               aria-label={isZh?"点击进入 · 开启声音":"Enter with sound"}>
-              <AdventureIcon name="sound-on"/>{isZh?"启程探索":"Begin journey"}
+              <AdventureIcon name="sound-on"/>{isZh?"开启序章":"Begin prologue"}
               <svg viewBox="0 0 36 12" aria-hidden="true"><path d="M0 6h34L26 1m8 5-8 5" fill="none" stroke="currentColor"/></svg>
             </button>}
             {onRetryOpening && <button type="button" className="adv-begin" onClick={onRetryOpening}>
@@ -137,7 +101,7 @@ export function LoadingRitual({
               {openingReady && <button type="button" onClick={()=>onGateEntry(true)}>
                 <AdventureIcon name="sound-off"/>{isZh?"静音进入":"Enter muted"}
               </button>}
-              <button className="adv-ritual__orb" type="button" aria-label={returning ? copy.accessibleName : undefined} {...warmEntryEvents}
+              <button className="adv-ritual__orb" type="button" aria-label={returning ? copy.accessibleName : undefined}
                 disabled={pendingEntry === "land"} onClick={event => onSkip(event.detail === 0)}>
                 {pendingEntry === "land" ? (isZh ? "载入中…" : "Loading…") : returning ? copy.continue : (isZh?"跳过序章":"Skip intro")}
               </button>

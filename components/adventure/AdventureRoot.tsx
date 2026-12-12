@@ -40,8 +40,6 @@ type Props = {locale:string; projects:AdventureProject[]; trails:TrailPoint[][];
 const productIds:PlaceId[] = ["painbomber", "zhiji", "virtualpad"];
 
 const loadAdventureEngine = () => import("@/world/adventure/engine");
-type AdventureRenderer = ReturnType<Awaited<ReturnType<typeof loadAdventureEngine>>["createAdventureRenderer"]>;
-
 function TabletContents({closeLabel, onClose, heading, children}: {
   closeLabel: string;
   onClose: () => void;
@@ -120,9 +118,6 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   const enteredGate = useRef(false);
   const nameAvailable = useRef(false);
   const pendingSpaceHold = useRef(false);
-  const preparedTitle = useRef<{request: ReturnType<typeof prepareWordmark>; abort: AbortController} | null>(null);
-  const preparedRenderer = useRef<AdventureRenderer | null>(null);
-  const warmGeneration = useRef(0);
   const qualityChoice = useRef<QualityMode>("auto");
   const entryAudio = useRef<Promise<AudioContext | null> | null>(null);
   const audioFrame = useRef<number | null>(null);
@@ -157,22 +152,6 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   }, []);
   const [worldRequested, setWorldRequested] = useState(false);
   const entryRequest = useRef<"name" | "land" | null>(null);
-  const warmAdventureEngine = useCallback(() => {
-    const generation = warmGeneration.current;
-    void loadAdventureEngine().then(({createAdventureRenderer}) => {
-      if (generation !== warmGeneration.current || document.hidden || entryRequest.current ||
-          controls.current || preparedRenderer.current) return;
-      // Keep the warm canvas detached. World assets, audio and rendering start
-      // only when the player chooses an entry.
-      preparedRenderer.current = createAdventureRenderer();
-    }).catch(() => {});
-  }, []);
-  const releaseWarmRenderer=useCallback(()=>{
-    warmGeneration.current++;
-    preparedRenderer.current?.forceContextLoss();
-    preparedRenderer.current?.dispose();
-    preparedRenderer.current=null;
-  },[]);
   const focusEntryCanvas = useRef(false);
   const [pendingEntry, setPendingEntry] = useState<"name" | "land" | null>(null);
   const selectEntry = useCallback((choice: "name" | "land" | null, keyboard = false) => {
@@ -354,34 +333,6 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     if (ready) controls.current?.skipPrologue();
     else selectEntry("land");
   }, [ready, clearShortBurst, recordVisit, selectEntry]);
-  useEffect(() => {
-    if (!hydrated || reduced || worldRequested || projectOpen) return;
-    const prepareTitle = () => {
-      if (document.hidden || controls.current || entryRequest.current || preparedTitle.current ||
-          (progress.introSeen() && !replayOpening.current) ||
-          !matchMedia("(min-width: 700px) and (pointer: fine)").matches) return;
-      const abort = new AbortController();
-      preparedTitle.current = {abort, request: prepareWordmark(prologueParticleCount(false), abort.signal)};
-    };
-    let cancelPreparation: (() => void) | undefined;
-    const frame = requestAnimationFrame(() => {
-      // The painted title gets a frame before its background preparation.
-      if (typeof window.requestIdleCallback === "function") {
-        const idle = window.requestIdleCallback(prepareTitle, {timeout: 400});
-        cancelPreparation = () => window.cancelIdleCallback(idle);
-      } else {
-        const next = requestAnimationFrame(prepareTitle);
-        cancelPreparation = () => cancelAnimationFrame(next);
-      }
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      cancelPreparation?.();
-      preparedTitle.current?.abort.abort();
-      preparedTitle.current = null;
-      releaseWarmRenderer();
-    };
-  }, [hydrated, progress, reduced, releaseWarmRenderer, worldRequested, projectOpen]);
   useEffect(()=>{
     if(!canvas.current)return;
     let disposed=false;
@@ -414,13 +365,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         setLoading(0);
       };
       const compact = window.matchMedia("(pointer: coarse)").matches || canvas.current.clientWidth < 700;
-      const title = preparedTitle.current;
-      preparedTitle.current = null;
-      if (title) {
-        if (compact) title.abort.abort();
-        else startup.signal.addEventListener("abort", () => title.abort.abort(), {once: true});
-      }
-      const wordmark = !compact ? title?.request ?? prepareWordmark(prologueParticleCount(false), startup.signal) : undefined;
+      const wordmark = !compact ? prepareWordmark(prologueParticleCount(false), startup.signal) : undefined;
       const landscape = prepareLandscape(compact, startup.signal);
       void landscape.then(buffers => { if (buffers) reportStartup(.10); }, () => {});
       void loadAdventureEngine().then(async ({mountAdventure}) => {
@@ -428,12 +373,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         // Desktop can play the particle title while the worker builds the valley.
         const buffers = compact ? await landscape : landscape;
         if(disposed)return;
-        controls.current=mountAdventure(canvas.current!,{locale,wordmark,openingTypeface,coveredTitle:true,initialQuality:qualityChoice.current,takeRenderer:()=>{
-          const renderer = preparedRenderer.current;
-          preparedRenderer.current = null;
-          if (!renderer || !renderer.getContext().isContextLost()) return renderer ?? undefined;
-          renderer.dispose();
-        },takeEntryAudio:()=>{
+        controls.current=mountAdventure(canvas.current!,{locale,wordmark,openingTypeface,coveredTitle:true,initialQuality:qualityChoice.current,takeEntryAudio:()=>{
           const context = entryAudio.current;
           entryAudio.current = null;
           return context;
@@ -706,7 +646,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         <option value="low">{t("低","Low")}</option>
       </select>
     </label><a href={`/${locale}?text=1`} data-visit-text>{t("文字版","TEXT")}</a><a href={locale==="en"?"/zh":"/en"}>{locale==="en"?"中":"EN"}</a></div>}
-    {(mode==="title" || (mode==="prologue" && prologuePhase!=="transit"))&&<LoadingRitual departing={mode!=="title"} locale={isZh?"zh":"en"} loading={loading} ready={ready} requested={worldRequested} hydrated={hydrated} pendingEntry={pendingEntry} returning={returning} openingReady={openingReady} onRetryOpening={openingStatus==="failed"?()=>showPrologue():undefined} onSkip={keyboard=>{recordVisit(returning?"continue-exploring":"skip-opening");start(keyboard);}} onGateEntry={openThroughGate} onWarmEntry={warmAdventureEngine}
+    {(mode==="title" || (mode==="prologue" && prologuePhase!=="transit"))&&<LoadingRitual departing={mode!=="title"} locale={isZh?"zh":"en"} loading={loading} ready={ready} requested={worldRequested} hydrated={hydrated} pendingEntry={pendingEntry} returning={returning} openingReady={openingReady} onRetryOpening={openingStatus==="failed"?()=>showPrologue():undefined} onSkip={keyboard=>{recordVisit(returning?"continue-exploring":"skip-opening");start(keyboard);}} onGateEntry={openThroughGate}
       directory={<>
         <button type="button" data-work onClick={event=>openDialog("project",event.currentTarget,projects[0].id)}>{t("查看作品","Projects")}</button>
         <button type="button" onClick={event=>openAbout(true,event.currentTarget)}>{t("关于与联系","About & contact")}</button>

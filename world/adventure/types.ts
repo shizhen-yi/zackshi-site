@@ -2,7 +2,6 @@ import type {WordmarkBuffers} from './wordmark';
 import type {PlaceId} from './terrain';
 import type {QualityMode} from './quality';
 import type {ProloguePhase} from './prologue';
-import type {WebGLRenderer} from 'three';
 export type OpeningPointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>;
 export type AdventureFrame={x:number;z:number;heading:number;nearest:PlaceId|null;distance:number;moving:boolean;mode:'title'|'prologue'|'explore'|'finale';fps:number};
 export type FlightStatus = import('./flight').FlightReadout | 'loading' | null;
@@ -12,7 +11,6 @@ export interface AdventureOptions {
   coveredTitle?: boolean;
  wordmark?: Promise<WordmarkBuffers | undefined>;
  openingTypeface?: Promise<ArrayBuffer>;
- takeRenderer?: () => WebGLRenderer | undefined;
  initialQuality?:QualityMode;
  finaleSeen?:boolean;
  firstReplyReceived?:boolean;

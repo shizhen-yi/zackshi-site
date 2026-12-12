@@ -94,7 +94,7 @@ function compareOpaqueDepth(a:OpaqueRenderItem,b:OpaqueRenderItem) {
 // program compiles, so the whole valley shares one aerial perspective.
 installValleyAtmosphere();
 
-export function createAdventureRenderer() {
+function createAdventureRenderer() {
  // Antialias the scene in the compositor, without multisampling its output triangle.
  const renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});
  // Cache the hardware limit before the title queues GPU work. A first
@@ -123,7 +123,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  let mode:AdventureFrame['mode']='title';
  let prologue:PrologueController|undefined;
  let renderer:THREE.WebGLRenderer;
- try { renderer=options.takeRenderer?.() ?? createAdventureRenderer(); }
+ try { renderer=createAdventureRenderer(); }
  catch {loadDiagnostics?.mark('webgl-unavailable');loadDiagnostics?.close();options.onFatal('WebGL unavailable');return emptyControls();}
  // GPU timestamp queries are opt-in so ordinary frame-rate QA is not perturbed.
  const frameProfiler=debug&&new URLSearchParams(location.search).has('profile')?createFrameProfiler(renderer.getContext()):undefined;
