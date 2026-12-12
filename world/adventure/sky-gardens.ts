@@ -184,9 +184,11 @@ function makeGrove() {
     // A few tall crowns establish a broken skyline. Smaller edge trees fill
     // the rim without turning every island into one uniformly scaled blob.
     const radial=Math.sqrt((i+.7)/15), radius=radial*(i%4===0?.92:.76);
-    const hero=i<3, size=(hero ? (n<2?3.35:2.65) : (n<2?1.48:1.12))
-      +.54*Math.sin(i*9+crag.seed);
-    const crownLift=hero ? .34+.12*Math.sin(a*2.1) : .10+.08*Math.sin(a*3.7);
+    const hero=i<3;
+    const size=hero
+      ? Math.min(crag.width*.54, (n<2?6.2:4.7) + 1.32*Math.sin(i*9+crag.seed))
+      : (n<2?1.67:1.28)+.54*Math.sin(i*9+crag.seed);
+    const crownLift=hero ? .71+.26*Math.sin(a*2.1) : .10+.08*Math.sin(a*3.7);
     plant(crag.x+Math.cos(a)*crag.width*radius,
       crag.y+crag.drop*(.195-.11*radius)+crownLift,
       crag.z+Math.sin(a)*crag.depth*radius,size,a);
@@ -227,7 +229,7 @@ function fallingWaterGeometry() {
   for(const [i,crag] of crags.entries())for(const side of [-1,1]){
     if(i>1 && side<0)continue;
     const x=crag.x+side*crag.width*.42, z=crag.z+crag.depth*.82;
-    const origin=crag.y+crag.drop*.063, fall=crag.drop*(side>0?1.72:1.26);
+    const origin=crag.y+crag.drop*.097, fall=crag.drop*(side>0?1.84:1.43);
     for(const direction of [0,Math.PI*.43]){
       const width=crag.width*(side>0?(i===1?.29:.19):.085);
       const stride=6, start=surface.positions.length/3;
@@ -238,14 +240,14 @@ function fallingWaterGeometry() {
       });
       for(let row=0;row<=28;row++){
         const t=row/28;
-        const bend=t*(1.75*t-.28)*side;
+        const bend=t*(1.75*t-.28)*side+.27*t*Math.sin(9*t+crag.seed);
         const spread=width*(.65+.29*Math.sin(Math.PI*t)+.84*t*t);
         for(let col=0;col<stride;col++){
           const u=col/(stride-1), ribbon=(u-.5)*spread;
           color.setRGB(.39+.54*(1-t),.69+.27*(1-t),.69+.26*(1-t));
           const across=Math.cos(direction)*ribbon;
           surface.push(x+bend+across,origin-fall*t,
-            z+t*.98+Math.sin(direction)*ribbon,color,u,1-t,lipLight[col]);
+            z+Math.min(t*13,2.2)+t*.98+Math.sin(direction)*ribbon,color,u,1-t,lipLight[col]);
         }
         if(row)surface.connect(start+(row-1)*stride,start+row*stride,stride);
       }
@@ -266,7 +268,7 @@ function fallingWater(geometry: THREE.BufferGeometry, clock: {value:number}) {
       .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
         float t=1.-vSkyFall.y, x=vSkyFall.x;
         float feathers=1.-smoothstep(.19,.49,abs(x-.5+.062*sin(t*14.)));
-        float tail=1.-smoothstep(.58,1.,t);
+        float tail=1.-smoothstep(.76,1.,t);
         float rivulets=.5+.5*sin(x*43.+sin(t*8.)+.8*sin(x*18.));
         float flow=t*54.-uSkyFallTime*8.+sin(x*20.);
         float ribbons=.57+.21*rivulets+.16*sin(flow)+.06*sin(flow*1.98);

@@ -15,6 +15,20 @@ function advance(flight: ValleyFlight, seconds: number, keys: ReadonlySet<string
 }
 
 describe('ValleyFlight', () => {
+  it('trades speed for altitude and lets a sprint outpace a dive', () => {
+    function speedAfter(...keys: string[]) {
+      const flight = new ValleyFlight(new Vector3(0, 1, 0), 0);
+      advance(flight, FLIGHT.lift);
+      advance(flight, 1, hold(...keys));
+      return flight.speed;
+    }
+    const cruise = speedAfter();
+    const dive = speedAfter('KeyS');
+    expect(speedAfter('KeyW')).toBeLessThan(cruise);
+    expect(dive).toBeGreaterThan(cruise);
+    expect(speedAfter('ShiftLeft')).toBeGreaterThan(dive);
+  });
+
   it('keeps a long-press sprint inside the thermal radius', () => {
     // Start just inside the rim and point outward so the clamp is exercised
     // without relying on an arbitrary amount of simulation time.
