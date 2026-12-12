@@ -3,7 +3,7 @@ import {Vector3, Vector4, type Camera, type Material} from 'three';
 /** Clear foreground vegetation for the explorer or the active exhibit. */
 export function createExplorerSightline() {
   const segment = {value: new Vector4()};
-  // Walking depth and opacity in xy, inspection cut-off in z. The views are exclusive.
+  // Walking depth and opacity in xy, lens cut-off in z (negative in transit). The views are exclusive.
   const visibility = {value: new Vector3()};
   const lower = new Vector3(), upper = new Vector3();
 
@@ -28,8 +28,8 @@ export function createExplorerSightline() {
     visibility.value.set(depth, amount, 0);
   }
 
-  function inspect(depth: number) {
-    visibility.value.set(0, 0, depth);
+  function focus(depth: number, mode: 'inspect' | 'travel') {
+    visibility.value.set(0, 0, mode === 'inspect' ? depth : -depth);
   }
 
   function attach(material: Material, inspectionOnly: boolean) {
@@ -48,11 +48,18 @@ export function createExplorerSightline() {
         .replace('#include <common>', `#include <common>
           uniform vec4 uExplorerSegment;
           uniform vec3 uExplorerVisibility;
+          float sightlineNoise() {
+            return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))));
+          }
         `)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
           float explorerDepth = uExplorerVisibility.x;
           float plantDepth = vViewPosition.z;
-          if (uExplorerVisibility.z > 0.) {
+          if (uExplorerVisibility.z < 0.) {
+            // Ease past the foreground without slicing a hard circle into the canopy.
+            float distanceToLens = length(vViewPosition * vec3(2.,2.,1.)) / -uExplorerVisibility.z;
+            if (sightlineNoise() < 1. - smoothstep(.83,1.08,distanceToLens)) discard;
+          } else if (uExplorerVisibility.z > 0.) {
             // Keep a fringe of leaves at the outer edge of the lens.
             float rim = smoothstep(.33,.50,length(vViewPosition.xy)/max(plantDepth,.01));
             if (plantDepth < uExplorerVisibility.z * (1.-.52*rim)) discard;
@@ -71,8 +78,7 @@ export function createExplorerSightline() {
             // leaf depth and shadows without drawing sorted transparent plants.
             // A leaf touching the lens should reveal the trail and its forks.
             fade=max(fade,(1.-smoothstep(.65,1.86,plantDepth))*uExplorerVisibility.y);
-            float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))));
-            if (grain < fade) discard;
+            if (sightlineNoise() < fade) discard;
           }
         `);
     };
@@ -82,6 +88,6 @@ export function createExplorerSightline() {
   return {
     attach: (material: Material) => attach(material, false),
     attachForInspection: (material: Material) => attach(material, true),
-    update, inspect,
+    update, focus,
   };
 }

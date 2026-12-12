@@ -1003,7 +1003,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   if(!inspection?.update(dt,host.clientWidth,host.clientHeight))return;
   const previousCamera=scenePass.camera;
   const labelVisible=stationLabel?.visible;
-  world?.setInspectionSightline(inspection.foliageDepth);
+  world?.setCameraSightline(inspection.foliageDepth,'inspect');
   scenePass.camera=inspection.camera;
   if(stationLabel)stationLabel.visible=false;
   try{
@@ -1818,7 +1818,18 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  });
  resize.observe(host);
  camera.position.set(18,12.5,39);smoothLook.set(-4,4,-24);camera.lookAt(smoothLook);
- function tick(){if(disposed)return;arrivalDraws=0;raf=requestAnimationFrame(tick);const realDt=clock.getDelta(),dt=Math.min(realDt,.05);if(debug)debugElapsed+=realDt;const debugFrame=debug&&debugElapsed>=.1;if(debugFrame)debugElapsed=0;if(debugFrame){canvas.dataset.audio=audio.state();canvas.dataset.uiAudio=JSON.stringify(audio.uiState());canvas.dataset.paused=String(paused);canvas.dataset.camera=camera.position.toArray().map(n=>n.toFixed(2)).join(',');}if(hidden||fatal)return;if(paused){if(inspection)renderInspection(dt);return;}const travelling=Boolean(journey);if(journey){journey=advanceJourney(journey,dt);const sample=sampleJourney(journey);camera.position.set(sample.camera.x,sample.camera.y,sample.camera.z);smoothLook.set(sample.target.x,sample.target.y,sample.target.z);player.visible=false;contact.visible=false;if(journeyDone(journey))finishJourney();}if(debug&&ready&&mode==='explore'){perf.record(realDt);perfTick+=realDt;if(perfTick>=1){perfTick=0;canvas.dataset.performance=JSON.stringify(perf.snapshot());if(frameProfiler)canvas.dataset.frameProfile=JSON.stringify(frameProfiler.snapshot());}}elapsed+=dt;fpsFrames++;fpsTime+=realDt;if(fpsTime>=1){fps=Math.round(fpsFrames/fpsTime);fpsFrames=0;fpsTime=0;}
+ function tick(){if(disposed)return;arrivalDraws=0;raf=requestAnimationFrame(tick);const realDt=clock.getDelta(),dt=Math.min(realDt,.05);if(debug)debugElapsed+=realDt;const debugFrame=debug&&debugElapsed>=.1;if(debugFrame)debugElapsed=0;if(debugFrame){canvas.dataset.audio=audio.state();canvas.dataset.uiAudio=JSON.stringify(audio.uiState());canvas.dataset.paused=String(paused);canvas.dataset.camera=camera.position.toArray().map(n=>n.toFixed(2)).join(',');}if(hidden||fatal)return;if(paused){if(inspection)renderInspection(dt);return;}
+  const travelling=Boolean(journey);
+  if(journey){
+   journey=advanceJourney(journey,dt);
+   const {camera:eye,target,foliageDepth}=sampleJourney(journey);
+   camera.position.set(eye.x,eye.y,eye.z);
+   smoothLook.set(target.x,target.y,target.z);
+   world?.setCameraSightline(foliageDepth,'travel');
+   player.visible=false;contact.visible=false;
+   if(journeyDone(journey))finishJourney();
+  }
+  if(debug&&ready&&mode==='explore'){perf.record(realDt);perfTick+=realDt;if(perfTick>=1){perfTick=0;canvas.dataset.performance=JSON.stringify(perf.snapshot());if(frameProfiler)canvas.dataset.frameProfile=JSON.stringify(frameProfiler.snapshot());}}elapsed+=dt;fpsFrames++;fpsTime+=realDt;if(fpsTime>=1){fps=Math.round(fpsFrames/fpsTime);fpsFrames=0;fpsTime=0;}
   if(development)tryIntroPreview();
   if(!previewing&&sonarDiscoveries.size)advanceSonarDiscoveries(sonarDiscoveries,elapsed,markFound);
   const traceStart=transitionProfile?performance.now():0;
@@ -2016,7 +2027,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    else audio.followValley(listener.x,listener.z,right[0],right[2]);
   }
   if(mode==='explore'&&player.visible&&!travelling)world?.setExplorerSightline(camera,player.position,avatarVisibility);
-  else world?.setExplorerSightline();
+  else if(!journey)world?.setExplorerSightline();
   (contact.material as THREE.MeshBasicMaterial).opacity = .65 * (1 - jumpHeight * .18) * (mode === 'prologue' ? worldReveal : 1);
   updateSurvey(dt);if(debugFrame)surveyDebug();
   if(!previewing&&elapsed>=firstSignalAt){

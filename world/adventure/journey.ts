@@ -19,13 +19,29 @@ const clamp01=(value:number)=>Math.max(0,Math.min(1,value));
 const smoothstep=(value:number)=>{const t=clamp01(value);return t*t*(3-2*t);};
 const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
 
+// Rise before travelling horizontally, so a trunk just off the starting
+// mark cannot stretch the whole shot into a nearly vertical aerial view.
+const liftTime=.16;
+const lift=(phase:number)=>1-Math.cos(Math.PI*phase)**4;
+const yaw=(eye:JourneyPoint,aim:JourneyPoint)=>Math.atan2(aim.x-eye.x,aim.z-eye.z);
+
 export function sampleJourney(state:JourneyState, elapsed=state.elapsed) {
-  const t=smoothstep(elapsed/state.duration);
-  if (elapsed<=0) return {t:0,camera:{...state.startCamera},target:{...state.startTarget},player:{...state.startPlayer}};
-  if (elapsed>=state.duration) return {t:1,camera:{...state.endCamera},target:{...state.endTarget},player:{...state.endPlayer}};
-  const arc=Math.sin(Math.PI*t)*state.apex;
+  if (elapsed<=0) return {t:0,foliageDepth:0,camera:{...state.startCamera},target:{...state.startTarget},player:{...state.startPlayer}};
+  if (elapsed>=state.duration) return {t:1,foliageDepth:0,camera:{...state.endCamera},target:{...state.endTarget},player:{...state.endPlayer}};
+  const phase=elapsed/state.duration;
+  const t=(1-Math.cos(Math.PI*clamp01((phase-liftTime)/(1-2*liftTime))))/2;
+  const arc=state.apex*lift(phase);
   const point=(a:JourneyPoint,b:JourneyPoint,arcAmount:number):JourneyPoint=>({x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t)+arc*arcAmount,z:lerp(a.z,b.z,t)});
-  return {t,camera:point(state.startCamera,state.endCamera,1),target:point(state.startTarget,state.endTarget,.42),player:point(state.startPlayer,state.endPlayer,.18)};
+  const camera=point(state.startCamera,state.endCamera,1),target=point(state.startTarget,state.endTarget,.38);
+  // Turn along the shorter arc, glancing into the direction of travel.
+  const start=yaw(state.startCamera,state.startTarget);
+  const delta=yaw(state.endCamera,state.endTarget)-start;
+  const heading=start+Math.atan2(Math.sin(delta),Math.cos(delta))*smoothstep(phase);
+  const look=heading+1.32*Math.sin(yaw(state.startCamera,state.endCamera)-heading)*Math.sin(Math.PI*phase)**2;
+  const reach=Math.hypot(target.x-camera.x,target.z-camera.z)+arc*.48;
+  target.x=camera.x+reach*Math.sin(look);
+  target.z=camera.z+reach*Math.cos(look);
+  return {t,foliageDepth:Math.min(32,arc*1.45),camera,target,player:point(state.startPlayer,state.endPlayer,.18)};
 }
 
 export function advanceJourney(state:JourneyState,dt:number) {
@@ -42,14 +58,15 @@ export function journeyDone(state:JourneyState) { return state.elapsed>=state.du
  * flight planner testable without a renderer or hidden browser state.
  */
 export function requiredJourneyApex(
-  samples: readonly {u:number;baseline:number;clearance:number}[],
+  samples: readonly JourneyClearanceSample[],
   minimum=8,
 ) {
   return Math.max(minimum,...samples.map(sample=>{
-    const arc=Math.sin(Math.PI*Math.max(0,Math.min(1,sample.u)));
-    // Endpoints are the already validated camera poses. Every interior
-    // crossing, including one very close to an endpoint, still needs clearance.
-    return sample.u<=0||sample.u>=1?0:Math.max(0,(sample.clearance-sample.baseline+1)/arc);
+    // Endpoints are already validated. Invert sampleJourney's horizontal
+    // easing to test every interior crossing at the time it occurs.
+    if(sample.u<=0||sample.u>=1)return 0;
+    const phase=liftTime+(1-2*liftTime)*Math.acos(1-2*sample.u)/Math.PI;
+    return (sample.clearance-sample.baseline+1)/lift(phase);
   }));
 }
 
@@ -84,5 +101,7 @@ export function planJourneyClearance(
     for(const solid of solids)if(Math.hypot(x-solid.x,z-solid.z)<=solid.r+.3)clearance=Math.max(clearance,solid.height+.5);
     return {u,baseline,clearance};
   });
-  return {samples,apex:requiredJourneyApex(samples)};
+  // Longer crossings skim above the crowns even when they miss every trunk.
+  const canopy=Math.max(8,Math.min(23,length*.78));
+  return {samples,apex:requiredJourneyApex(samples,canopy)};
 }

@@ -125,11 +125,13 @@ describe('station inspection', () => {
     const shader = {fragmentShader: THREE.ShaderLib.standard.fragmentShader, uniforms: {}} as Parameters<THREE.Material['onBeforeCompile']>[0];
     material.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
     const visibility = shader.uniforms.uExplorerVisibility.value as THREE.Vector3;
-    sightline.inspect(14);
+    sightline.focus(9,'travel');
+    expect(visibility.toArray()).toEqual([0, 0, -9]);
+    sightline.focus(14,'inspect');
     expect(visibility.toArray()).toEqual([0, 0, 14]);
     sightline.update(new THREE.PerspectiveCamera(), new THREE.Vector3(0, 0, -3));
     expect(visibility.toArray()).toEqual([3, 1, 0]);
-    sightline.inspect(10);
+    sightline.focus(10,'inspect');
     sightline.update();
     expect(visibility.toArray()).toEqual([0, 0, 0]);
     material.dispose();
