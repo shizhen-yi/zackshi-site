@@ -47,13 +47,15 @@ export function finaleComposition(width: number, height: number, fov: number) {
   const clearWidth=width-journalWidth-journalInset;
   const gutter=Math.min(56,width*.035);
   const centerNdc=clearWidth/width-1;
-  const distance=Math.max(26,15/horizontalTan);
-  const eyeX=portrait?0:2.8;
-  const eyeY=portrait?20:10.3;
+  // The higher desktop view clears the palm in front of the ring and
+  // puts the last letter against the cliff, just left of the white water.
+  const distance=stacked?Math.max(26,15/horizontalTan):Math.max(25.5,19.5/horizontalTan);
+  const eyeX=stacked?(portrait?0:2.8):3.6;
+  const eyeY=stacked?(portrait?20:10.3):19;
   // Pan by the angle to the anchor plus the desired on-screen offset.
   const yaw=Math.atan2(FINALE_ANCHOR.x-eyeX,distance)-Math.atan(centerNdc*horizontalTan);
   const aimX=eyeX+distance*Math.tan(yaw);
-  const aimY=stacked?FINALE_ANCHOR.y-.47*verticalTan*distance:11.5;
+  const aimY=stacked?FINALE_ANCHOR.y-.47*verticalTan*distance:7.8;
   const eyeZ=FINALE_ANCHOR.z+distance;
   const camera=new PerspectiveCamera(fov,aspect);
   camera.position.set(eyeX,eyeY,eyeZ);
@@ -63,7 +65,7 @@ export function finaleComposition(width: number, height: number, fov: number) {
   const corner=new Vector3();
   // The nearer edge widens when the camera pans. Fit the projected bounds
   // against the journal's space, using the full wordmark including grain jitter.
-  let lo=0, hi=1.4;
+  let lo=0, hi=stacked?1.4:1.18;
   for(let i=0;i<12;i++){
     const scale=(lo+hi)*.5;
     let fits=true;

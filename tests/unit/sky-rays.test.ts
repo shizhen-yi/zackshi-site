@@ -38,6 +38,23 @@ describe('canopy ray flight',()=>{
     expect(x()-arrival).toBeLessThan(.4);
   });
 
+  it('keeps the upper flock above the beacon sightline and rejoins its usual routes',()=>{
+    const parent=new THREE.Group(), pose=new THREE.Matrix4();
+    const update=buildSkyRays(parent,{value:0});
+    const rays=parent.getObjectByName('SkyRayBodies') as THREE.InstancedMesh;
+    const height=(index:number)=>{rays.getMatrixAt(index,pose);return pose.elements[13];};
+    update(0,0,true);
+    const initial=height(2);
+    update(0,1/60,false);
+    expect(height(2)-initial).toBeLessThan(.02);
+    for(let i=1;i<=1800;i++){
+      update(i/30,1/30,false);
+      if(i>=195)for(let j=2;j<rays.count;j++)expect(height(j)).toBeGreaterThan(20);
+    }
+    for(let i=0;i<300;i++)update(0,1/30,true);
+    expect(height(2)).toBeCloseTo(initial,2);
+  });
+
   it('keeps thermals below the rider while diving back to the canopy',()=>{
     const parent=new THREE.Group(), pose=new THREE.Matrix4();
     const update=buildSkyRays(parent,{value:0});

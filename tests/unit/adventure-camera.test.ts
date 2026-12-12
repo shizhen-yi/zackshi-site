@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {PerspectiveCamera, Vector3} from 'three';
+import {PLACES, terrainHeight} from '../../world/adventure/terrain';
 import {cameraAvatarVisibility, cameraClearanceFraction, recoverCameraBoom, recoverShortCameraBoom, type CameraSolid} from '../../world/adventure/camera-clearance';
 import {FINALE_ANCHOR, finaleComposition, setWalkAim, setWalkEye, WALK_CAMERA} from '../../world/adventure/camera-config';
 
@@ -23,6 +24,28 @@ describe('adventure camera clearance', () => {
       expect(x).toBeLessThan(panelLeft);
     }
   });
+
+  it.each([[801,600],[820,760],[900,1024],[1280,720],[1440,900],[1920,1080],[2560,1080]])(
+    'keeps the lit ring and its stone base inside the desktop shot at %dx%d', (width,height) => {
+      const view=finaleComposition(width,height,WALK_CAMERA.fov);
+      const camera=new PerspectiveCamera(view.fov,width/height);
+      camera.position.set(view.eyeX,view.eyeY,view.eyeZ);
+      camera.lookAt(view.aimX,view.aimY,FINALE_ANCHOR.z);
+      camera.updateMatrixWorld();
+      const {x,z}=PLACES.find(p=>p.id==="beacon")!;
+      const y=terrainHeight(x,z);
+      const panel=width-Math.min(560,width*.44)-Math.min(68,width*.045);
+      // Silhouettes of the outer torus and circular base in return-beacon.ts.
+      for(let i=0;i<32;i++){
+        const a=i*Math.PI/16, c=Math.cos(a), s=Math.sin(a);
+        for(const point of [new Vector3(x+4.84*c,y+6.7+4.84*s,z), new Vector3(x+4.2*c,y,z+4.2*s)]){
+          point.project(camera);
+          expect((point.x+1)*width/2).toBeGreaterThan(0);
+          expect((point.x+1)*width/2).toBeLessThan(panel);
+          expect(Math.abs(point.y)).toBeLessThan(1);
+        }
+      }
+    });
 
   it.each([WALK_CAMERA.distance, 2.1])('keeps the %.1fm boom above ground while aiming at the canopy', distance => {
     const pivot = {x: 3, y: 1.45, z: -5};

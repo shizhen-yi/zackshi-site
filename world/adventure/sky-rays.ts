@@ -185,11 +185,14 @@ export function buildSkyRays(parent: THREE.Group, clock: {value:number}) {
   for(const [index,route] of routes.entries())membrane.setColorAt(index,new THREE.Color(route.color));
   parent.add(flock);
   const pose=new THREE.Object3D(), look=new THREE.Vector3();
-  let clearance=0;
+  let clearance=0,beaconLift=0;
   const thermal=routes.map(()=>0),avoidance=routes.map(()=>0);
   return (time: number, dt: number, exploring: boolean, visitor?:THREE.Vector3) => {
-    const previous=clearance;
+    const previous=clearance, previousLift=beaconLift;
     clearance=THREE.MathUtils.damp(clearance,exploring?0:1,1.55,dt);
+    // The beacon's updraft trails the lower pair's departure. The high
+    // flock clears the lettering and settles back along the same curves.
+    beaconLift=THREE.MathUtils.damp(beaconLift,clearance,.9,dt);
     const drift=dt>0?(clearance-previous)/dt:0;
     for(const [index,route] of routes.entries()){
       const phase=route.start+time*route.pace, sn=Math.sin(phase), cs=Math.cos(phase);
@@ -217,8 +220,10 @@ export function buildSkyRays(parent: THREE.Group, clock: {value:number}) {
       const room=Math.max(0,(visitor?.y??0)-base-7);
       const rise=THREE.MathUtils.damp(before,lift*room,.86,dt);
       thermal[index]=visitor?Math.min(room,rise):rise;
-      const y=base+thermal[index];
-      const vy=route.lift*Math.cos(wave)*route.pace*1.73+(dt>0?(thermal[index]-before)/dt:0);
+      const climb=nearby?0:Math.max(5,24-route.y);
+      const y=base+thermal[index]+climb*beaconLift;
+      const dy=thermal[index]-before+climb*(beaconLift-previousLift);
+      const vy=route.lift*Math.cos(wave)*route.pace*1.73+(dt>0?dy/dt:0);
       const lateral=vx*(-route.rz*cs*route.pace**2)-vz*(-route.rx*sn*route.pace**2);
       const bank=THREE.MathUtils.clamp(Math.atan2(lateral,(vx*vx+vz*vz)*1.15),-.62,.62);
       pose.position.set(x,y,z);

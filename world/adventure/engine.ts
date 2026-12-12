@@ -216,8 +216,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  const useSingleSampleSky=useCombinedOutput&&!mobile&&!(debug&&new URLSearchParams(location.search).get('nightCoverage')==='multisample');
  let singleSampleSky=false;
  let skyHandoffTarget:THREE.WebGLRenderTarget|undefined;
- // Keep the cinematic passes on their multisampled path. Desktop High
- // exploration instead reuses the other HDR buffer for subpixel coverage.
+ // Keep desktop High on the same pair of HDR buffers through the beacon
+ // sequence. Opening coverage is handled separately during the descent.
  let temporalAvailable=false;
  let historyActive=false;
  const temporal=new NativeTemporalResolve();
@@ -225,7 +225,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  const useOverlapBudget=!(debug&&new URLSearchParams(location.search).get('ridge-overlap')==='legacy');
  const temporalInArrival=useDeferredRidge&&!(debug&&new URLSearchParams(location.search).get('arrivalAA')==='msaa');
  const preparingArrivalHistory=()=>temporalInArrival&&mode==='prologue'&&transitionPhase==='transit'&&transitionProgress>.48;
- const wantsTemporal=()=>mode==='explore'||preparingArrivalHistory();
+ const wantsTemporal=()=>mode==='explore'||mode==='finale'||preparingArrivalHistory();
  const grassCoverage=!(debug&&new URLSearchParams(location.search).get('grassEdges')==='original');
  const usePairedBlur=!(debug&&new URLSearchParams(location.search).get('blur')==='unpaired');
  const usePackedBloom=!(debug&&new URLSearchParams(location.search).get('bloomHdr')==='rgba');
@@ -1598,6 +1598,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   if(mode==='prologue'){prologue?.skip();return;}
   if(mode!=='explore'){perf.resetWarmup();frameProfiler?.reset();}
   if(mode==='finale'||mode==='title'){
+   if(mode==='finale')resetHistory();
    // The ending camera sits above the arches. Resume at the player boom
    // instead of sweeping through their unwalkable overhead geometry.
    yaw=0;pitch=WALK_CAMERA.pitch;zoom=WALK_CAMERA.distance;camBlend=0;
@@ -1671,6 +1672,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   if(mode==='title')start();
   if(mode==='explore')beginJourney(id);
  }
+ const journalAt=6.5;
  let finaleView:ReturnType<typeof finaleComposition>|undefined;
  function finish(){
   if(found.size<3||mode==='finale')return;
@@ -1936,7 +1938,6 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   }else if(mode==='finale'){
    const previous = finaleTime;
    finaleTime+=dt;
-   const journalAt=6.5;
    const {x:width,y:height}=visibleSize;
    if(!finaleView||finaleView.width!==width||finaleView.height!==height||finaleView.fov!==camera.fov){
     finaleView=finaleComposition(width,height,camera.fov);
@@ -2134,8 +2135,9 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    }
    if(historyActive){
     const exploring=mode==='explore';
+    const stationary=exploring?!moving&&grounded&&!journey:mode==='finale'&&finaleTime>=journalAt;
     temporal.render(camera,composer.readBuffer,composer.writeBuffer,bloomOutput,drawComposer,
-     realDt<.08&&(exploring||worldReveal>0),exploring&&!moving&&grounded&&!journey);
+     realDt<.08&&(exploring||worldReveal>0),stationary);
    }else if(reuseShadow){
     const shadow=renderer.shadowMap, auto=shadow.autoUpdate;
     shadow.autoUpdate=false;
