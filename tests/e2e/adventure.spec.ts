@@ -725,6 +725,26 @@ test("Starwing waiting summon cancels when the explorer walks away", async ({pag
   await expect(summon).toContainText(/呼唤星翎|Call Starwing/);
 });
 
+test("flying past the lookout clears the arrival prompt together with the landing action", async ({page}) => {
+  await beginAdventure(page, "en");
+  await callAndMountStarwing(page);
+  const panel=page.locator(".adv-air");
+  const land=page.getByRole("button",{name:/Twin Falls Lookout.*LAND/});
+  await page.keyboard.down("w");
+  await page.keyboard.down("Shift");
+  try {
+    await expect(land).toBeVisible({timeout:55_000});
+    await expect(panel).toContainText("Arrived");
+    await expect(land).toBeHidden({timeout:20_000});
+    expect(await panel.innerText()).not.toContain("Arrived");
+    await page.keyboard.press("e");
+    await expect(panel).toHaveAttribute("data-phase","turning",{timeout:7_000});
+  } finally {
+    await page.keyboard.up("Shift");
+    await page.keyboard.up("w");
+  }
+});
+
 test("Starwing W plus Shift crosses the falls, lands on the lookout and returns home", async ({page}) => {
   await beginAdventure(page);
   await callAndMountStarwing(page);
@@ -738,6 +758,11 @@ test("Starwing W plus Shift crosses the falls, lands on the lookout and returns 
   await expect(page.locator(".adv-air")).toContainText("已抵达");
   await page.getByRole("button",{name:/双瀑观景台.*降落/}).click();
   await expect(page.locator("[data-lookout]")).toBeVisible({timeout:20_000});
+  const help=page.locator(".adv-dialog--pause .adv-help");
+  await page.keyboard.press("Escape");
+  await expect(help).toContainText("返回谷底");
+  await expect(help.getByText("E",{exact:true})).toHaveCount(0);
+  await page.keyboard.press("Escape");
   const [,height,center]=await readPosition();
   expect(height).toBeCloseTo(72);
   await page.keyboard.down("w");
@@ -747,8 +772,16 @@ test("Starwing W plus Shift crosses the falls, lands on the lookout and returns 
   await expect.poll(async()=>(await readPosition())[1],{intervals:[40]}).toBeGreaterThan(height+.3);
   await expect.poll(async()=>(await readPosition())[1]).toBeCloseTo(height);
   expect((await readPosition())[2]).toBeLessThan(center+4);
-  await callAndMountStarwing(page);
+  await page.keyboard.press("f");
+  await expect(page.locator(".adv-air")).toHaveAttribute("data-phase","perched");
+  const hint=page.locator(".adv-air small");
+  await expect(hint).toContainText("向南");
+  await page.keyboard.press("Escape");
+  await expect(help).toContainText(await hint.innerText());
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("f");
   await expect(page.locator(".adv-air")).toHaveAttribute("data-phase","flying",{timeout:20_000});
+  await expect(page.locator(".adv-summon")).toContainText("返回谷底");
   await page.keyboard.press("f");
   await expect(page.locator(".adv-air")).toHaveAttribute("data-phase","returning",{timeout:8_000});
   await expect.poll(async()=>{const [x,,z]=await readPosition();return Math.hypot(x-origin[0],z-origin[2]);},{timeout:30_000}).toBeLessThan(.75);

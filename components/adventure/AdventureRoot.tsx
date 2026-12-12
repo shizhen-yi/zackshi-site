@@ -60,7 +60,8 @@ function awaitingRider(flight:FlightStatus){
   return flight && flight!=="loading" && (flight.phase==="calling" || flight.phase==="perched");
 }
 
-function TravelControls({flight, station, t}: {
+function TravelControls({flight, station, atLookout, launchHint, returnLabel, t}: {
+  atLookout: boolean; launchHint: string; returnLabel: string;
   flight: FlightStatus; station: string | undefined; t: (zh:string, en:string)=>string;
 }) {
   const ride = flight === "loading" ? null : flight;
@@ -72,16 +73,17 @@ function TravelControls({flight, station, t}: {
   ] : ride ? [
     ["A D", t("转向","Steer")], ["W S", t("爬升 / 俯冲","Climb / dive")],
     ["Shift", t("加速","Boost")], [t("拖动","Drag"), t("环顾","Look around")],
-    ["E", t("站点降落","Land at station")], ["F", t("返回起点","Return home")],
+    ["E", t("降落","Land")], ["F", returnLabel],
   ] : [
     ["W A S D", t("移动","Move")], ["Shift", t("奔跑","Run")],
-    ["Space", t("跳跃","Jump")], ["Q", t("扫描","Scan")],
-    ["F", flight === "loading" ? t("取消呼唤","Cancel call") : t("呼唤星翎","Call Starwing")], ["E", t("交互","Interact")],
+    ["Space", t("跳跃","Jump")], ["F", flight === "loading" ? t("取消呼唤","Cancel call") : t("呼唤星翎","Call Starwing")],
+    ...atLookout ? [] : [["Q", t("扫描","Scan")], ["E", t("交互","Interact")]],
   ];
   const tip = landing && !ride.station ? t("星翎正在降落。站上观景台，向南看翡翠星谷。","Starwing is landing. Look south over the valley from the terrace.")
     : landing && station ? t(`正在飞向${station}，落地后按 E 交互。`,`Landing at ${station}. Press E after touchdown to interact.`)
-    : descending ? t("星翎正在带你返回起飞处。","Starwing is taking you back to your starting point.")
-    : waiting ? t("上鞍后才开始计时。朝北按住 W 和 Shift，越过双瀑悬桥。","The clock starts when you mount. Face north and hold W and Shift to cross the falls.")
+    : descending ? t("星翎正带你返回谷底的出发点。","Starwing is returning to your starting point in the valley.")
+    : waiting ? t("上鞍后才开始计时。","The clock starts when you mount. ") + launchHint
+    : !ride && atLookout ? t("按 F 呼唤星翎，再按 F 上鞍。起飞后按 F 返回谷底。","Press F to call Starwing, then F again to mount. Press F in flight to return to the valley.")
     : !ride ? t(`单击扫描，拖动环顾，滚轮缩放。星翎每次可飞 ${FLIGHT.duration} 秒。`,`Click to scan, drag to look and scroll to zoom. Flights last ${FLIGHT.duration} seconds.`)
     : ride.canLandOnBridge ? t("按 E 落在观景台。离开时呼唤星翎，起飞后按 F 返回谷底。","Press E to land on the overlook. Call Starwing to take off and press F in flight to go home.")
     : station ? t(`按 E 降落在${station}，落地后再按 E 交互。`,`Press E to land at ${station}, then E again to interact.`)
@@ -619,9 +621,13 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
   const below=ride&&PLACES.find(p=>p.id===ride.station);
   const waiting=awaitingRider(flight);
   const descending=ride?.phase==="landing"||ride?.phase==="returning";
-  const bridge=ride&&ride.altitude>58&&frame.z<-44&&Math.abs(frame.x)<48&&Math.cos(frame.heading)>.3;
+  const bridge=ride&&(ride.canLandOnBridge || (ride.altitude>58 && frame.z<-44 && Math.abs(frame.x)<48 &&
+    (Math.cos(frame.heading)>.3 || frame.z<LOOKOUT.z-LOOKOUT.range)));
   const bridgeDistance=Math.round(Math.hypot(frame.x-LOOKOUT.x,frame.z-LOOKOUT.z));
-  const atLookout=bridgeDistance<=LOOKOUT.rx+1;
+  const atLookout=!ride&&bridgeDistance<=LOOKOUT.rx+1;
+  const launchHint=ride?.fromLookout ? t("向南飞入山谷 · 空中按 F 返航","Fly south · Press F in flight to return")
+    : t("向北飞越双瀑悬桥 · W + Shift","North to the twin falls · W + Shift");
+  const returnLabel=ride?.fromLookout ? t("返回谷底","Return to valley") : t("返回起点","Return home");
   const lookoutName=t("双瀑观景台","Twin Falls Lookout");
   const bridgeLanding=ride?.canLandOnBridge||ride?.phase==="landing"&&!below;
   const region=bridgeLanding?lookoutName:below?(isZh?below.label:below.en):t("翡翠星谷","Emerald Star Valley");
@@ -697,10 +703,10 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       <header className="adv-hud">
         {ride ? <div className="adv-air" data-phase={ride.phase} data-ending={ride.seconds<=7||undefined}>
           {waiting?<strong>{t("星翎","STARWING")}</strong>:bridge&&!descending?
-            <strong>{t("双瀑悬桥","Twin Falls Bridge")} {bridgeDistance>11&&frame.z>LOOKOUT.z||Math.abs(frame.x)>20?`· ${bridgeDistance} m`:t("· 已抵达","· Arrived")}</strong>:descending||below?<strong>{overProject?.name??region}</strong>:
+            <strong>{t("双瀑悬桥","Twin Falls Bridge")} {ride.canLandOnBridge?t("· 已抵达","· Arrived"):`· ${bridgeDistance} m`}</strong>:descending||below?<strong>{overProject?.name??region}</strong>:
             <Wayfinder frame={frame} target={storyTarget} locale={locale} onOpen={opener=>openMap(true,opener)}
               mission={isZh?storyTarget.label:storyTarget.en}/>}
-          <small>{waiting?(atLookout?t("朝山谷起飞 · 空中按 F 返航","Fly south · F in flight to return"):t("向北飞越双瀑悬桥 · W + Shift","North to the twin falls · W + Shift")):ride.phase==="landing"?t("正在降落","Landing"):ride.phase==="returning"?t("正在返航","Returning home"):ride.phase==="turning"?t("谷边气流 · 自动转向","Rim current · Turning back"):`${t("高度","Alt.")} ${ride.altitude} m　 /　${ride.seconds} s`}</small>
+          <small>{waiting?launchHint:ride.phase==="landing"?t("正在降落","Landing"):ride.phase==="returning"?t("正在返航","Returning home"):ride.phase==="turning"?t("谷边气流 · 自动转向","Rim current · Turning back"):`${t("高度","Alt.")} ${ride.altitude} m　 /　${ride.seconds} s`}</small>
           {!waiting&&!descending&&<span><i style={{transform:`scaleX(${ride.seconds / FLIGHT.duration})`}}/></span>}
         </div> : atLookout?<div className="adv-hud__mission" data-lookout>
           <span className="adv-kicker">{lookoutName}　·　{LOOKOUT.y} m</span>
@@ -736,7 +742,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         <strong>{region}</strong><em>{t("按 E 降落","PRESS E TO LAND")}</em>
       </button>}
       {(desktopLive||flight)&&!descending&&<button type="button" className="adv-summon" aria-keyshortcuts="F" onClick={e=>{e.currentTarget.blur();controls.current?.toggleFlight();}}>
-        <StarwingMark/>{flight==="loading"||ride?.phase==="calling"?t("正在呼唤…","Calling…"):waiting?t("上鞍起飞","Mount and fly"):ride?t("返回起点","Return home"):t("呼唤星翎","Call Starwing")} <kbd>F</kbd>
+        <StarwingMark/>{flight==="loading"||ride?.phase==="calling"?t("正在呼唤…","Calling…"):waiting?t("上鞍起飞","Mount and fly"):ride?returnLabel:t("呼唤星翎","Call Starwing")} <kbd>F</kbd>
       </button>}
       {waiting?<div className="adv-controls"><span><kbd>W A S D</kbd> {t("走开","Walk away")}</span></div>:ride?(!descending&&<div className="adv-controls adv-flight-keys">
         <span><kbd>A D</kbd> {t("转向","Steer")}</span><span><kbd>W S</kbd> {t("升降","Rise / dive")}</span>
@@ -750,7 +756,8 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         </button>}
         <div className="adv-controls">
           <span><kbd>W A S D</kbd> {t("移动","Move")}</span><span>{t("拖动环顾","Drag to look")}</span>
-          <span><kbd>Q</kbd> {t("扫描","Scan")}</span><span><kbd>H</kbd> {t("隐藏界面","Hide UI")}</span>
+          {atLookout?<span><kbd>Space</kbd> {t("跳跃","Jump")}</span>:<span><kbd>Q</kbd> {t("扫描","Scan")}</span>}
+          <span><kbd>H</kbd> {t("隐藏界面","Hide UI")}</span>
           <span><kbd>Esc</kbd> {t("帮助","Help")}</span>
         </div>
         <div className="adv-touch"><div className="adv-stick" onPointerDown={joystickDown} onPointerMove={joystickMove} onPointerUp={joystickUp} onPointerCancel={joystickUp}><span className="adv-stick__thumb">·</span></div><div className="adv-touch__buttons"><button aria-label={t("扫描","SCAN")} onClick={()=>controls.current?.scan()}><AdventureIcon name="scan"/><small>{t("扫描","SCAN")}</small></button><button aria-label={t("跳跃","JUMP")} onClick={()=>controls.current?.jump()}><AdventureIcon name="jump"/><small>{t("跳跃","JUMP")}</small></button><button aria-label={t("奔跑","RUN")} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);controls.current?.setRunning(true);}} onPointerUp={()=>controls.current?.setRunning(false)} onPointerCancel={()=>controls.current?.setRunning(false)}><AdventureIcon name="run"/><small>{t("奔跑","RUN")}</small></button><button aria-label={t("交互","USE")} onClick={()=>controls.current?.interact()}>E<small>{t("使用","USE")}</small></button></div><button className="adv-touch__pause" onClick={event=>openDialog("pause",event.currentTarget)} aria-label={t("打开暂停菜单","Open pause menu")}><AdventureIcon name="pause"/></button></div></>}{secret&&!mapOpen&&<div className="adv-secret" role="status">{secret}</div>}</>}
@@ -798,7 +805,8 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         </div>}
         </div>
         <div className="adv-settings">
-        {desktopLive ? pauseOpen && <TravelControls flight={flight} station={below||bridgeLanding ? region : undefined} t={t}/> : <div className="adv-help">
+        {desktopLive ? pauseOpen && <TravelControls flight={flight} station={below ? region : undefined}
+          atLookout={atLookout} launchHint={launchHint} returnLabel={returnLabel} t={t}/> : <div className="adv-help">
           <strong>{t("操作说明","CONTROLS")}</strong>
           <p><kbd>W A S D</kbd> {t("移动","move")} · <kbd>SHIFT</kbd> {t("奔跑","run")} · <kbd>SPACE</kbd> {t("跳跃","jump")} · <kbd>Q</kbd> {t("扫描","scan")} · <kbd>E</kbd> {t("交互","interact")} · <kbd>M</kbd> {t("地图","map")}</p>
           <p>{t("移动鼠标照亮地形与装置，单击落点扫描。拖动环顾，滚轮调整镜头距离。","Point to illuminate terrain and instruments. Click to scan that spot, drag to look around, and scroll to adjust camera distance.")}</p>

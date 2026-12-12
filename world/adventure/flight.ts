@@ -7,7 +7,8 @@ const angle = (a:number) => Math.atan2(Math.sin(a), Math.cos(a));
 export {FLIGHT} from './navigation';
 export type FlightReadout = {
   phase:'calling'|'perched'|'rising'|'flying'|'turning'|'returning'|'landing';
-  seconds:number; altitude:number; station?:PlaceId; canLandOnBridge:boolean; objective:ReturnType<typeof nextObjective>;
+  seconds:number; altitude:number; station?:PlaceId; objective:ReturnType<typeof nextObjective>;
+  canLandOnBridge:boolean; fromLookout:boolean;
 };
 
 // Angles in radians along the open trail at each forecourt. Leave a clear
@@ -112,7 +113,8 @@ export class ValleyFlight {
 
   readout():FlightReadout {
     return {
-      objective:this.objective, station:this.landingAt??this.stationInReach()?.id, canLandOnBridge:this.canLandOnBridge,
+      objective:this.objective, station:this.landingAt??this.stationInReach()?.id,
+      canLandOnBridge:this.canLandOnBridge, fromLookout:!!this.home,
       phase:this.waiting?(this.approach<1?'calling':'perched'):this.destination||this.landingOnBridge?'landing':this.recall?'returning':this.time<FLIGHT.lift?'rising':this.turning?'turning':'flying',
       seconds:Math.max(0, Math.ceil(FLIGHT.duration-this.time)), altitude:Math.round(this.position.y)
     };
