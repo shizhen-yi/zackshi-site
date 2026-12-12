@@ -19,7 +19,7 @@ export function BeaconFieldTransmission({record, destination, locale}: {
         <p>{fragment.call}</p>
         <small>{destination.id === "beacon"
           ? (en ? "All three received. Relight the north-shore beacon." : "三段都接到了。去北岸点亮归途灯塔。")
-          : (en ? `Follow the compass · ${destination.en}` : `循罗盘前往${destination.label}`)}</small>
+          : (en ? `Next · ${destination.en}` : `下一站 · ${destination.label}`)}</small>
       </div>}
   </div>;
 }

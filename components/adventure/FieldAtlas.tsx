@@ -132,7 +132,7 @@ export function FieldAtlas({trails,initialDestination,x,z,found,onTravel,onSecre
           <path d="M50 86 48.8 51 50 45 51.2 51Z" className="atlas-pointer__tail"/>
           <circle cx="50" cy="50" r="2.15" className="atlas-pointer__hub"/>
         </g>
-        <path d={route} fill="none" stroke="#ffe4a6" strokeWidth=".54" strokeDasharray="1.1 .72"/>
+        <path d={route} clipPath="url(#meridian-survey-clip)" fill="none" stroke="#ffe4a6" strokeWidth=".54" strokeDasharray="1.1 .72"/>
         <circle cx={placePoint(x,z).x} cy={placePoint(x,z).y} r="1.35" className="atlas-player"/>
         <circle cx={placePoint(x,z).x} cy={placePoint(x,z).y} r="3.1" className="atlas-player__halo"/>
         <text x="50" y="13.2" className="atlas-direction">N</text><text x="87.8" y="51.4" className="atlas-direction">E</text><text x="50" y="89.4" className="atlas-direction">S</text><text x="12.2" y="51.4" className="atlas-direction">W</text>

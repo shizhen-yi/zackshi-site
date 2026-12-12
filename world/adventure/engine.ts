@@ -978,7 +978,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   }
  }
  function markFound(id:PlaceId){
-  if(id==='beacon'||found.has(id))return false;
+  if(id==='beacon'||found.has(id))return;
   found.add(id);
   const station=PLACES.find(place=>place.id===id)!;
   // Pan in the same frame as the rendered view, including after atlas travel.
@@ -990,7 +990,6 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    world.sendTrailReply(nextObjective(player.position,found),player.position);
   }
   options.onDiscover(id);
-  return true;
  }
  function updateNearest(){nearest=null;nearestDistance=Infinity;for(const p of PLACES){const d=Math.hypot(p.x-player.position.x,p.z-player.position.z);if(d<nearestDistance){nearest=p.id;nearestDistance=d;}}}
  function endFlight(){
@@ -1078,12 +1077,10 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   announceArrival(id);
  }
  function announceArrival(id:PlaceId){
-  const wasDiscovered=markFound(id);
+  markFound(id);
   audio.play('scan');
   updateNearest();
-  if(wasDiscovered){options.onSecret('');return;}
-  const place=PLACES.find(item=>item.id===id)!;
-  options.onSecret(options.locale==='zh'?`已抵达：${place.label}`:`Arrived at ${place.en}`);
+  options.onSecret('');
  }
  function beginJourney(id:PlaceId){
   endFlight();

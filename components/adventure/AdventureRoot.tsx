@@ -708,6 +708,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
                 : t("点扫描，等待回信。","Scan to hear the wayfinder’s reply.")}</span>
             </>}
           </p>}
+          <BeaconFieldTransmission record={anyDialogOpen?null:transmission} destination={storyTarget} locale={locale}/>
         </div>}
         <nav className="adv-hud__tools">
           <button onClick={event=>openAbout(true,event.currentTarget)}>{t("关于","ABOUT")}</button>
@@ -724,10 +725,10 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
         <span><kbd>Shift</kbd> {t("加速","Boost")}</span><span>{t("拖动环顾","Drag to look")}</span>
         <span><kbd>H</kbd> {t("隐藏界面","Hide UI")}</span>
       </div>:<>
-        <BeaconFieldTransmission record={anyDialogOpen?null:transmission} destination={storyTarget} locale={locale}/>
         {nearest&&canInteract&&<button className="adv-nearby" onClick={()=>controls.current?.interact()}>
           <strong>{isZh?nearest.label:nearest.en}</strong>
-          <em>{nearest.id==="beacon"?t("按 E 唤醒归途","PRESS E TO AWAKEN"):t("按 E 查看作品","PRESS E TO INSPECT")}</em>
+          <em>{nearest.id!=="beacon" ? t("按 E 查看作品","PRESS E TO INSPECT")
+            : found.length===3 ? t("按 E 唤醒归途","PRESS E TO AWAKEN") : t("按 E 查看点亮条件","PRESS E FOR REQUIREMENTS")}</em>
         </button>}
         <div className="adv-controls">
           <span><kbd>W A S D</kbd> {t("移动","Move")}</span><span>{t("拖动环顾","Drag to look")}</span>

@@ -24,7 +24,7 @@ describe("beacon story", () => {
 
   it("completes the call without replacing the existing contact ending", () => {
     expect(fieldCall("zh").incoming).toContain("北岸的灯灭了");
-    expect(fieldCall("en").reply).toContain("Your compass");
+    expect(fieldCall("en").reply).toContain("gold arrow");
     expect(reassembledBeaconCall("zh")).toContain("把灯重新点亮");
     expect(reassembledBeaconCall("en")).toContain("relight the beacon");
     expect(completeBeaconCall("zh")).toContain("线路已经接通");

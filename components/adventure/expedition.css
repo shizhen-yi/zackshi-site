@@ -20,9 +20,9 @@
 .adv-hud {inset:var(--inset-y) var(--inset-x) auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
 .adv-hud button,.adv-summon,.adv-nearby {cursor:pointer;pointer-events:auto}
 .adv-hud button:hover,.adv-summon:hover,.adv-nearby:hover {color:var(--gold)}
-.adv-hud button,.adv-summon,.adv-nearby {text-shadow:inherit}
+.adv-hud button {text-shadow:inherit}
 .adv-hud button,.adv-controls,.adv-summon,.adv-nearby {transition:color .2s,opacity .35s}
-.adv-hud__mission {max-width:min(40vw,375px)}
+.adv-hud__mission {max-width:min(40vw,450px)}
 .adv-call-trigger,.adv-compass,.adv-hud__tools,.adv-summon,.adv-controls {display:flex;align-items:center}
 .adv-call-trigger {gap:12px;min-height:28px;padding:0 0 4px 52px}
 .adv-call-trigger small {color:#daf1e7;font-size:13px;letter-spacing:.12em}
@@ -59,7 +59,7 @@
 .adv-air i {display:block;transform-origin:left;background:var(--jade);height:100%;transition:transform 1s linear}
 .adv-air[data-ending] i {background:#ff9862}
 .is-inspection-open,.adventure-root[data-clean] {
-  > :is(.adv-hud,.adv-vignette,.adv-controls,.adv-nearby,.adv-touch,.adv-summon,.adv-field-transmission,.adv-secret) {visibility:hidden}
+  > :is(.adv-hud,.adv-vignette,.adv-controls,.adv-nearby,.adv-touch,.adv-summon,.adv-secret) {visibility:hidden}
 }
 @media (min-width:801px) and (prefers-reduced-motion:no-preference) {
   .adv-controls:not(:hover),.adv-hud__mission:not(:hover,:focus-within) .adv-storyline {animation:settle-hint 1.2s ease 11s forwards}

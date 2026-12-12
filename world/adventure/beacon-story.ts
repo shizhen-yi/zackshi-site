@@ -33,13 +33,13 @@ const FIELD_CALL = {
   zh: {
     incoming: 'Zack？北岸的灯灭了。到谷底，回我一声。',
     lostBeacon: '北岸的归途灯塔熄了。',
-    reply: '听见了。回家的路线分存在三座信标。罗盘指着最近的一座。',
+    reply: '听见了。回家的路线分存在三座信标。金色指针指向最近的一座。',
     ending: '灯塔认出了你的声音。入谷时那声「Zack」，是上一次来这里的你留给自己的。',
   },
   en: {
     incoming: 'Zack? The light on the north shore is out. Call back when you land.',
     lostBeacon: 'The return beacon on the north shore has gone dark.',
-    reply: 'I hear you. The way home is in three recordings. Your compass points to the nearest one.',
+    reply: 'I hear you. The way home is in three recordings. The gold arrow points to the nearest one.',
     ending: 'The beacon knew your voice. The “Zack” you heard coming in was a call you left on your last expedition.',
   },
 } as const;
