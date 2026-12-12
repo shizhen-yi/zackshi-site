@@ -1,4 +1,6 @@
 import {describe, expect, it} from 'vitest';
+import {buildBasinGeometry} from '../../world/adventure/basin-geometry';
+import {BASIN_INSET, createBasinHeightSampler, createWalkingHeight} from '../../world/adventure/basin-height';
 import {stepLocomotion, type LocomotionObstacle} from '../../world/adventure/locomotion';
 import {terrainHeight, WORLD_RADIUS} from '../../world/adventure/terrain';
 
@@ -103,6 +105,34 @@ describe('adventure locomotion', () => {
       expect(maxRadius).toBeGreaterThan(50.05);
       expect(maxRadius).toBeLessThan(60);
     }
+  });
+
+  it('keeps sprinting jump landings on the visible rim around the entire basin', () => {
+    const basin = buildBasinGeometry();
+    const surface = createBasinHeightSampler(basin);
+    const groundHeight = createWalkingHeight(surface);
+    let maxDeviation = 0, contacts = 0, furthest = 0;
+    for (let degree = 0; degree < 360; degree++) {
+      const angle = degree * Math.PI / 180;
+      const x = Math.cos(angle), z = Math.sin(angle);
+      let position = {x: 49*x, z: 49*z, y: groundHeight(49*x, 49*z)}, velocityY = 0;
+      for (let frame = 0; frame < 120; frame++) {
+        const next = stepLocomotion({position, velocityY, dt: 1/30, desiredDxDz: {x: x*5.45, z: z*5.45},
+          jumpRequested: true, worldRadius: WORLD_RADIUS, groundHeight});
+        position = next.position;
+        velocityY = next.verticalVelocity;
+        furthest = Math.max(furthest, Math.hypot(position.x, position.z));
+        if (!next.grounded) continue;
+        contacts++;
+        const clearance = position.y - surface(position.x, position.z);
+        maxDeviation = Math.max(maxDeviation, Math.abs(clearance - BASIN_INSET));
+      }
+    }
+    basin.dispose();
+    expect(contacts).toBeGreaterThan(360);
+    expect(maxDeviation).toBeLessThan(.001);
+    expect(furthest).toBeGreaterThan(50);
+    expect(furthest).toBeLessThan(60);
   });
 
   it('keeps downhill slide distance stable across display rates', () => {

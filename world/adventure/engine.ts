@@ -26,6 +26,7 @@ import {WAYFINDER_POSITION} from './trail-wayfinder';
 import {createAdventureAudio} from './audio-mixer';
 import {createIntroImpactPass} from './intro-impact-pass';
 import {INTRO_TRANSIT} from './intro-timeline';
+import {BASIN_INSET,createWalkingHeight} from './basin-height';
 import {PLACES,SPAWN,stationInRange,beaconCollisionCylinders,terrainHeight,SOLIDS,WORLD_RADIUS,type PlaceId} from './terrain';
 import {stepLocomotion} from './locomotion';
 import {createExplorerAnimationBlend,createExplorerFooting,crossedFootstrike,explorerBone,gaitSpeed,gaitTimeScale,gaitTurnScale,isGait,transferGaitPhase} from './explorer-gait';
@@ -317,6 +318,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   if(disposed||fatal||world)return;
   const installed=buildEnvironment(scene,value=>{worldLoad=value;reportLoad();},manager=>{loadWatchdog.attach(manager,'world');loadDiagnostics?.attach(manager,'world');},{pulseData,wildlifeObstacles:allSolids,prepared:prepared?unpackLandscape(prepared):undefined,progressiveTextures:textureMode!=='full',preferBitmap:!(debug&&new URLSearchParams(location.search).get('images')==='html'),compressedTextures,skipUnusedMetalLighting,onTextureStreaming:snapshot=>{if(debug)host.dataset.textureStreaming=JSON.stringify(snapshot);}});
   world=installed;
+  player.position.y=playerGround(player.position.x,player.position.z);
   installed.setReveal(worldReveal);
   const basin=installed.basinGeometry;
   scanGeo.setAttribute('position',new THREE.BufferAttribute(basin.getAttribute('position').array,3));
@@ -711,7 +713,10 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  let grounded=true,jumpRequested=false;
  let camBlend=0,finaleTime=0,lastInteract=0,lastScan=-5,driveSpeed=0,footsteps=0;
  const footstepPoint=new THREE.Vector3();
- const footSurface=(x:number,z:number)=>world?.surfaceHeight(x,z)??terrainHeight(x,z);
+ // Sample the same triangles as the feet and camera, including along the
+ // folded rim. Restore the small clearance authored for the paving.
+ const footSurface=(x:number,z:number)=>world?.surfaceHeight(x,z)??(terrainHeight(x,z)-BASIN_INSET);
+ const playerGround=createWalkingHeight(footSurface);
  let nearest:PlaceId|null=null,nearestDistance=Infinity;
  const keys=new Set<string>();const stick={x:0,y:0};let sprint=false;
  const movementCodes=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight']);
@@ -1455,7 +1460,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   transitionProfile?.reset();
   cancelJourney();
   clearInput();mode='prologue';paused=false;scan.visible=false;
-  player.position.set(SPAWN.x,terrainHeight(SPAWN.x,SPAWN.z),SPAWN.z);jumpHeight=0;velocityY=0;grounded=true;
+  player.position.set(SPAWN.x,playerGround(SPAWN.x,SPAWN.z),SPAWN.z);jumpHeight=0;velocityY=0;grounded=true;
   yaw=0;pitch=WALK_CAMERA.pitch;zoom=WALK_CAMERA.distance;camera.fov=PROLOGUE_FOV;camera.updateProjectionMatrix();
   perf.resetWarmup();frameProfiler?.reset();bloom.enabled=qualityMode!=='low';audio.pause(hidden||previewing);
   const opening=ensurePrologue();
@@ -1519,11 +1524,11 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  function showTitle(){
   if(disposed)return;
   cancelJourney();
-  const wasTitle=mode==='title';mode='title';bloom.enabled=qualityMode!=='low';perf.resetWarmup();frameProfiler?.reset();clearInput();jumpHeight=0;velocityY=0;grounded=true;player.position.y=terrainHeight(player.position.x,player.position.z);finaleTime=0;camBlend=0;
+  const wasTitle=mode==='title';mode='title';bloom.enabled=qualityMode!=='low';perf.resetWarmup();frameProfiler?.reset();clearInput();jumpHeight=0;velocityY=0;grounded=true;player.position.y=playerGround(player.position.x,player.position.z);finaleTime=0;camBlend=0;
   if(!wasTitle)ensurePrologue().previewLoading();
   ensurePrologue().setLoading(ready?1:lastLoad);revealWorld(0);audio.play('prologue-cancel');audio.followAir(0);
  }
- function restart(){cancelJourney();found.clear();returnLit=false;world?.clearReturnSignal();firstSignalHeard=false;clearSonar();clearInput();player.position.set(SPAWN.x,terrainHeight(SPAWN.x,SPAWN.z),SPAWN.z);jumpHeight=0;velocityY=0;grounded=true;jumpRequested=false;yaw=0;pitch=WALK_CAMERA.pitch;zoom=WALK_CAMERA.distance;avatarYaw=0;camBlend=0;lastScan=-5;lastInteract=elapsed-.51;start();updateNearest();}
+ function restart(){cancelJourney();found.clear();returnLit=false;world?.clearReturnSignal();firstSignalHeard=false;clearSonar();clearInput();player.position.set(SPAWN.x,playerGround(SPAWN.x,SPAWN.z),SPAWN.z);jumpHeight=0;velocityY=0;grounded=true;jumpRequested=false;yaw=0;pitch=WALK_CAMERA.pitch;zoom=WALK_CAMERA.distance;avatarYaw=0;camBlend=0;lastScan=-5;lastInteract=elapsed-.51;start();updateNearest();}
  function interact(){
   if(mode!=='explore'||paused||journey||elapsed-lastInteract<.5)return;
   if(flight){
@@ -1690,14 +1695,14 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    driveSpeed=moving?THREE.MathUtils.damp(driveSpeed,gaitSpeed(requestedGait)*Math.min(1,mag),20,dt):0;
    const forwardAlignment=-direction.x*Math.sin(avatarYaw)-direction.z*Math.cos(avatarYaw);
    const strideSpeed=grounded&&!jumpRequested?driveSpeed*gaitTurnScale(forwardAlignment):driveSpeed;
-   const motion=stepLocomotion({position:player.position,velocityY,dt,desiredDxDz:{x:direction.x*strideSpeed,z:direction.z*strideSpeed},jumpRequested,groundHeight:terrainHeight,obstacles:allSolids,worldRadius:WORLD_RADIUS});
+   const motion=stepLocomotion({position:player.position,velocityY,dt,desiredDxDz:{x:direction.x*strideSpeed,z:direction.z*strideSpeed},jumpRequested,groundHeight:playerGround,obstacles:allSolids,worldRadius:WORLD_RADIUS});
    const dx=motion.position.x-player.position.x,dz=motion.position.z-player.position.z;
    if(motion.moving&&dt>0){
     travelSpeed=Math.hypot(dx,dz)/dt;
     const turn=Math.atan2(dx,dz)+Math.PI-avatarYaw;
     avatarYaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-17*dt));
    }
-   jumpRequested=false;moving=motion.moving;grounded=motion.grounded;velocityY=motion.verticalVelocity;player.position.set(motion.position.x,motion.position.y,motion.position.z);jumpHeight=Math.max(0,player.position.y-terrainHeight(player.position.x,player.position.z));
+   jumpRequested=false;moving=motion.moving;grounded=motion.grounded;velocityY=motion.verticalVelocity;player.position.set(motion.position.x,motion.position.y,motion.position.z);jumpHeight=Math.max(0,player.position.y-playerGround(player.position.x,player.position.z));
    animateCharacter(moving&&grounded?requestedGait:'Idle');if(model)model.rotation.y=avatarYaw;
    updateNearest();if(nearest&&stationInRange(nearest,player.position,nearestDistance,6.7))markFound(nearest);
   }else animateCharacter('Idle');
@@ -1737,7 +1742,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    audio.step(stone,side*.08,running,wet);
    if(debug)canvas.dataset.footstep=JSON.stringify({sequence:++footsteps,stone,wet,water,x,z,side});
   }
-  contact.position.set(player.position.x,terrainHeight(player.position.x,player.position.z)+.025,player.position.z);contact.scale.setScalar(1+jumpHeight*.12);
+  contact.position.set(player.position.x,playerGround(player.position.x,player.position.z)+.025,player.position.z);contact.scale.setScalar(1+jumpHeight*.12);
   if(mode!=='explore'||travelling)cameraReturn=0;
   if(flight)updateFlight(flight,dt);
   else if(mode==='explore'&&!travelling){

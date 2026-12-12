@@ -1,5 +1,12 @@
 import type {PlaneGeometry} from 'three';
 
+// The paving sits just above the rendered soil.
+export const BASIN_INSET = .025;
+
+export function createWalkingHeight(surface: (x:number, z:number) => number) {
+  return (x:number, z:number) => surface(x,z) + BASIN_INSET;
+}
+
 /** Sample the two actual rendered triangles in a basin grid cell, in world XZ. */
 export function createBasinHeightSampler(geometry: PlaneGeometry) {
   const {width, height, widthSegments, heightSegments} = geometry.parameters;

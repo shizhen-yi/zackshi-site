@@ -32,11 +32,11 @@ function mountainSampler(geometry: THREE.BufferGeometry): SampleHeight {
 function waterfallAt([river, x0, z0, x1, z1, spread]: Stream, t: number) {
   // Two broad bends and a finer cross-current keep distant falls from reading
   // as perfectly straight white bars while retaining their authored mouths.
-  const bend = Math.sin(Math.PI * t) * (2.6 + .22 * spread) * Math.sin(river * .73 + .8);
+  const bend = Math.sin(Math.PI * t) * (3.9 * Math.sin(river * .73 + .8) + 3.7 * Math.sin(9*t+river));
   const cross = Math.sin(t * 7.6 + river) * 1.35;
   const x = THREE.MathUtils.lerp(x0, x1, t) + bend + cross;
   const z = THREE.MathUtils.lerp(z0, z1, t) + Math.sin(Math.PI * t) * Math.sin(river + .7) * 1.1;
-  const crown = THREE.MathUtils.smoothstep(t, .02, .3);
+  const crown = THREE.MathUtils.smoothstep(t, .14, .47);
   const fan = THREE.MathUtils.smoothstep(t, .61, .98);
   const width = spread * (.42 + crown * .34 + fan * .84 + Math.sin(t * 22 + river) * .12);
   return {x, z, width};
@@ -101,7 +101,7 @@ function buildWaterSurface(height: SampleHeight, clock: Clock, bank: boolean, co
         diffuseColor.a *= lip * brokenEdge * wet * .66;
       ` : `#include <color_fragment>
         float t = vWaterUv.y, u = vWaterUv.x;
-        float lip = smoothstep(0., .045, t) * (1. - smoothstep(.921, 1., t));
+        float lip = smoothstep(${ripples ? '0., .045' : '.07, .31'}, t) * (1. - smoothstep(.921, 1., t));
         float channel = abs(2. * u - 1.);
         float swing = sin(t * 23. + uStreamTime * .48) * .054 + sin(t * 51.) * .025;
         float wideVein = 1. - smoothstep(.04, .24, abs(u - .33 - swing));
@@ -208,7 +208,7 @@ function buildSpray(height: SampleHeight, clock: Clock) {
 }
 
 export function shelfTreeGeometry(distant = false) {
-  const positions: number[] = [], indices: number[] = [], colors: number[] = [];
+  const positions: number[] = [], indices: number[] = [], colors: number[] = [], uv: number[] = [];
   const add = (x: number, y: number, z: number, r: number, g: number, b: number) => {
     positions.push(x, y, z);
     colors.push(r, g, b);
@@ -218,6 +218,7 @@ export function shelfTreeGeometry(distant = false) {
     const x = Math.cos(angle), z = Math.sin(angle);
     add(x * .125, -.21, z * .125, .27, .28, .23);
     add(x * .05 + .09, 1.17, z * .05, .36, .40, .31);
+    uv.push(-1,0,-1,0);
     const next = (side + 1) % 6 * 2, root = side * 2;
     indices.push(root, next, root + 1, next, next + 1, root + 1);
   }
@@ -235,6 +236,7 @@ export function shelfTreeGeometry(distant = false) {
         const spread = (col - 1) * width;
         const stem = reach * t;
         const light = .65 + .25 * t + .11 * (col === 1 ? 1 : 0);
+        uv.push(col*.5,t);
         add(.09 + x * stem - z * spread, rise + arch - Math.abs(spread) * .44,
           z * stem + x * spread, light * .93, light, light * .86);
         if (row && col) {
@@ -247,6 +249,7 @@ export function shelfTreeGeometry(distant = false) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
@@ -263,6 +266,8 @@ export function buildFoothillTreeGeometry(distant = false) {
       sides = Math.ceil(sides / 2);
     }
     const geometry = new THREE.TubeGeometry(path,rings,1,sides,false);
+    // Negative U distinguishes the wood from the blades in the shared draw.
+    geometry.getAttribute('uv').array.fill(-1);
     const vertices = geometry.getAttribute('position');
     const shades = new Float32Array(vertices.count*3);
     const radial = new THREE.Vector3();
@@ -354,29 +359,39 @@ function buildCliffCanopy(height: SampleHeight, basinHeight: SampleHeight, fores
   const material = new THREE.MeshStandardMaterial({roughness: .89, side: THREE.DoubleSide, vertexColors: true});
   material.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCanopyWorld; varying vec3 vCanopyNormal;')
-      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvCanopyNormal=normalize(mat3(modelMatrix)*objectNormal);')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCanopyWorld=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCanopyWorld; varying vec3 vCanopyNormal; varying vec2 vBlade;')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvCanopyNormal=normalize(mat3(modelMatrix*instanceMatrix)*objectNormal);')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBlade=uv; vCanopyWorld=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCanopyWorld; varying vec3 vCanopyNormal;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCanopyWorld; varying vec3 vCanopyNormal; varying vec2 vBlade;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         float crownLight=smoothstep(-.16,.78,vCanopyNormal.y);
         float leafBreak=.5+.5*sin(vCanopyWorld.x*1.17+vCanopyWorld.z*1.83+sin(vCanopyWorld.y*.71));
-        vec3 coolLeaf=mix(vec3(.055,.19,.12),vec3(.18,.43,.20),leafBreak);
-        vec3 sunLeaf=mix(coolLeaf,vec3(.48,.65,.28),crownLight*.58);
-        diffuseColor.rgb=mix(diffuseColor.rgb,sunLeaf,.34);
-        diffuseColor.rgb*=.87+.13*leafBreak;
+        vec3 coolLeaf=mix(vec3(.012,.041,.033),vec3(.073,.21,.11),leafBreak);
+        vec3 sunLeaf=mix(coolLeaf,vec3(.33,.49,.13),crownLight*leafBreak*.42);
+        float side=abs(vBlade.x-.5)*2.;
+        float vein=vBlade.y*10.-side*(.60+.49*side);
+        float detail=1.-smoothstep(.12,.54,fwidth(vein));
+        if(vBlade.x>=0.){
+          float midrib=(1.-smoothstep(.015,.083,side))*(1.-vBlade.y);
+          float blades=.5+.5*sin(6.283*vein);
+          float mottle=.5+.5*sin(vBlade.x*21.+sin(vBlade.y*12.))*sin(vBlade.y*27.-side*9.);
+          diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.67,.95,1.27),sunLeaf,.24)*(.42+.51*leafBreak);
+          diffuseColor.rgb*=.94+.15*mottle+detail*(.27*mottle+.32*blades-.31);
+          diffuseColor.rgb+=vec3(.086,.114,.032)*detail*midrib;
+        }else diffuseColor.rgb*=.51+.25*leafBreak;
       `)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor=mix(.72,.94,1.-crownLight*.55);
       `);
   };
-  material.customProgramCacheKey = () => 'waterfall-canopy-wet-leaf-breakup-v2';
+  material.customProgramCacheKey = () => 'waterfall-canopy-blades';
   const geometry = shelfTreeGeometry();
   const distantGeometry = shelfTreeGeometry(true);
-  const cliffSamples = [105,105,32,32,16,16,16];
-  const canopy = new THREE.InstancedMesh(geometry,material,2*cliffSamples.reduce((total,count)=>total+count,0));
-  const distantCanopy = new THREE.InstancedMesh(distantGeometry,material,2*cliffSamples.reduce((total,count)=>total+count,0));
+  const cliffSamples = [61,61,32,32,16,16,16], rimSamples = 176;
+  const capacity = rimSamples + 2*cliffSamples.reduce((total,count)=>total+count,0);
+  const canopy = new THREE.InstancedMesh(geometry,material,capacity);
+  const distantCanopy = new THREE.InstancedMesh(distantGeometry,material,capacity);
   distantCanopy.name = 'DistantWaterfallCliffCanopy';
   distantCanopy.count = 0;
   distantCanopy.frustumCulled = false;
@@ -385,6 +400,11 @@ function buildCliffCanopy(height: SampleHeight, basinHeight: SampleHeight, fores
   const color = new THREE.Color();
   let seed = 0x3c66a3, seen = 0;
   const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const plant = (tint: THREE.Color) => {
+    point.updateMatrix();
+    canopy.setMatrixAt(seen, point.matrix);
+    canopy.setColorAt(seen++, tint);
+  };
   for (const stream of MOUNTAIN_STREAMS) {
     for (const side of [-1, 1]) {
       const samples=cliffSamples[stream[0]];
@@ -402,15 +422,21 @@ function buildCliffCanopy(height: SampleHeight, basinHeight: SampleHeight, fores
         point.position.set(x, y - .04, z);
         point.rotation.set(.12 * Math.sin(index), random() * Math.PI * 2, -.13 * Math.cos(index));
         point.scale.set(size, size * (.68 + random() * .38), size * (.79 + random() * .29));
-        point.updateMatrix();
-        canopy.setMatrixAt(seen, point.matrix);
-        distantCanopy.setMatrixAt(seen, point.matrix);
-        color.copy(palette[Math.floor(random() * palette.length)]).multiplyScalar(.78 + random() * .39);
-        canopy.setColorAt(seen, color);
-        distantCanopy.setColorAt(seen, color);
-        seen++;
+        plant(color.copy(palette[Math.floor(random() * palette.length)]).multiplyScalar(.78 + random() * .39));
       }
     }
+  }
+  // Reuse the waterfall canopy on exposed ledges, leaving the falls open.
+  for (let i=0;i<rimSamples;i++) {
+    const angle = (i+random())/rimSamples*2*Math.PI;
+    const radius = 56 + 12*random();
+    const x = Math.cos(angle)*radius, z = Math.sin(angle)*radius;
+    if (riverBankDistance(x,z)<1) continue;
+    const y = basinHeight(x,z), size = 1.1+2.6*random()**2;
+    point.position.set(x,y-.14,z);
+    point.rotation.set(.15*Math.sin(i),angle*6,.21*Math.cos(i));
+    point.scale.set(size*1.35,size*.95,size*1.16);
+    plant(color.copy(palette[i%palette.length]).multiplyScalar(.9+random()*.61));
   }
   canopy.count = seen;
   canopy.name = 'WaterfallCliffCanopy';
@@ -434,7 +460,7 @@ function buildCliffCanopy(height: SampleHeight, basinHeight: SampleHeight, fores
         const t = (z-stream[2])/(stream[4]-stream[2]);
         return t>=0 && t<=1 && Math.abs(x-waterfallAt(stream,t).x)<4.0;
       })) continue;
-      const scale = 3.1+4.15*random()**1.66;
+      const scale = 2.6+4.2*random()**1.84;
       point.position.set(x,y-.21,z);
       point.rotation.set(.07*Math.sin(i),random()*2*Math.PI,.12*Math.cos(i));
       point.scale.set(scale*(.86+random()*.34),scale*(.93+random()*.36),scale*(.76+random()*.37));

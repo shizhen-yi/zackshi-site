@@ -14,7 +14,7 @@ export const MOUNTAIN_STREAMS = [
   [1, 38, -161, 27, -88, 2.9],
   [2, -76, -151, -47, -99, 2.1],
   [3, 81, -172, 55, -109, 2.4],
- [4, -104, -109, -71, -65, 3.3],
+ [4, -97, -95, -71, -65, 2.5],
  [5, 2, -160, -8, -97, 2.45],
  [6, 112, -128, 84, -73, 2.7],
 ] as const;
@@ -147,7 +147,20 @@ export function terrainHeight(x:number,z:number) {
   const angle=Math.atan2(z,x);
   const foot=53.8+1.35*Math.sin(3*angle+.7)+.6*Math.sin(7*angle-1.4);
   const rise=13.5+1.25*Math.sin(2*angle-.35)+.55*Math.sin(5*angle+1.1);
-  h+=rise*smoothstep(foot,foot+7.2,r)*(1-smoothstep(66,86,r));
+  // Cut stepped buttresses around the perimeter. Both streams retain
+  // their original channel and the first 50 metres stay walkable.
+  const bank=smoothstep(0,5,riverBankDistance(x,z));
+  const fault=erosion.noise(x*.081,z*.081,7.2);
+  const split=erosion.noise(x*.24,z*.24,33.6);
+  const ledge=Math.max(50.6,foot+bank*(fault*6.8+split*2.1));
+  const face=smoothstep(ledge,ledge+3.6,r);
+  const bench=smoothstep(ledge+3.8+split,ledge+7.9,r);
+  const spur=smoothstep(ledge+6,ledge+11.4+3*fault,r);
+  const crown=smoothstep(-.32,.52,erosion.noise(x*.057,z*.057,12.5)+.19*split);
+  const rib=erosion.noise(x*.52,z*.52,4.6);
+  const exposed=(rise+3.2*split+1.45*rib)*(.63*face+.37*bench)+spur*(1.2+9*crown*crown);
+  const channel=rise*smoothstep(foot,foot+7.2,r);
+  h+=(channel+bank*(exposed-channel))*(1-smoothstep(66,86,r));
  }
  if(z>NORTH_FORK.source.z&&z<NORTH_FORK.mouth.z&&x>0&&x<40){
   const t=(z-NORTH_FORK.source.z)/(NORTH_FORK.mouth.z-NORTH_FORK.source.z);

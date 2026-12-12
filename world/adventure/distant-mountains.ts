@@ -66,10 +66,10 @@ function makeTriPlanarMaterial(parent: THREE.Group) {
           diffuseColor.rgb *= mountainColor * mountainMineral;
           float mineralGrain=dot(mountainColor,vec3(.299,.587,.114));
           float folds=.50+.50*sin(vMountainWorld.x*.152+sin(vMountainWorld.z*.16)*1.72+vMountainWorld.y*.53);
-          float covered=smoothstep(.16,.57,mountainNormal.y+.16*folds-.09);
+          float covered=smoothstep(.40,.93,mountainNormal.y+.24*folds-.12);
           float greenCliffs=covered*(1.-smoothstep(44.,73.,vMountainWorld.y));
           vec3 understory=mix(vec3(.027,.088,.059),vec3(.094,.237,.070),clamp(folds*.42+mineralGrain*.42+sunFace*.22,0.,1.));
-          diffuseColor.rgb=mix(diffuseColor.rgb,understory*(.66+.65*mineralGrain),greenCliffs*.88);
+          diffuseColor.rgb=mix(diffuseColor.rgb,understory*(.66+.65*mineralGrain),greenCliffs*.77);
           float seam=sin(vMountainWorld.y*2.85+vMountainWorld.x*.31+folds*1.16);
           float seams=(1.-smoothstep(.08,.32,abs(seam)))*(1.-covered);
           diffuseColor.rgb*=mix(vec3(1.),vec3(.70,.75,.73),seams*.52);
@@ -99,7 +99,7 @@ function makeTriPlanarMaterial(parent: THREE.Group) {
             // massif. Keep the summit's relief while the lower ranges recede.
             float basinAir = 1. - smoothstep(2., 34., vMountainWorld.y);
             float opticalDepth = fogDensity * vFogDepth;
-            float air = 1. - exp(-opticalDepth * opticalDepth * mix(.44, 1.58, basinAir));
+            float air = 1. - exp(-opticalDepth * opticalDepth * mix(.35, 1.58, basinAir));
             vec2 sunBearing = normalize((${VALLEY_SUN_DIRECTION_GLSL}).xz);
             float sunrise = basinAir * smoothstep(-.14,.84,dot(normalize(vMountainWorld.xz),sunBearing));
             vec3 blueAir = fogColor * vec3(.77, .98, 1.19);
