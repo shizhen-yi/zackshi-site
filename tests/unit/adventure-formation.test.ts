@@ -1,8 +1,10 @@
 import {describe, expect, it} from 'vitest';
-import {BufferGeometry, DoubleSide, Float32BufferAttribute, Line3, Mesh, MeshBasicMaterial, Raycaster, Triangle, Vector3} from 'three';
+import {BufferGeometry, DoubleSide, Float32BufferAttribute, InstancedMesh, Line3, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Triangle, Vector3} from 'three';
 import {sampleFormationTargets, type FormationSurface} from '../../world/adventure/environment';
 import {CLIFF_LANES, FORMATION_LANES, SURFACE_LIGHT_CHANNELS, landscapeFormation} from '../../world/adventure/formation';
-import {buildSkyGardens, buildSkyGardenSurfaces, dawnOnShelf} from '../../world/adventure/sky-gardens';
+import {buildSkyGardens, buildSkyGardenSurfaces, dawnOnShelf, plantSkyGrove, skyPlantCount} from '../../world/adventure/sky-gardens';
+import {buildFoothillTreeGeometry} from '../../world/adventure/mountain-water';
+import {LOOKOUT} from '../../world/adventure/navigation';
 
 const slope: FormationSurface = {
   // Triangle A(0,0,0), B(1,1,0), C(0,0,1): every point obeys y === x.
@@ -178,6 +180,35 @@ describe('formation target sampler', () => {
     expect(eastCliff - eastShoulder).toBeGreaterThan(.18);
     expect(rear).toBeGreaterThan(eastCliff);
     expect(rear).toBeLessThan(1);
+  });
+
+  it('keeps near and distant sky-garden crowns outside the lookout airspace', () => {
+    const {cliffs,water}=buildSkyGardenSurfaces();
+    const material=new MeshBasicMaterial();
+    const nearGeometry=buildFoothillTreeGeometry();
+    const distantGeometry=buildFoothillTreeGeometry(true);
+    const trees=new InstancedMesh(nearGeometry,material,skyPlantCount.trees);
+    const palms=new InstancedMesh(nearGeometry,material,skyPlantCount.palms);
+    trees.count=0;palms.count=0;
+    plantSkyGrove(cliffs,trees,palms);
+    const matrix=new Matrix4(),world=new Vector3();
+    let minimum=Infinity;
+    for(const geometry of [nearGeometry,distantGeometry]){
+      const positions=geometry.getAttribute('position');
+      for(let instance=0;instance<trees.count;instance++){
+        trees.getMatrixAt(instance,matrix);
+        for(let vertex=0;vertex<positions.count;vertex++){
+          world.fromBufferAttribute(positions,vertex).applyMatrix4(matrix);
+          if(world.y<LOOKOUT.y-.4)continue;
+          const dx=(world.x-LOOKOUT.x)/(LOOKOUT.rx+.5),dz=(world.z-LOOKOUT.z)/(LOOKOUT.rz+.5);
+          minimum=Math.min(minimum,Math.hypot(dx,dz));
+        }
+      }
+    }
+    trees.dispose();palms.dispose();material.dispose();
+    for(const geometry of [cliffs,water,nearGeometry,distantGeometry])geometry.dispose();
+    expect(trees.count).toBe(skyPlantCount.trees);
+    expect(minimum).toBeGreaterThanOrEqual(1);
   });
 
   it('records a representative 115k-triangle / 160k-target run', () => {

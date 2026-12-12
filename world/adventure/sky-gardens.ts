@@ -67,7 +67,7 @@ class Surface {
 const strata=[
   [.025,.22], [.49,.185], [.84,.145], [1,.096], [1.015,.038],
   [.84,-.04], [.80,-.23], [.89,-.255], [.83,-.36], [.67,-.42],
-  [.63,-.60], [.49,-.64], [.46,-.79], [.25,-.91], [.07,-1.04], [.001,-1.085],
+  [.69,-.57], [.55,-.60], [.53,-.75], [.36,-.81], [.26,-.89], [.001,-.92],
 ];
 
 const rimLayer=3;
@@ -82,6 +82,8 @@ function addCrag(surface: Surface, water: Surface, crag: Crag, index: number, ro
   const divisions=ringDivisions(crag), stride=divisions+1;
   const start=surface.positions.length/3, tint=new THREE.Color();
   const lean=index===0 ? -.42 : index===1 ? .38 : .40*Math.sin(crag.seed*2.3);
+  // Vary the undercut and tilt independently of the waterfall rim.
+  const shelf=Math.sin(crag.seed*3.7), rake=.24*Math.cos(crag.seed*2.1);
   for (const [layer,[radius,y]] of strata.entries()) {
     const ledge=1-layer/(strata.length-1);
     const depth=Math.max(0,-y);
@@ -90,30 +92,34 @@ function addCrag(surface: Surface, water: Surface, crag: Crag, index: number, ro
       const rib=.14*Math.cos(a*3)+.10*Math.sin(a*5)+.09*Math.sin(a*9+depth*2);
       const fracture=.086*Math.cos(a*13+depth*2.7)+.05*Math.sin(a*23+layer*.83);
       const lip=layer>=2 && layer<=5 && Math.abs(i-divisions*.25)<=divisions*.125;
-      const outline=lip ? radius*(.99+.16*rib-.075*Math.max(0,layer-rimLayer)) : radius*(1+rib+fracture);
+      const spur=.5+.32*Math.cos(3*a+.5)+.18*Math.sin(7*a);
+      const buttress=depth*(.20*shelf+.58*(spur-.5));
+      const outline=lip ? radius*(.99+.16*rib-.075*Math.max(0,layer-rimLayer)) : radius*(1+rib+fracture+buttress);
       const split=.062*Math.sin(a*4+depth)+.031*Math.cos(a*11-.38*layer);
-      const stoneTone=.29+.14*Math.sin(a*4+layer*.84)+.15*Math.sin(a*11-layer*.27);
+      const stoneTone=.24+.16*Math.sin(a*4+depth*4)+.18*Math.sin(a*11-depth*2.7);
       tint.copy(shale).lerp(ironstone,stoneTone).lerp(lichen,layer<5 ? .84-layer*.12 : .035);
-      tint.multiplyScalar((layer===5||layer===9||layer===11 ? .54 : 1.05)+rib+fracture);
+      tint.multiplyScalar((layer===5||layer===9||layer===11 ? .62 : 1.08)+rib+fracture);
       const x=crag.x+(Math.cos(angle)*outline+lean*depth)*crag.width;
       const z=crag.z+(Math.sin(angle)*outline-.14*depth)*crag.depth;
-      const height=crag.y+(y+split*radius*(lip ? .15 : 1)+.07*depth*Math.cos(a*3)*radius)*crag.drop;
+      const fault=depth*(.17*shelf+.55*radius*(spur-.5)+rake*Math.cos(angle)*radius);
+      const height=crag.y+(y+split*radius*(lip ? .15 : 1)-fault)*crag.drop;
       surface.push(x,height,z,tint,0,ledge,dawnOnShelf(x,z));
     }
     if(layer)surface.connect(start+(layer-1)*stride,start+layer*stride,stride);
   }
   // Keep the cliff face clear below each spring.
-  const rim=start+rimLayer*stride+divisions/4;
+  const rim=start+rimLayer*stride+divisions/4, outlet=index<2 ? 3 : 2;
   if(roots){
     for(let offset=-divisions/4;offset<=divisions/4;offset++){
-      if(Math.abs(offset)<=5 && Math.abs(offset)>0)continue;
+      if((crag.spring && Math.abs(offset+outlet)<=crag.spring/2) ||
+         (index<2 && Math.abs(offset-3)<=1))continue;
       const phase=crag.seed+offset*2.39;
-      if(Math.cos(phase)<-.34)continue;
-      const length=crag.drop*(.12+.7*Math.pow(.5+.5*Math.sin(phase*5.4),2));
+      if(Math.cos(phase)<.12)continue;
+      const length=crag.drop*(.14+.61*Math.pow(.5+.5*Math.sin(phase*5.4),2));
       addRoot(roots,surface,rim+offset,length,phase);
     }
   }
-  if(crag.spring)addCascade(water,surface,rim-(index<2 ? 3 : 2),crag.spring,crag,1);
+  if(crag.spring)addCascade(water,surface,rim-outlet,crag.spring,crag,1);
   if(index<2)addCascade(water,surface,rim+3,1,crag,-1);
 }
 
@@ -156,45 +162,54 @@ function rockMaterial(scan?: THREE.Texture) {
       varying vec3 vSkyRock; varying vec3 vSkyNormal; varying float vSkyLedge; varying float vDawnStart;
     `).replace('#include <begin_vertex>',`#include <begin_vertex>
       vSkyRock=position; vSkyNormal=normal; vSkyLedge=uv.y; vDawnStart=aDawnStart;
+    `).replace('#include <fog_vertex>',`#include <fog_vertex>
+      #ifdef USE_FOG
+        float above=smoothstep(36.,82.,cameraPosition.y);
+        vFogDepth*=1.+above*smoothstep(37.,150.,vFogDepth)*(1.-smoothstep(.06,.94,vSkyLedge));
+      #endif
     `);
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
       varying vec3 vSkyRock; varying vec3 vSkyNormal; varying float vSkyLedge; varying float vDawnStart;
       ${scan?'uniform sampler2D uSkyStone;':''}
     `).replace('#include <color_fragment>',`#include <color_fragment>
       vec3 r=vSkyRock;
-      // Broad joints, hairline bedding and weathered patches run through
-      // the same rock, so the strata stay put when the camera banks.
-      float fold=sin(.47*r.x+.18*r.y)*.76+sin(.72*r.z-.49*r.x)*.24;
-      float joint=smoothstep(.05,.50,abs(sin(r.x*.82+r.z*.42+fold)));
-      r.y+=.32*fold;
-      float seam=r.y*2.4+r.x*.32+.77*sin(r.x*.58)+.6*cos(r.z*.78+r.x*.23);
-      float layer=smoothstep(.05,.25,abs(sin(seam)));
-      float oxide=.5+.5*sin(seam*.42+r.z*.37);
-      vec3 pigment=mix(vec3(.64,.80,.87),vec3(1.31,1.05,.75),oxide);
-      diffuseColor.rgb*=pigment*(.57+.43*layer)*(.60+.57*joint);
+      vec3 face=normalize(vSkyNormal);
+      float fold=sin(.24*r.x+.18*r.y)*.64+sin(.52*r.z-.19*r.x)*.36;
+      float grain=.16;
       ${scan?`
-      vec3 weight=pow(abs(normalize(vSkyNormal)),vec3(4.));
+      vec3 weight=pow(abs(face),vec3(4.));
       weight/=max(.001,dot(weight,vec3(1.)));
-      vec3 scanColor=texture2D(uSkyStone,r.yz*.23).rgb*weight.x
-                   +texture2D(uSkyStone,r.xz*.23).rgb*weight.y
-                   +texture2D(uSkyStone,r.xy*.23).rgb*weight.z;
-      float grain=dot(scanColor,vec3(.25,.6,.15));
-      diffuseColor.rgb*=mix(vec3(.37),scanColor*2.7,.74);
-      float moss=smoothstep(.68,.97,vSkyLedge+grain*.22+.07*fold);
-      vec3 patina=mix(vec3(.028,.108,.065),vec3(.167,.296,.065),smoothstep(.14,.65,grain+.16*fold));
-      diffuseColor.rgb=mix(diffuseColor.rgb,patina*grain*2.32,moss*.85);`:''}
+      vec3 p=r*vec3(.067,.106,.067);
+      vec3 stone=texture2D(uSkyStone,p.yz).rgb*weight.x
+                +texture2D(uSkyStone,p.xz).rgb*weight.y
+                +texture2D(uSkyStone,p.xy).rgb*weight.z;
+      grain=dot(stone,vec3(.25,.6,.15));
+      diffuseColor.rgb*=.13+stone*5.4;`:''}
+      // Broken bedding runs through the scan. Let the green creep down
+      // into damp joints, but keep the undersides cool and mineral.
+      float seam=r.y*.81+.22*r.x+1.29*fold+grain*8.4;
+      float layer=mix(smoothstep(.04,.57,abs(sin(seam))),.8,smoothstep(.2,1.,fwidth(seam)));
+      float oxide=smoothstep(-.5,.76,fold+.42*cos(r.z*.32+r.y*.61));
+      vec3 pigment=mix(vec3(.57,.84,1.03),vec3(1.56,1.15,.76),oxide);
+      diffuseColor.rgb*=pigment*mix(.79,1.,layer);
+      float moss=smoothstep(.62,.92,vSkyLedge+.12*face.y+.18*fold+grain*.54);
+      vec3 patina=mix(vec3(.012,.045,.039),vec3(.111,.217,.049),smoothstep(.19,.66,grain+.24*face.y+.21*fold));
+      diffuseColor.rgb=mix(diffuseColor.rgb,patina*(.24+grain*4.4),moss*.89);
     `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
-      vec3 cut=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
-      normal=normalize(mix(normal,cut,.52));
+      // Recover fine relief from the same three samples at the screen's resolution.
+      vec3 dx=-dFdx(vViewPosition), dy=-dFdy(vViewPosition);
+      vec3 cut=cross(dx,dy);
+      vec3 slope=cross(dFdx(grain)*dy-dFdy(grain)*dx,normal);
+      normal=normalize(mix(normal,normalize(cut),.34)-.36*slope/max(.001,length(cut)));
     `);
   };
-  material.customProgramCacheKey=()=>scan?'sky-crag-scan-v2':'sky-crag-v2';
+  material.customProgramCacheKey=()=>scan?'sky-crag-scan-v3':'sky-crag-v3';
   material.userData.rainforestArrival='sky-rock';
   return material;
 }
 
 // Share the foothill forest's geometry, materials and screen-space detail.
-const crowns=3, understory=12, bridgePalms=12;
+const crowns=3, understory=19, bridgePalms=12;
 export const skyPlantCount={trees:crags.length*crowns,palms:crags.length*understory+bridgePalms};
 export function plantSkyGrove(cliffs:THREE.BufferGeometry, trees:THREE.InstancedMesh, palms:THREE.InstancedMesh) {
   const pose=new THREE.Object3D(), tint=new THREE.Color();
@@ -218,14 +233,16 @@ export function plantSkyGrove(cliffs:THREE.BufferGeometry, trees:THREE.Instanced
   for(const [n,crag] of crags.entries()){
     const divisions=ringDivisions(crag), stride=divisions+1;
     for(let i=0;i<crowns+understory;i++){
-      const a=i*2.39996+crag.seed, hero=i<crowns;
+      // Turn the eastern crown away from the edge of the landing terrace.
+      const a=i*2.39996+crag.seed+(n===1&&i===0 ? .92 : 0), hero=i<crowns;
       const column=Math.round((a/(Math.PI*2)%1)*divisions);
-      const at=start+(hero ? 0 : stride)+column;
+      const fringe=i>=crowns+6;
+      const at=start+(hero ? 0 : fringe ? 2*stride : stride)+column;
       base.fromBufferAttribute(rock,at).lerp(outer.fromBufferAttribute(rock,at+stride),
-        hero ? .72+.19*Math.sin(a) : .50+.43*Math.cos(a*3.7));
+        hero ? .70+.24*Math.sin(a) : .48+.42*Math.cos(a*3.7));
       const size=hero
-        ? Math.min(crag.width*.42,(n<2 ? 5.6 : 4.1)+1.30*Math.sin(i*9+crag.seed))
-        : (n<2 ? 2.08 : 1.44)+.71*Math.sin(i*9+crag.seed);
+        ? Math.min(crag.width*.58,5.6+1.84*Math.sin(i*7.9+crag.seed))
+        : Math.min(crag.width*.28,(fringe ? 2.24 : 3.27)+1.10*Math.sin(a*3.7));
       plant(base,size,a,hero);
     }
     start+=stride*strata.length;
@@ -244,15 +261,31 @@ function addRoot(roots: Surface, rock: Surface, at: number, length: number, phas
   const [x,y,z]=rock.positions.slice(3*at,3*at+3);
   for(let row=0;row<=7;row++){
     const t=row/7, twist=phase+t*4;
-    const radius=(.135+.054*Math.cos(phase*3))*(1-t*.90)+.18*(1-t)**7;
+    const radius=(.21+.065*Math.cos(phase*3))*(1-t*.84)+(.32+.22*Math.sin(phase))*(1-t)**5;
     const drift=t*(1.05*Math.sin(twist)+1.12*Math.sin(phase*2));
     for(let side=0;side<4;side++){
       const a=side*2*Math.PI/3+.33*twist;
-      color.setRGB(.043,.105,.044).multiplyScalar((1.35-.93*t)*(.86+.28*Math.cos(a)));
+      color.setRGB(.072,.157,.045).multiplyScalar((1.35-.93*t)*(.86+.28*Math.cos(a)));
       roots.push(x+drift+Math.cos(a)*radius,y-length*t,
-        z+.18+t*.63+Math.sin(a)*radius,color,side/3,t,rock.dawn[at]);
+        z+.18+t*.63+Math.sin(a)*radius,color,phase,t,rock.dawn[at]);
     }
     if(row)roots.connect(start+(row-1)*4,start+row*4,4);
+  }
+  // Reuse the stem’s phase and bend at each leaf attachment.
+  for(let row=0;row<6;row++){
+    const sprout=start+row*4+(row%3), base=roots.positions.length/3;
+    const [u,v,w]=roots.positions.slice(3*sprout,3*sprout+3);
+    const span=(1-.14*row)*(.92+.46*Math.cos(phase*7+row));
+    const dir=row%2 ? -span : span, t=row/7;
+    color.setRGB(.044,.14,.066);
+    roots.push(u,v,w,color,phase,t,rock.dawn[at]);
+    color.setRGB(.12,.26,.054);
+    roots.push(u+dir*.53,v+.28*span,w+.32*span,color,phase,t,rock.dawn[at]);
+    roots.push(u+dir*.39,v-.47*span,w+.26*span,color,phase,t+.04,rock.dawn[at]);
+    color.setRGB(.05,.18,.081);
+    roots.push(u+dir,v-.96*span,w+.46*span,color,phase,t+.12,rock.dawn[at]);
+    const a=base+(row%2?1:2), b=base+(row%2?2:1);
+    roots.indices.push(base,a,b,b,a,base+3);
   }
 }
 
@@ -297,14 +330,16 @@ function fallingWater(geometry: THREE.BufferGeometry, clock: {value:number}) {
         float threads=mix(.5,fringe,1.-smoothstep(.008,.04,fwidth(lane)));
         float ropes=.5+.5*cos(lane*15.-.4+1.2*sin(lane*4.));
         float whitewater=smoothstep(.45,.89,.24*veils+.51*ropes+.18*sin(flow)+.23);
-        float mist=smoothstep(.23,.92,t)*(1.-smoothstep(.19,.5,abs(x-.5)));
-        float tail=1.-smoothstep(.50+.24*ropes,1.,t);
-        diffuseColor.rgb*=vec3(.83,1.,1.06)+whitewater*vec3(.84,.48,.36);
-        diffuseColor.a*=tail*(stream*(.08+.19*ropes+.21*veils+.21*whitewater+.28*threads)+.37*mist);
+        float spray=.5+.5*sin(flow*.56+lane*13.+2.6*sin(flow*.29-lane*7.));
+        float mist=smoothstep(.19,.86,t)*(1.-smoothstep(.12,.50,abs(x-.5)))*(.37+.63*spray);
+        float lip=1.-smoothstep(.0,.056,t);
+        float tail=1.-smoothstep(.43+.23*ropes,.95,t+.1*spray);
+        diffuseColor.rgb*=vec3(.63,1.,1.15)+whitewater*vec3(1.13,.67,.48)+lip*vec3(.54,.48,.39);
+        diffuseColor.a*=tail*(stream*(.09+.19*ropes+.21*veils+.22*whitewater+.26*threads+.22*lip)+.54*mist);
       `);
   };
   material.forceSinglePass=true;
-  material.customProgramCacheKey=()=> 'sky-garden-spillway-v1';
+  material.customProgramCacheKey=()=> 'sky-garden-spillway-v2';
   material.userData.rainforestArrival='sky-water';
   const result=new THREE.Mesh(geometry,material);
   result.name='SkyGardenWaterfalls';
@@ -336,7 +371,17 @@ export function buildSkyGardens(clock:{value:number},scan?:THREE.Texture,prepare
   const {cliffs,water,roots}=prepared;
   const rock=new THREE.Mesh(cliffs,rockMaterial(scan));
   rock.name='SuspendedCliffs';
-  const hangingRoots=new THREE.Mesh(roots,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96}));
+  const vines=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,side:THREE.DoubleSide});
+  vines.onBeforeCompile=shader=>{
+    shader.uniforms.uBreeze=clock;
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uBreeze;')
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        float breeze=uBreeze*1.24+uv.x+.9*uv.y;
+        transformed.xz+=vec2(.47*sin(breeze),.26*cos(breeze*1.3))*uv.y*uv.y;
+      `);
+  };
+  vines.customProgramCacheKey=()=> 'hanging-garden-breeze';
+  const hangingRoots=new THREE.Mesh(roots,vines);
   hangingRoots.name='HangingGardenRoots';
   root.add(rock,hangingRoots,fallingWater(water,clock));
   return root;
