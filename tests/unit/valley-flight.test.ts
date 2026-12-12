@@ -41,9 +41,19 @@ describe('ValleyFlight', () => {
     expect(ride.landAtStation()).toBeUndefined();
     advance(ride,6);
     expect(ride.readout().station).toBe('beacon');
+    expect(ride.readout().objective.id).toBe('virtualpad');
     ride.returnHome();
     expect(ride.landAtStation()).toBeUndefined();
     expect(ride.touchdown).toEqual(ride.origin);
+  });
+
+  it('sets the course from saved discoveries and unlocks the return beacon last', () => {
+    const start=new Vector3(0,0,20), found=new Set(['virtualpad']);
+    const flight=new ValleyFlight(start,0,found);
+    expect(flight.readout().objective.id).toBe('painbomber');
+    found.add('painbomber');found.add('zhiji');
+    expect(flight.readout().objective.id).toBe('painbomber');
+    expect(new ValleyFlight(start,0,found).readout().objective.id).toBe('beacon');
   });
 
   it('trades speed for altitude and lets a sprint outpace a dive', () => {

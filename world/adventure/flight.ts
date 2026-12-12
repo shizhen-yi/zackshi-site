@@ -1,4 +1,5 @@
 import {MathUtils, Vector3} from 'three';
+import {nextObjective} from './navigation';
 import {PLACES, terrainHeight, type PlaceId, type Point} from './terrain';
 
 const {clamp, damp, lerp, smootherstep} = MathUtils;
@@ -6,7 +7,7 @@ const angle = (a:number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const FLIGHT = {radius:46, floor:26, ceiling:48, cruise:35, duration:42, lift:2.6};
 export type FlightReadout = {
   phase:'rising'|'flying'|'turning'|'returning'|'landing';
-  seconds:number; altitude:number; station?:PlaceId;
+  seconds:number; altitude:number; station?:PlaceId; objective:ReturnType<typeof nextObjective>;
 };
 
 // Angles in radians along the open trail at each forecourt. Leave a clear
@@ -41,7 +42,12 @@ export class ValleyFlight {
   private recall=false;
   private vertical=0;
 
-  constructor(start:Vector3, readonly initialYaw:number) {
+  // A course selected at takeoff stays stable when a different beacon
+  // becomes closer. The rider is free to land at either station.
+  private readonly objective:FlightReadout['objective'];
+
+  constructor(start:Vector3, readonly initialYaw:number, found:ReadonlySet<string>=new Set()) {
+    this.objective=nextObjective(start,found);
     this.position=start.clone();
     this.origin=start.clone();
     this.yaw=initialYaw;
@@ -67,7 +73,7 @@ export class ValleyFlight {
 
   readout():FlightReadout {
     return {
-      station:this.landingAt??this.stationInReach()?.id,
+      objective:this.objective, station:this.landingAt??this.stationInReach()?.id,
       phase:this.destination?'landing':this.recall?'returning':this.time<FLIGHT.lift?'rising':this.turning?'turning':'flying',
       seconds:Math.max(0, Math.ceil(FLIGHT.duration-this.time)), altitude:Math.round(this.position.y)
     };

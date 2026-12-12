@@ -613,7 +613,7 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     setMode("explore");
     openMap(false);
   };
-  const storyTarget=nextObjective(frame,found);
+  const storyTarget=ride?.objective??nextObjective(frame,found);
   const below=ride&&PLACES.find(p=>p.id===ride.station);
   const descending=ride?.phase==="landing"||ride?.phase==="returning";
   const region=below?(isZh?below.label:below.en):t("翡翠星谷","Emerald Star Valley");
@@ -687,9 +687,10 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
     {mode==="explore"&&<>
       <header className="adv-hud">
         {ride ? <div className="adv-air" data-phase={ride.phase} data-ending={ride.seconds<=7||undefined}>
-          <strong>{region}</strong>
-          {overProject && <div>{overProject.name}</div>}
-          <small>{ride.phase==="landing"?t("正在降落","Landing"):ride.phase==="returning"?t("正在返航","Returning home"):ride.phase==="turning"?t("谷边气流 · 自动转向","Rim current · Turning back"):`${ride.altitude} m　 /　${ride.seconds} s`}</small>
+          {descending||below?<strong>{overProject?.name??region}</strong>:
+            <Wayfinder frame={frame} target={storyTarget} locale={locale} onOpen={opener=>openMap(true,opener)}
+              mission={isZh?storyTarget.label:storyTarget.en}/>}
+          <small>{ride.phase==="landing"?t("正在降落","Landing"):ride.phase==="returning"?t("正在返航","Returning home"):ride.phase==="turning"?t("谷边气流 · 自动转向","Rim current · Turning back"):`${t("高度","Alt.")} ${ride.altitude} m　 /　${ride.seconds} s`}</small>
           {!descending&&<span><i style={{transform:`scaleX(${ride.seconds / 42})`}}/></span>}
         </div> : <div className="adv-hud__mission">
           <div className="adv-progress" role="status" aria-live="polite" aria-atomic="true">

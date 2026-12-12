@@ -588,6 +588,34 @@ test("keyboard pause is available after entering the walkable world", async ({pa
   await expect(page.getByRole("button", {name: /继续探索|RESUME EXPEDITION/})).toBeVisible();
 });
 
+test("a cancelled summon stays on the ground and the next flight opens its course in the atlas", async ({page}) => {
+  await beginAdventure(page,"en");
+  const summon=page.locator(".adv-summon");
+  const panel=page.locator(".adv-air");
+  const canvas=page.locator(".adventure-canvas canvas");
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve;});
+  await page.route("**/starwing.glb",async route=>{await pending;await route.continue();},{times:1});
+  const loaded=page.waitForEvent("requestfinished",req=>req.url().endsWith("/starwing.glb"));
+  await page.keyboard.press("f");
+  await expect(summon).toContainText("Calling");
+  await page.keyboard.press("f");
+  await expect(summon).toContainText("Ride Starwing");
+  release();
+  await loaded;
+  await expect(panel).toHaveCount(0);
+  await page.keyboard.press("f");
+  const course=panel.locator(".adv-compass");
+  await expect(course).toContainText("THE DUALITY STATION",{timeout:25_000});
+  await course.click();
+  await expect(page.locator(".adv-dialog--map [role=slider]")).toHaveAttribute("aria-valuetext","THE DUALITY STATION");
+  await expect(canvas).toHaveAttribute("data-paused","true");
+  await page.keyboard.press("Escape");
+  await expect(course).toBeFocused();
+  await expect(canvas).toHaveAttribute("data-paused","false");
+  await expect(panel).toHaveAttribute("data-phase","flying",{timeout:15_000});
+});
+
 test("Starwing loads on request, pauses in flight, and lands without discovering a station", async ({page}) => {
   const requests:string[]=[];
   page.on('request',request=>{if(request.url().endsWith('/starwing.glb'))requests.push(request.url());});
@@ -599,6 +627,7 @@ test("Starwing loads on request, pauses in flight, and lands without discovering
   await page.keyboard.press('f');
   const panel=page.locator('.adv-air');
   await expect(panel).toHaveAttribute('data-phase','flying',{timeout:25_000});
+  await expect(panel.locator('.adv-compass')).toContainText('双界控制台');
   await page.keyboard.down('d');
   await expect.poll(async()=>Math.abs(Number((await canvas.getAttribute('data-position'))?.split(',')[0]))).toBeGreaterThan(.3);
   await page.keyboard.up('d');

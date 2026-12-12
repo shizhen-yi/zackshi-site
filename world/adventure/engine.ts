@@ -1068,7 +1068,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   }
   clearSonar();clearInput();contact.visible=false;
   landingEye.copy(camera.position);landingAim.copy(smoothLook);
-  flight=new ValleyFlight(player.position,yaw);
+  flight=new ValleyFlight(player.position,yaw,found);
   model.rotation.y=0;
   options.onFlight?.(flight.readout());audio.play('enter');
  }

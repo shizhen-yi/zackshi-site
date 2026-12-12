@@ -52,8 +52,10 @@
 .adv-nearby em {font-style:normal;color:var(--gold)}
 .adv-controls {bottom:var(--inset-y);right:var(--inset-x);gap:22px;min-height:44px;white-space:nowrap;font-size:14px}
 .adv-controls kbd {margin-right:4px}
-.adv-air {width:clamp(175px,17vw,260px)}
-.adv-air strong {display:block;font:500 23px/1.5 var(--font-display),serif;letter-spacing:.14em}
+.adv-air {min-width:205px;max-width:42vw}
+.adv-air>.adv-compass svg {width:34px;margin:0}
+.adv-air>strong {display:block;font:500 21px/34px var(--font-display),serif;letter-spacing:.08em}
+.adv-air .adv-compass__caption {gap:12px}
 .adv-air small {font-size:15px;line-height:2.2;color:var(--gold);font-variant-numeric:tabular-nums}
 .adv-air>span {display:block;height:2px;background:#fff4ce50}
 .adv-air i {display:block;transform-origin:left;background:var(--jade);height:100%;transition:transform 1s linear}
@@ -64,6 +66,7 @@
 @media (min-width:801px) and (prefers-reduced-motion:no-preference) {
   .adv-controls:not(:hover),.adv-hud__mission:not(:hover,:focus-within) .adv-storyline {animation:settle-hint 1.2s ease 11s forwards}
   .adventure-root[data-natural-landing]>.adv-hud:not(:focus-within) {animation:arrive .85s ease-out both}
+  .adv-flight-keys:not(:hover) {animation-delay:7s}
   @keyframes settle-hint {to{opacity:0}}
   @keyframes arrive {from{opacity:0;transform:translateY(-5px)}}
 }
