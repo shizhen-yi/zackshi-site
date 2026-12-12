@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest';
-import {BufferGeometry, Float32BufferAttribute, Mesh, Triangle, Vector3} from 'three';
+import {BufferGeometry, DoubleSide, Float32BufferAttribute, Line3, Mesh, MeshBasicMaterial, Raycaster, Triangle, Vector3} from 'three';
 import {sampleFormationTargets, type FormationSurface} from '../../world/adventure/environment';
 import {CLIFF_LANES, FORMATION_LANES, SURFACE_LIGHT_CHANNELS, landscapeFormation} from '../../world/adventure/formation';
-import {buildSkyGardens, dawnOnShelf} from '../../world/adventure/sky-gardens';
+import {buildSkyGardens, buildSkyGardenSurfaces, dawnOnShelf} from '../../world/adventure/sky-gardens';
 
 const slope: FormationSurface = {
   // Triangle A(0,0,0), B(1,1,0), C(0,0,1): every point obeys y === x.
@@ -95,6 +95,49 @@ describe('formation target sampler', () => {
       const geometry = lane < CLIFF_LANES ? surfaces.cliffs : lane === CLIFF_LANES ? surfaces.water : terrain;
       expect(onSurface(geometry, index)).toBe(true);
     }
+  });
+
+  it('anchors each spillway to the rock and accelerates the falling water', () => {
+    const {cliffs, water}=buildSkyGardenSurfaces();
+    const rock=cliffs.getAttribute('position'), indices=cliffs.getIndex()!;
+    const points=water.getAttribute('position'), uv=water.getAttribute('uv');
+    const wall=new Mesh(cliffs,new MeshBasicMaterial({side:DoubleSide}));
+    const ray=new Raycaster(), from=new Vector3(), to=new Vector3();
+    const edge=new Line3(), lip=new Vector3(), nearest=new Vector3();
+    function onRockEdge() {
+      for(let i=0;i<indices.count;i++){
+        edge.start.fromBufferAttribute(rock,indices.getX(i));
+        edge.end.fromBufferAttribute(rock,indices.getX(i%3===2?i-2:i+1));
+        edge.closestPointToPoint(lip,true,nearest);
+        if(nearest.distanceToSquared(lip)<1e-9)return true;
+      }
+      return false;
+    }
+    let strands=0, step=0;
+    for(let i=0;i<points.count;i++){
+      if(uv.getY(i)===1){
+        lip.fromBufferAttribute(points,i);
+        expect(onRockEdge()).toBe(true);
+        strands++;
+        if(uv.getX(i)===.5){
+          from.copy(lip);
+          step=0;
+        }
+      }else if(uv.getX(i)===.5){
+        // A firmly attached lip can still pour through a lower overhang.
+        to.fromBufferAttribute(points,i);
+        const drop=from.y-to.y;
+        expect(drop).toBeGreaterThan(step);
+        step=drop;
+        ray.near=.0001;
+        ray.far=from.distanceTo(to);
+        ray.ray.origin.copy(from);
+        ray.ray.direction.subVectors(to,from).normalize();
+        expect(ray.intersectObject(wall,false)).toHaveLength(0);
+        from.copy(to);
+      }
+    }
+    expect(strands).toBeGreaterThan(0);
   });
 
   it('carries dawn across the current saddle and down each waterfall from its lip', () => {
