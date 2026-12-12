@@ -20,7 +20,12 @@ test("the entry gate gives the canvas keyboard focus and continues into explorat
   const tabKey = desktopTab(browserName);
   await page.goto("/zh?debug=1", {waitUntil: "domcontentloaded"});
   const canvas = page.locator(".adventure-canvas canvas");
+  // The name first appears on the original, interactive WebGL canvas.
+  await expect(page.locator(".adv-ritual__gate-light")).toBeVisible();
+  await expect(page.locator("#adv-ritual-heading")).toHaveCSS("clip-path", "inset(50%)");
   const host = await waitForMetalOpening(page);
+  await expect(page.locator(".adv-gravity__caption strong")).toHaveText("按住名字，打开图册。");
+  await expect(page.locator(".adv-gravity__caption kbd")).toHaveText("SPACE");
   await expect(canvas).toBeFocused();
   await expect(canvas).toHaveAttribute("aria-describedby", "adv-name-input");
   await page.keyboard.down("Space");

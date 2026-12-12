@@ -198,9 +198,6 @@ export function forgeMaterial(low: boolean, height: number, contact: MetalContac
 ${portraitReflection}      float side=1.-smoothstep(.18,.79,vForgeFacing);
       float edgeReflection=.55+.45*smoothstep(-.45,.43,grainHeight+.14*vForgeLocal.z);
       outgoingLight+=vec3(.083,.042,.016)*side*edgeReflection*uPortraitTitle*(1.-.62*fire);
-      // A low strip of reflected gold keeps the bases legible as the key light passes.
-      float foot=1.-smoothstep(.02,.32,abs(grainHeight+.42-.09*vForgeClip.x/vForgeClip.w));
-      outgoingLight+=vec3(.19,.087,.027)*foot*face*(1.-uPortraitTitle)*(1.-fire);
       #include <opaque_fragment>
     `);
   };

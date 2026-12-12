@@ -647,8 +647,9 @@ export function AdventureRoot({locale, projects, trails, initialTextEdition, arc
       <div className="adv-gravity__top"><span>{t("起源 / 01","GENESIS / 01")}</span><div><button className="adv-intro-sound" aria-label={muted?t("开启声音","Enable sound"):t("关闭声音","Mute sound")} onClick={toggleMute}><AdventureIcon name={muted?"sound-off":"sound-on"}/><span>{muted?t("开启声音","SOUND ON"):t("关闭声音","SOUND OFF")}</span></button><button disabled={pendingEntry==="land"} onClick={closePrologue}>{pendingEntry==="land"?t("山谷载入中","LOADING THE LAND"):t("直接探索","SKIP TO THE LAND")} <AdventureIcon name="external"/></button></div></div>
       <div className="adv-gravity__caption" aria-live="polite">
         <PrologueCharge amount={prologueAmount} />
-        <strong>{prologuePhase==="transit"?t("让光落成山。","LET THE LIGHT BECOME LAND."):prologuePhase==="charged"?t("松开，让星光落成山。","Release to shape the land."):t("长按名字或空格，唤醒星谷","Hold the name or Space to awaken the valley")}</strong>
+        <strong>{prologuePhase==="transit"?t("让光落成山。","LET THE LIGHT BECOME LAND."):prologuePhase==="charged"?t("松开，绘出大陆。","RELEASE. LET THE WORLD FORM."):t("按住名字，打开图册。","HOLD THE NAME. OPEN THE ATLAS.")}</strong>
         <span id="adv-name-input">{prologuePhase==="transit"?`${t("名字 · 星海","NAME · STARFIELD")} · ${worldHeading}`:t("按住 SPACE 蓄力 · 轻触留下回声","HOLD SPACE TO CHARGE · TAP TO LEAVE AN ECHO")}</span>
+        <kbd aria-hidden="true">SPACE</kbd>
       </div>
       <p className="adv-gravity__burst adv-sr-only" role="status" aria-live="polite">{shortBurstMessage}</p>
     </section>}
