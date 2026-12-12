@@ -697,6 +697,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   qualityState=startingQuality(value);
   qualityElapsed=0;
   applyResolution(qualityState.ratio);
+  redrawPausedScene();
   try{localStorage.setItem('zackshi.quality',value);}catch{}
  }
  applyResolution(qualityState.ratio);
@@ -1792,7 +1793,27 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',movePointer);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('pointerenter',enterPointer);canvas.addEventListener('pointerleave',leavePointer);canvas.addEventListener('lostpointercapture',lostPointer);canvas.addEventListener('wheel',wheel,{passive:false});
  window.addEventListener('keydown',onKey);window.addEventListener('keyup',onKey);window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',visibility);
  const contextLost=(e:Event)=>{e.preventDefault();frameProfiler?.contextLost();reportFatal(options.locale==='zh'?'图形设备已中断。作品内容仍可阅读，也可以点击下方按钮重试探索。':'Graphics interrupted. Your projects remain readable; use the button below to retry exploration.');};canvas.addEventListener('webglcontextlost',contextLost);
- const resize=new ResizeObserver(()=>{if(disposed)return;clearSurvey();const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();resizeBuffers(w,h,qualityState.ratio);updateFXAA();});resize.observe(host);
+ // Changing the drawing buffer clears the last frame. Repaint only on
+ // demand without stepping the world, flight timer or animation mixers.
+ function redrawPausedScene(){
+  if(!paused||!ready||disposed||fatal||inspection||mode!=='explore')return;
+  resetHistory();
+  shadowCache.prepare(camera,useShadowCache);
+  if(bloomOutput.enabled)bloomOutput.setBloomTexture(bloom.enabled?bloom.getBloomTexture():null);
+  drawComposer();
+ }
+ const resize=new ResizeObserver(()=>{
+  if(disposed)return;
+  clearSurvey();
+  const w=host.clientWidth,h=host.clientHeight;
+  if(!w||!h)return;
+  camera.aspect=w/h;
+  camera.updateProjectionMatrix();
+  resizeBuffers(w,h,qualityState.ratio);
+  updateFXAA();
+  redrawPausedScene();
+ });
+ resize.observe(host);
  camera.position.set(18,12.5,39);smoothLook.set(-4,4,-24);camera.lookAt(smoothLook);
  function tick(){if(disposed)return;arrivalDraws=0;raf=requestAnimationFrame(tick);const realDt=clock.getDelta(),dt=Math.min(realDt,.05);if(debug)debugElapsed+=realDt;const debugFrame=debug&&debugElapsed>=.1;if(debugFrame)debugElapsed=0;if(debugFrame){canvas.dataset.audio=audio.state();canvas.dataset.uiAudio=JSON.stringify(audio.uiState());canvas.dataset.paused=String(paused);canvas.dataset.camera=camera.position.toArray().map(n=>n.toFixed(2)).join(',');}if(hidden||fatal)return;if(paused){if(inspection)renderInspection(dt);return;}const travelling=Boolean(journey);if(journey){journey=advanceJourney(journey,dt);const sample=sampleJourney(journey);camera.position.set(sample.camera.x,sample.camera.y,sample.camera.z);smoothLook.set(sample.target.x,sample.target.y,sample.target.z);player.visible=false;contact.visible=false;if(journeyDone(journey))finishJourney();}if(debug&&ready&&mode==='explore'){perf.record(realDt);perfTick+=realDt;if(perfTick>=1){perfTick=0;canvas.dataset.performance=JSON.stringify(perf.snapshot());if(frameProfiler)canvas.dataset.frameProfile=JSON.stringify(frameProfiler.snapshot());}}elapsed+=dt;fpsFrames++;fpsTime+=realDt;if(fpsTime>=1){fps=Math.round(fpsFrames/fpsTime);fpsFrames=0;fpsTime=0;}
   if(development)tryIntroPreview();
