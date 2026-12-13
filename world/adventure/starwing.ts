@@ -12,7 +12,8 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
   }));
   const tail=[0,1,2,3].map(i=>joint('Tail'+i));
   const neck=joint('Throat'),head=joint('Crown'),jaw=joint('Mandible');
-  let phase=0;
+  const lids=root.getObjectByName('Lids');
+  let phase=0,blink=0;
   root.name='Starwing';
   root.visible=false;
   root.userData.shadowEnvelope={min:[-8,-6,-4],max:[8,7,7]};
@@ -51,6 +52,7 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     // On the lookout the rider launches south. Settle on the inward
     // side of the oval, keeping the same reach to the saddle at every edge.
     leaving=undefined;
+    blink=-1.1;
     perch.set(offset,0,forward);
     turnToRider=facing;
     if(fromLookout){
@@ -122,6 +124,14 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
       root.rotation.set(.52*bankAway,THREE.MathUtils.lerp(root.rotation.y,flank*.68,bankAway),-flank*.28*bankAway,'YXZ');
     }
     phase+=dt*(1.9+effort*3.05);
+    // The flight clock stands still on the perch. Close over the fixed
+    // iris quickly, hold for a beat, then lift the lids more slowly.
+    if(lids){
+      if(flight.approach===1)blink+=dt;
+      if(blink>=.32)blink-=5.6+1.4*Math.sin(phase);
+      const closed=smootherstep(blink,0,.09)-smootherstep(blink,.145,.32);
+      lids.scale.y=1-.999*closed;
+    }
     const stroke=depart?1.12+depart*6:phase;
     const fold=(1-spread)*(1-inbound);
     // Lower the near wing as the rider crosses the shoulder in either direction.

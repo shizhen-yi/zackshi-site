@@ -18,6 +18,34 @@ async function loadDragon(): Promise<Group> {
   }
 }
 
+it('blinks while perched, freezes with the world, and opens its eyes on the next summon', async()=>{
+  const root=await loadDragon(),rig=rigStarwing(root,new Mesh(new PlaneGeometry(),new MeshBasicMaterial()));
+  const ride=new ValleyFlight(new Vector3(),0),lids=root.getObjectByName('Lids')!;
+  ride.summon();
+  rig.settle(ride,()=>0);
+  const keys=new Set<string>();
+  const step=()=>{
+    ride.step(1/60,keys,false);
+    rig.pose(ride,1/60);
+    return lids.scale.y;
+  };
+  for(let i=0;i<91;i++)expect(step()).toBe(1);
+  expect(ride.approach).toBe(1);
+  const first=Array.from({length:90},step);
+  expect(first[0]).toBe(1);
+  expect(Math.min(...first)).toBeLessThan(.01);
+  expect(first.at(-1)).toBe(1);
+  expect(ride.time).toBe(0);
+  for(let i=0;i<480&&lids.scale.y>.01;i++)step();
+  const closed=lids.scale.y;
+  expect(closed).toBeLessThan(.01);
+  rig.pose(ride,0);
+  expect(lids.scale.y).toBe(closed);
+  ride.summon();
+  rig.settle(ride,()=>0);
+  expect(step()).toBe(1);
+});
+
 it('plants all four paws on the terrace and lifts the toes before folding them back', async()=>{
   const root=await loadDragon(), rig=rigStarwing(root,new Mesh(new PlaneGeometry(),new MeshBasicMaterial()));
   const ride=new ValleyFlight(new Vector3(),0);
