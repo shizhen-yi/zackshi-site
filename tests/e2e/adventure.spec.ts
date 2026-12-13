@@ -731,6 +731,14 @@ test("keyboard pause is available after entering the walkable world", async ({pa
   await expect(help).toContainText("42 秒");
 });
 
+async function inspectPerchedStarwing(page:Page) {
+  const canvas=page.locator(".adventure-canvas canvas");
+  await canvas.hover({position:{x:100,y:150}});
+  await page.mouse.wheel(0,-980);
+  await expect.poll(async()=>Number(await canvas.getAttribute("data-camera-fov")??60)).toBeLessThan(25);
+  await expect(page.locator(".adv-air")).toHaveAttribute("data-phase","perched");
+}
+
 test("Starwing summon can be cancelled before mounting and the next flight opens its course in the atlas", async ({page}) => {
   await beginAdventure(page,"en");
   const summon=page.locator(".adv-summon");
@@ -750,6 +758,7 @@ test("Starwing summon can be cancelled before mounting and the next flight opens
   await page.keyboard.press("f");
   await expect(panel).toHaveAttribute("data-phase", /calling|perched/, {timeout: 30_000});
   await expect(summon).toContainText("Mount and fly", {timeout: 30_000});
+  await inspectPerchedStarwing(page);
   await page.keyboard.press("f");
   const course=panel.locator(".adv-compass");
   await expect(course).toContainText("THE DUALITY STATION",{timeout:25_000});
@@ -760,6 +769,7 @@ test("Starwing summon can be cancelled before mounting and the next flight opens
   await expect(course).toBeFocused();
   await expect(canvas).toHaveAttribute("data-paused","false");
   await expect(panel).toHaveAttribute("data-phase","flying",{timeout:15_000});
+  await expect.poll(async()=>Number(await canvas.getAttribute("data-camera-fov"))).toBeGreaterThan(58);
 });
 
 test("Starwing loads on request, pauses in flight, and lands without discovering a station", async ({page}) => {
@@ -868,11 +878,13 @@ test("Starwing waiting summon cancels when the explorer walks away", async ({pag
   await expect(summon).toContainText("上鞍起飞");
   await expect(panel.locator(":scope > span")).toHaveCount(0);
   const canvas=page.locator(".adventure-canvas canvas");
+  await inspectPerchedStarwing(page);
   const start=Number((await canvas.getAttribute("data-position"))!.split(",")[2]);
   await page.keyboard.down("w");
   try { await expect.poll(async()=>Number((await canvas.getAttribute("data-position"))!.split(",")[2])).toBeLessThan(start-1); }
   finally { await page.keyboard.up("w"); }
   await expect(panel).toHaveCount(0,{timeout:5_000});
+  await expect.poll(async()=>Number(await canvas.getAttribute("data-camera-fov"))).toBeGreaterThan(58);
   await expect(summon).toContainText(/呼唤星翎|Call Starwing/);
 });
 

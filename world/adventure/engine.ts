@@ -720,7 +720,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  let summoning=false, summonId=0;
  let overlook:ReturnType<typeof import('./sky-lookout').createSkyLookout>|undefined;
  const reducedFlight=matchMedia('(prefers-reduced-motion: reduce)');
- let lookoutPan=0;
+ let lookoutPan=0,greetingZoom=0;
  let valley:{point:THREE.Vector3;eye:THREE.Vector3;aim:THREE.Vector3;yaw:number;pitch:number}|undefined;
  const stationPitch=-.16,overlookPitch=.42;
  const landingEye=new THREE.Vector3(),landingAim=new THREE.Vector3();
@@ -1056,7 +1056,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    }else if(landed||!flight.landingAt){camera.position.copy(landingEye);smoothLook.copy(landingAim);}
    ridingPose?.restore();
    if(model)model.rotation.y=avatarYaw;
-   flight=undefined;lookoutPan=0;contact.visible=true;clearInput();updateNearest();
+   flight=undefined;lookoutPan=greetingZoom=0;contact.visible=true;clearInput();updateNearest();
   }
   options.onFlight?.(null);
   if(arrival)announceArrival(arrival);
@@ -1182,12 +1182,22 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   lookTarget.x+=lead*Math.cos(ride.yaw);lookTarget.z-=lead*Math.sin(ride.yaw);
   walkAim.subVectors(home?.aim??landingAim,base).add(p);
   smoothLook.lerpVectors(walkAim,lookTarget,boom);
+  // Frame the space between the visor and the lowered snout. Keep the camera
+  // outside the folded wing, even when orbiting a perch on the far side.
+  const lens=clamp(20/camera.aspect,13,40);
+  const fov=60+ride.speed*.48-(ride.waiting?greetingZoom*(60-lens):0);
+  camera.fov=THREE.MathUtils.damp(camera.fov,fov,ride.waiting?7:4,dt);
+  camera.updateProjectionMatrix();
+  if(camera.fov<59.99){
+   walkAim.copy(mount!.perch).multiplyScalar(.2).applyAxisAngle(camera.up,ride.yaw).add(p);
+   walkAim.y+=WALK_CAMERA.aimHeight;
+   smoothLook.lerp(walkAim,clamp((60-camera.fov)/(60-lens),0,1));
+  }
   // Orbit the pair together. Rotating just one end of the boom cuts through the wing.
   if(rising){
    if(orbit)camera.position.sub(smoothLook).applyAxisAngle(camera.up,orbit).add(smoothLook);
    camera.position.y=Math.max(camera.position.y,ride.origin.y+.74);
   }
-  camera.fov=THREE.MathUtils.damp(camera.fov,60+ride.speed*.48,4,dt);camera.updateProjectionMatrix();
   if(frameTick+dt>.1)options.onFlight?.(ride.readout());
  }
  function cancelJourney(){endFlight();valley=undefined;clearSonar();journey=undefined;journeyDestination=null;player.visible=true;contact.visible=true;}
@@ -1814,7 +1824,14 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   yaw-=x;
   pitch=clamp(pitch+y,mobile?WALK_CAMERA.minimumOrbitPitch:WALK_CAMERA.upwardPitchLimit,.9);
  }
- function wheel(e:WheelEvent){if(mode==='explore'&&!paused&&!journey&&!flight){e.preventDefault();zoom=clamp(zoom+e.deltaY*.004,3.4,11);}}
+ function wheel(e:WheelEvent){
+  if(mode!=='explore'||paused||journey||e.ctrlKey||e.metaKey)return;
+  if(flight&&(!flight.waiting||flight.approach<1))return;
+  e.preventDefault();
+  const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
+  if(flight)greetingZoom=clamp(greetingZoom-delta/820,0,1);
+  else zoom=clamp(zoom+delta*.004,3.4,11);
+ }
  function clearInput(){clearSurvey();recordInput('clear');keys.clear();stick.x=stick.y=0;driveSpeed=0;firstArrivalStrideUntil=0;firstArrivalContact=false;sprint=false;jumpRequested=false;activePointer=null;exploreGesture=null;if(mode==='prologue'&&!previewing){prologue?.leavePointer();prologue?.cancelCharge();}}
  // Reading a station happens at its physical site. Let its newly struck
  // discovery chord decay while the player and world simulation are still.
@@ -2014,7 +2031,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
     avatarVisibility = 1;
   }
   for(const [material,original] of avatarMaterials){material.opacity=original.opacity*avatarVisibility;material.depthWrite=avatarVisibility===1&&original.depthWrite;}
-  if(debugFrame){canvas.dataset.cameraDistance=camera.position.distanceTo(lookTarget).toFixed(3);canvas.dataset.avatarVisibility=avatarVisibility.toFixed(3);}
+  if(debugFrame){canvas.dataset.cameraFov=camera.fov.toFixed(2);canvas.dataset.cameraDistance=camera.position.distanceTo(lookTarget).toFixed(3);canvas.dataset.avatarVisibility=avatarVisibility.toFixed(3);}
   if(!mobile){
    // Separate the shaded foreground from the warm middle distance, then
    // let the far ridges recede into blue air above the canopy.
