@@ -2,6 +2,9 @@ const STORAGE_KEY = "unknown-land:progress:v1";
 const RUN_KEY = "unknown-land:progress:run";
 const MARKS = "unknown-land:progress:marks:";
 const ORIGINAL_RUN = "v1";
+const FOOTING = "unknown-land:progress:footing:";
+
+export type GroundView = {x:number; z:number; yaw:number; facing:number; pitch:number; zoom:number};
 
 interface SavedProgress {
   found: string[];
@@ -50,6 +53,7 @@ function addMark(state: SavedProgress, mark: string) {
 export function createProgress(storage?: Storage) {
   let run = ORIGINAL_RUN;
   let state = emptyProgress();
+  let lastView: string | null = null;
   const listeners = new Set<(newExpedition: boolean) => void>();
 
   // A different storage key for each discovery makes simultaneous writes from
@@ -64,6 +68,7 @@ export function createProgress(storage?: Storage) {
       if (key?.startsWith(prefix) && storage.getItem(key) === "1") addMark(next, key.slice(prefix.length));
     }
     state = next;
+    if (run !== active) lastView = null;
     run = active;
   }
 
@@ -118,6 +123,26 @@ export function createProgress(storage?: Storage) {
   }
 
   return {
+    // Read only on Continue. A viewpoint belongs to one run and never
+    // participates in the cross-tab union of discoveries.
+    groundView(): GroundView | undefined {
+      if (!storage || !state.introSeen) return;
+      try {
+        lastView = storage.getItem(FOOTING + run);
+        if (!lastView) return;
+        const view = JSON.parse(lastView);
+        if (view && [view.x, view.z, view.yaw, view.facing, view.pitch, view.zoom].every(Number.isFinite)) return view;
+      } catch { /* Keep a damaged viewpoint independent of the journal. */ }
+    },
+    saveGroundView(view: GroundView) {
+      if (!storage) return;
+      try {
+        const encoded = JSON.stringify(view);
+        if (encoded === lastView || (storage.getItem(RUN_KEY) ?? ORIGINAL_RUN) !== run) return;
+        storage.setItem(FOOTING + run, encoded);
+        lastView = encoded;
+      } catch { /* A full quota must not disable discovery saves. */ }
+    },
     found: () => new Set(state.found),
     introSeen: () => state.introSeen,
     finaleSeen: () => state.finaleSeen === true,
@@ -128,6 +153,8 @@ export function createProgress(storage?: Storage) {
     markFirstReply: () => mark("first-reply"),
     markFinaleSeen: () => mark("finale"),
     reset() {
+      const previous = run;
+      lastView = null;
       const oldPrefix = MARKS + run + ":";
       run = crypto.getRandomValues(new Uint32Array(4)).join("-");
       state = emptyProgress();
@@ -135,6 +162,7 @@ export function createProgress(storage?: Storage) {
       try {
         storage.setItem(RUN_KEY, run);
         checkpoint(storage);
+        storage.removeItem(FOOTING + previous);
         for (let i = storage.length - 1; i >= 0; i--) {
           const key = storage.key(i);
           if (key?.startsWith(oldPrefix)) storage.removeItem(key);

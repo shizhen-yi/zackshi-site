@@ -59,6 +59,7 @@ import {advanceSonarDiscoveries,scheduleSonarDiscoveries,SONAR_SPEED} from './so
 import {advanceSonarPulses,createSonarPulses,emitSonarPulse,resetSonarPulses,sonarCrestOpacity,SONAR_COOLDOWN,SONAR_MAX_PULSES,SONAR_PULSE_LIFETIME} from './sonar-pulses';
 import {createStationInspection,type ArchiveStation} from './station-inspection';
 import {advanceJourney,createJourney,journeyDone,planJourneyClearance,sampleJourney,type JourneyState} from './journey';
+import type {GroundView} from '../state/progress';
 import type {AdventureControls,AdventureOptions,AdventureFrame,OpeningPointer} from './types';
 
 const clamp=THREE.MathUtils.clamp;
@@ -735,6 +736,24 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  let firstArrivalContact=false;
  let yaw=0,pitch:number=WALK_CAMERA.pitch,zoom:number=WALK_CAMERA.distance,avatarYaw=0,velocityY=0,jumpHeight=0;
  let grounded=true,jumpRequested=false;
+ let lastGround:GroundView|undefined;
+ // Keep the last stable footfall in memory during jumps, travel and flight.
+ // Only a page lifecycle event needs to write it to storage.
+ function rememberGround(){
+  if(mobile||!grounded||valley)return;
+  const {x,z}=player.position;
+  if(!lastGround){
+   // Merely watching the prologue again must not replace a saved walk.
+   if(x===SPAWN.x&&z===SPAWN.z&&yaw===0&&pitch===WALK_CAMERA.pitch&&zoom===WALK_CAMERA.distance)return;
+   lastGround={x,z,yaw,facing:avatarYaw,pitch,zoom};
+   return;
+  }
+  lastGround.x=x;lastGround.z=z;lastGround.yaw=yaw;lastGround.facing=avatarYaw;
+  lastGround.pitch=pitch;lastGround.zoom=zoom;
+ }
+ function saveGround(){
+  if(lastGround)options.onGroundView?.(lastGround);
+ }
  let camBlend=0,finaleTime=0,lastInteract=0,lastScan=-5,driveSpeed=0,footsteps=0;
  const footstepPoint=new THREE.Vector3();
  // Sample the same triangles as the feet and camera, including along the
@@ -1225,6 +1244,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    nearest:flight?null:nearest,distance:nearestDistance,journey:journeyDestination,moving,mode,fps}))uiUpdates++;
  }
  function announceArrival(id:PlaceId){
+  rememberGround();
   markFound(id);
   audio.play('scan');
   updateNearest();
@@ -1627,7 +1647,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    console.error('Could not open the intro timeline',error);
   }).finally(()=>{previewLoading=false;});
  }
- function start(){
+ function start(view?:GroundView){
   if(!ready||disposed)return;
   requestFullQuality();
   cancelJourney();
@@ -1638,9 +1658,21 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    // The ending camera sits above the arches. Resume at the player boom
    // instead of sweeping through their unwalkable overhead geometry.
    yaw=0;pitch=WALK_CAMERA.pitch;zoom=WALK_CAMERA.distance;camBlend=0;
+   if(!mobile&&mode==='title'&&view&&Math.hypot(view.x,view.z)<=WORLD_RADIUS){
+    // Resample the current terrain and reject old saves inside new scenery.
+    const {x,z}=view;
+    const foot=stepLocomotion({position:{x,y:playerGround(x,z),z},velocityY:0,dt:0,desiredDxDz:{x:0,z:0},
+     groundHeight:playerGround,obstacles:allSolids,worldRadius:WORLD_RADIUS});
+    if(foot.grounded&&!foot.moving){
+     player.position.set(x,foot.position.y,z);
+     yaw=view.yaw%(2*Math.PI);avatarYaw=view.facing%(2*Math.PI);
+     pitch=clamp(view.pitch,WALK_CAMERA.upwardPitchLimit,.9);zoom=clamp(view.zoom,3.4,11);
+     updateNearest();
+    }
+   }
    lookTarget.set(player.position.x,player.position.y+WALK_CAMERA.aimHeight,player.position.z);
    resolveWalkEye(desiredCamera,lookTarget,zoom);
-   camera.position.copy(desiredCamera);setWalkAim(smoothLook,lookTarget,yaw,camera.position,shoulder);camera.fov=WALK_CAMERA.fov;camera.updateProjectionMatrix();camera.lookAt(smoothLook);
+   camera.position.copy(desiredCamera);setWalkAim(smoothLook,lookTarget,yaw,camera.position,shoulder,pitch);camera.fov=WALK_CAMERA.fov;camera.updateProjectionMatrix();camera.lookAt(smoothLook);
   }
   mode='explore';bloom.enabled=usesHighQuality(qualityMode);paused=false;finaleTime=0;hideParticles();revealWorld(1);player.visible=true;audio.followAir(1);audio.pause(hidden);void audio.unlock().then(()=>audio.play('enter'));
  }
@@ -1651,7 +1683,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   if(!wasTitle)ensurePrologue().previewLoading();
   ensurePrologue().setLoading(ready?1:lastLoad);revealWorld(0);audio.play('prologue-cancel');audio.followAir(0);
  }
- function restart(){cancelJourney();found.clear();returnLit=false;world?.clearReturnSignal();firstSignalHeard=false;clearSonar();clearInput();player.position.set(SPAWN.x,playerGround(SPAWN.x,SPAWN.z),SPAWN.z);jumpHeight=0;velocityY=0;grounded=true;jumpRequested=false;yaw=0;pitch=WALK_CAMERA.pitch;zoom=WALK_CAMERA.distance;avatarYaw=0;camBlend=0;lastScan=-5;lastInteract=elapsed-.51;start();updateNearest();}
+ function restart(){lastGround=undefined;cancelJourney();found.clear();returnLit=false;world?.clearReturnSignal();firstSignalHeard=false;clearSonar();clearInput();player.position.set(SPAWN.x,playerGround(SPAWN.x,SPAWN.z),SPAWN.z);jumpHeight=0;velocityY=0;grounded=true;jumpRequested=false;yaw=0;pitch=WALK_CAMERA.pitch;zoom=WALK_CAMERA.distance;avatarYaw=0;camBlend=0;lastScan=-5;lastInteract=elapsed-.51;start();updateNearest();}
  function interact(){
   if(mode!=='explore'||paused||journey||elapsed-lastInteract<.5)return;
   if(flight){
@@ -1836,11 +1868,12 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  // Reading a station happens at its physical site. Let its newly struck
  // discovery chord decay while the player and world simulation are still.
  function syncWorldAudio(){audio.pause(hidden||previewing||(paused&&!inspection));}
- function visibility(){hidden=document.hidden;loadWatchdog.setHidden(hidden);prologue?.setReleasePaused(hidden);perf.resetWarmup();frameProfiler?.reset();clearInput();if(hidden){audio.cancelRecording();introPreview?.pause();}syncWorldAudio();clock.getDelta();}
+ function visibility(){hidden=document.hidden;loadWatchdog.setHidden(hidden);prologue?.setReleasePaused(hidden);perf.resetWarmup();frameProfiler?.reset();clearInput();if(hidden){saveGround();audio.cancelRecording();introPreview?.pause();}syncWorldAudio();clock.getDelta();}
  const canvas=renderer.domElement;
  canvas.addEventListener('pointerdown',down);canvas.addEventListener('pointermove',movePointer);canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);canvas.addEventListener('pointerenter',enterPointer);canvas.addEventListener('pointerleave',leavePointer);canvas.addEventListener('lostpointercapture',lostPointer);canvas.addEventListener('wheel',wheel,{passive:false});
  window.addEventListener('keydown',onKey);window.addEventListener('keyup',onKey);window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',visibility);
- const contextLost=(e:Event)=>{e.preventDefault();frameProfiler?.contextLost();reportFatal(options.locale==='zh'?'图形设备已中断。作品内容仍可阅读，也可以点击下方按钮重试探索。':'Graphics interrupted. Your projects remain readable; use the button below to retry exploration.');};canvas.addEventListener('webglcontextlost',contextLost);
+ window.addEventListener('pagehide',saveGround);
+ const contextLost=(e:Event)=>{e.preventDefault();saveGround();frameProfiler?.contextLost();reportFatal(options.locale==='zh'?'图形设备已中断。作品内容仍可阅读，也可以点击下方按钮重试探索。':'Graphics interrupted. Your projects remain readable; use the button below to retry exploration.');};canvas.addEventListener('webglcontextlost',contextLost);
  // Changing the drawing buffer clears the last frame. Repaint only on
  // demand without stepping the world, flight timer or animation mixers.
  function redrawPausedScene(){
@@ -1906,6 +1939,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
     avatarYaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-17*dt));
    }
    jumpRequested=false;moving=motion.moving;grounded=motion.grounded;velocityY=motion.verticalVelocity;player.position.set(motion.position.x,motion.position.y,motion.position.z);jumpHeight=Math.max(0,player.position.y-playerGround(player.position.x,player.position.z));
+   rememberGround();
    animateCharacter(moving&&grounded?requestedGait:'Idle');if(model)model.rotation.y=avatarYaw;
    updateNearest();if(nearest&&stationInRange(nearest,player.position,nearestDistance,6.7))markFound(nearest);
   }else animateCharacter('Idle');
@@ -2247,7 +2281,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   else if(mode!=='finale'&&finaleSeen!==undefined)returnLit=finaleSeen;
  },toggleFlight,inspectStation,previewInstrument:input=>inspection?.preview(input),rotateInspection:radians=>inspection?.rotate(radians),primeAudio:()=>{void audio.unlock();},atlasTick:source=>{void audio.uiTick(source);},startPrologue,skipPrologue:()=>prologue?.skip(),start,showTitle,restart,setQuality,testContextLoss:()=>{if(debug)renderer.getContext().getExtension('WEBGL_lose_context')?.loseContext();},startDebugRecording:()=>debug&&ready&&mode==='prologue'?audio.startRecording():Promise.resolve(false),stopDebugRecording:()=>audio.stopRecording(),isDebugRecording:()=>audio.isRecording(),move:(x,y)=>{if(journey)return;stick.x=clamp(x,-1,1);stick.y=clamp(y,-1,1);},look,setRunning:v=>{if(!journey)sprint=v;},jump,scan:()=>{if(!journey)pulse();},interact,travel,setPaused:v=>{if(paused===v){syncWorldAudio();return;}perf.resetWarmup();frameProfiler?.reset();paused=v;clearInput();syncWorldAudio();},setMuted:v=>audio.setMuted(v),resetCamera:()=>{if(!journey&&!flight){yaw=0;pitch=WALK_CAMERA.pitch;zoom=WALK_CAMERA.distance;}},finish,dispose:()=>{
   introPreview?.dispose();
-  cancelJourney();if(disposed)return;disposed=true;preparationAbort.abort();textureUploads?.dispose();loadDiagnostics?.mark('disposed');loadDiagnostics?.close();loadingManager.abort();loadWatchdog.close();cancelAnimationFrame(raf);resize.disconnect();clearInput();window.removeEventListener('keydown',onKey);window.removeEventListener('keyup',onKey);window.removeEventListener('blur',clearInput);document.removeEventListener('visibilitychange',visibility);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',movePointer);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('pointerenter',enterPointer);canvas.removeEventListener('pointerleave',leavePointer);canvas.removeEventListener('lostpointercapture',lostPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',contextLost);mixer?.stopAllAction();if(model)mixer?.uncacheRoot(model);audio.dispose();canvas.remove();
+  cancelJourney();if(disposed)return;disposed=true;preparationAbort.abort();textureUploads?.dispose();loadDiagnostics?.mark('disposed');loadDiagnostics?.close();loadingManager.abort();loadWatchdog.close();cancelAnimationFrame(raf);resize.disconnect();clearInput();window.removeEventListener('keydown',onKey);window.removeEventListener('keyup',onKey);window.removeEventListener('blur',clearInput);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',saveGround);canvas.removeEventListener('pointerdown',down);canvas.removeEventListener('pointermove',movePointer);canvas.removeEventListener('pointerup',up);canvas.removeEventListener('pointercancel',up);canvas.removeEventListener('pointerenter',enterPointer);canvas.removeEventListener('pointerleave',leavePointer);canvas.removeEventListener('lostpointercapture',lostPointer);canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('webglcontextlost',contextLost);mixer?.stopAllAction();if(model)mixer?.uncacheRoot(model);audio.dispose();canvas.remove();
   delete host.dataset.openingPresented;
   const releaseGraphics=()=>{groundPacker?.dispose();shadowCache.dispose();frameProfiler?.dispose();prologue?.dispose();world?.dispose();disposeObject(scene);studioEnvironment?.dispose();landscapeEnvironment?.dispose();fxaa.dispose();impactPass.dispose();ridgeHandoff.dispose();scenePass.dispose();bloomOutput.setBloomTexture(null);bloomOutput.dispose();outputPass.dispose();bloom.dispose();composer.dispose();renderer.dispose();};
   // Let the cancellable compiler/frame scheduler settle before releasing

@@ -174,6 +174,44 @@ describe("createProgress", () => {
     expect(progress.found()).toEqual(new Set(["zhiji"]));
     expect(progress.introSeen()).toBe(true);
   });
+  const view = {x: 14, z: -3, yaw: .5, pitch: .2, zoom: 7, facing: -.1};
+
+  test("a saved view belongs to its expedition and does not move another tab", () => {
+    const storage = memoryStorage();
+    const a = createProgress(storage);
+    a.markIntroSeen();
+    a.saveGroundView(view);
+    const b = createProgress(storage);
+    expect(b.groundView()).toEqual(view);
+    const next = {...view, x: -10};
+    b.saveGroundView(next);
+    a.saveGroundView(view); // A second pagehide from the idle page.
+    expect(createProgress(storage).groundView()).toEqual(next);
+    a.reset();
+    a.markIntroSeen();
+    b.saveGroundView({...view, z: 5});
+    expect(createProgress(storage).groundView()).toBeUndefined();
+    a.saveGroundView(view);
+    expect(createProgress(storage).groundView()).toEqual(view);
+  });
+
+  test("invalid or unavailable footings never invalidate the journal", () => {
+    const storage = memoryStorage();
+    const progress = createProgress(storage);
+    progress.markIntroSeen();
+    progress.markFound("zhiji");
+    for (const broken of ["{", "null", "{}", JSON.stringify({...view, x: "14"})]) {
+      storage.setItem("unknown-land:progress:footing:v1", broken);
+      expect(progress.groundView()).toBeUndefined();
+    }
+    const write = storage.setItem;
+    storage.setItem = () => { throw new Error("quota"); };
+    progress.saveGroundView(view);
+    storage.setItem = write;
+    progress.markFound("painbomber");
+    expect(createProgress(storage).found()).toEqual(new Set(["zhiji", "painbomber"]));
+  });
+
   test("new expedition resets discoveries and ending across reloads", () => {
     const storage = memoryStorage();
     const progress = createProgress(storage);

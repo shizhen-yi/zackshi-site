@@ -335,10 +335,11 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
   const enterLand = useCallback((keyboard = false) => {
     recordVisit("rainforest-ready");
     selectEntry(null, keyboard);
+    const view=replayOpening.current ? undefined : progress.groundView();
     progress.markIntroSeen();
     setReturning(true);
     setMode("explore");
-    controls.current?.start();
+    controls.current?.start(view);
   }, [progress, recordVisit, selectEntry]);
   const enterName = useCallback((spaceHeld = false, keyboard = false) => {
     recordVisit("opening-start");
@@ -458,7 +459,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
           // A saved journal enables Continue. Only an explicit skip or continue
           // should leave the opening before the visitor chooses to play it.
           if(entryRequest.current === "land") enterLand(focusEntryCanvas.current);
-        },onFlight:setFlight,onLoading:setLoading,onFrame:(f:AdventureFrame)=>{
+        },onGroundView:progress.saveGroundView,onFlight:setFlight,onLoading:setLoading,onFrame:(f:AdventureFrame)=>{
           setFrame(f);
           if(f.journey)setTransmission(null);
           if(f.mode==="finale")setMode(current=>current==="finale"?current:"transition");
@@ -942,7 +943,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
             <button className="adv-button" onClick={event=>openDialog("about",event.currentTarget)}>{t("关于与联系","ABOUT & CONTACT")}</button>
             <button className="adv-button" onClick={()=>{recordVisit("replay-opening");closeDialog("pause");showPrologue();}}>{t("重播序章","Replay prologue")}</button>
             <a className="adv-button" href={`/${locale}?text=1`} data-visit-text>{t("文字版","TEXT EDITION")}</a>
-            <a className="adv-button" href={locale==="en"?"/zh":"/en"} lang={locale==="en"?"zh":"en"}>{locale==="en"?"中文":"English"}</a>
+            <a className="adv-button" href={locale==="en"?"/zh?explore=1":"/en?explore=1"} lang={locale==="en"?"zh":"en"}>{locale==="en"?"中文":"English"}</a>
             <button className="adv-button adv-reset" onClick={()=>setRestartConfirm(true)}>{t("重新开始","RESTART")}</button>
             {debug&&<button className="adv-button" onClick={()=>controls.current?.testContextLoss()}>{t("模拟显卡中断","SIMULATE GPU LOSS")}</button>}
           </div>}

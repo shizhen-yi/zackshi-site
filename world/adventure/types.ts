@@ -1,3 +1,4 @@
+import type {GroundView} from '../state/progress';
 import type {WordmarkBuffers} from './wordmark';
 import type {PlaceId} from './terrain';
 import type {QualityMode} from './quality';
@@ -6,6 +7,7 @@ export type OpeningPointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clien
 export type AdventureFrame={x:number;z:number;heading:number;nearest:PlaceId|null;journey:PlaceId|null;distance:number;moving:boolean;mode:'title'|'prologue'|'explore'|'finale';fps:number};
 export type FlightStatus = import('./flight').FlightReadout | 'loading' | null;
 export interface AdventureOptions {
+ onGroundView?:(view:GroundView)=>void;
  onFlight?:(state:FlightStatus)=>void;
   /** The entry UI is opaque while the engine is waiting in title mode. */
   coveredTitle?: boolean;
@@ -31,7 +33,7 @@ export interface AdventureControls {
  previewInstrument:(input:InstrumentReading)=>void;
  toggleFlight:(guided?:boolean)=>void;
  setDiscoveries:(ids:readonly string[],finaleSeen?:boolean,firstReplyReceived?:boolean)=>void;
- start:()=>void;showTitle:()=>void;move:(x:number,y:number)=>void;look:(x:number,y:number)=>void;
+ start:(view?:GroundView)=>void;showTitle:()=>void;move:(x:number,y:number)=>void;look:(x:number,y:number)=>void;
  inspectStation:(id:Exclude<PlaceId,'beacon'>|null,viewFraction?:number)=>void;rotateInspection:(radians:number)=>void;
  setRunning:(value:boolean)=>void;jump:()=>void;scan:()=>void;interact:()=>void;
  travel:(id:PlaceId)=>void;setPaused:(value:boolean)=>void;setMuted:(value:boolean)=>void;

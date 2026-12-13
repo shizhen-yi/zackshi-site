@@ -472,6 +472,13 @@ test("discovered project remains readable after WebGL loss and retry preserves p
   await expect(fallback.getByRole("heading", {name: "翡翠星谷", exact: true})).toHaveCount(1);
   await expect(fallback.locator(".adv-fallback-content .field-index").getByRole("link", {name: /PainBomber/})).toBeVisible();
   await retryFromTextEdition(page, 1);
+  // The restored camera faces a solid ring half a metre ahead. Back away
+  // from the exhibit before checking a full metre of forward movement.
+  await expect(page.locator(".adv-nearby")).toContainText("PainBomber");
+  const canvas=page.locator(".adventure-canvas canvas");
+  await expect(canvas).toHaveAttribute("data-position", /^-/);
+  const z=Number((await canvas.getAttribute("data-position"))!.split(",")[2]);
+  await walkUntil(page, "s", 2, z+1.7, true);
   await assertWalksWithW(page);
 });
 
@@ -1194,4 +1201,29 @@ test("the atlas opens ready for keyboard travel and keeps the walker clear of st
   await page.keyboard.press("Escape");
   await expect(map).toBeHidden();
   await expect(page.locator(".adventure-canvas canvas")).toHaveAttribute("data-found","zhiji");
+});
+
+test("Continue returns to the last valley footing, including after a flight and a language switch", async ({page}) => {
+  await beginAdventure(page);
+  const canvas = page.locator(".adventure-canvas canvas");
+  const nearby = page.locator(".adv-nearby");
+  await travelToMarker(page, 1, /记忆档案馆/);
+  await expect(canvas).toHaveAttribute("data-position", /^20\./);
+  const position = await canvas.getAttribute("data-position");
+  await callAndMountStarwing(page);
+  await expect(page.locator(".adv-air")).toHaveAttribute("data-phase", "flying", {timeout: 15_000});
+  await expect(canvas).not.toHaveAttribute("data-position", position!);
+
+  await page.reload({waitUntil: "domcontentloaded"});
+  await page.getByRole("button", {name: "继续探索翡翠星谷"}).click();
+  await expect(nearby).toContainText("记忆档案馆", {timeout: 45_000});
+  await expect(canvas).toHaveAttribute("data-position", position!);
+  await expect(page.locator(".adv-air")).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await page.locator("dialog.adv-dialog--pause").getByRole("link", {name:"English"}).click();
+  await expect(page).toHaveURL(/\/en\?explore=1$/);
+  await expect(nearby).toContainText("THE MEMORY ARCHIVE", {timeout:45_000});
+  await expect(page.locator(".adv-progress small")).toHaveText(/1 \/ 3/);
+  await expect(canvas).toBeFocused();
 });
