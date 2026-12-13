@@ -64,6 +64,7 @@ export class ValleyFlight {
   spread=0;
   dismount=0;
   effort=0;
+  private drive=0;
   yaw:number;
   orbit=0;
   tilt=0;
@@ -333,7 +334,10 @@ export class ValleyFlight {
       }
     }
     const effort=t<lift||home||climb>.1?1:boost?.7:.12;
-    this.effort=damp(this.effort,t<TAKEOFF.seat?0:effort,3.5,dt);
+    // Build and release power over the stroke. Preserve saddle velocity
+    // when a key changes the target halfway through a beat.
+    this.drive=damp(this.drive,t<TAKEOFF.seat?0:effort,6.5,dt);
+    this.effort=damp(this.effort,this.drive,6.5,dt);
     this.pitch=damp(this.pitch,climb*.29,4,dt);
     this.bank=damp(this.bank,turn*.49,3.8,dt);
     if(!dragging||home){

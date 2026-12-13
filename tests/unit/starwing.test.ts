@@ -240,6 +240,28 @@ it('transfers the downstroke to the seat while the upper body flexes and the tai
   expect(yaw(3)).toBe(frozen);
 });
 
+it('eases the shoulders, outer wings and seat through changes in climb input',async()=>{
+  const root=await loadDragon(),rig=rigStarwing(root,new Mesh(new PlaneGeometry(),new MeshBasicMaterial()));
+  const ride=new ValleyFlight(new Vector3(),0);
+  const [arm,wrist,tip]=['RArm','RWrist','RTip'].map(name=>root.getObjectByName(name)!.rotation);
+  const peak=[0,0,0,0,0], rate=120;
+  let last=peak.slice(), velocity=peak.slice();
+  for(let frame=1;frame<=rate*8;frame++){
+    const t=frame/rate;
+    ride.step(1/rate,new Set(t>5&&t<6.2?['KeyW']:t>7&&t<7.8?['KeyS']:[]),false);
+    rig.pose(ride,1/rate);
+    const pose=[arm.z,wrist.z,tip.z,wrist.y,root.position.y];
+    const next=pose.map((x,i)=>(x-last[i])*rate);
+    // An abrupt power change produces a spike even if positions are continuous.
+    if(t>2.5)next.forEach((v,i)=>peak[i]=Math.max(peak[i],Math.abs(v-velocity[i])*rate));
+    last=pose;
+    velocity=next;
+  }
+  // Joint acceleration in rad/s², followed by saddle acceleration in m/s².
+  [40,22,14,22,12].forEach((limit,i)=>expect(peak[i]).toBeLessThan(limit));
+  expect(peak[0]).toBeGreaterThan(10);
+});
+
 it('opens the foreclaws before the hind claws and brakes clear of the deck on approach',async()=>{
   const root=await loadDragon(),rig=rigStarwing(root,new Mesh(new PlaneGeometry(),new MeshBasicMaterial()));
   const fore=root.getObjectByName('LForePaw')!,hind=root.getObjectByName('LHindPaw')!;

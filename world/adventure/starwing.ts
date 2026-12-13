@@ -2,6 +2,12 @@ import * as THREE from 'three';
 import {LOOKOUT} from './navigation';
 import {FLIGHT, TAKEOFF, type ValleyFlight} from './flight';
 
+// Round the wrist reversal through neutral, keeping the full sweep outside it.
+function positiveBend(value:number,width:number){
+  if(value>=width)return value;
+  return value<=-width?0:(value+width)**2/(4*width);
+}
+
 /** Pose the Blender rig in local space. The wing fingers follow the wrist
  * with a delay. A continuous phase keeps transitions into gliding smooth. */
 export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>){
@@ -13,7 +19,7 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
   const tail=[0,1,2,3].map(i=>({bone:joint('Tail'+i),yaw:0,pitch:0}));
   const neck=joint('Throat'),head=joint('Crown'),jaw=joint('Mandible');
   const lids=root.getObjectByName('Lids');
-  let phase=0,blink=0;
+  let phase=0,blink=0,wristPower=0,tipPower=0;
   root.name='Starwing';
   root.visible=false;
   root.userData.shadowEnvelope={min:[-8,-6,-4],max:[8,7,7]};
@@ -54,6 +60,7 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     // side of the oval, keeping the same reach to the saddle at every edge.
     leaving=undefined;
     blink=-1.1;
+    wristPower=tipPower=0;
     for(const link of tail)link.yaw=link.pitch=0;
     perch.set(offset,0,forward);
     turnToRider=facing;
@@ -155,16 +162,21 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     // Lower the near wing as the rider crosses the shoulder in either direction.
     const bow=smootherstep(time,.15,.48)*(1-smootherstep(time,.62,1.1))
       +.29*smootherstep(dismount,0,.19)*(1-smootherstep(dismount,.2,.49));
-    const beat=.062*(1-.78*planted)+.435*effort;
+    // The outer membrane finishes its stroke after the shoulder levels.
+    wristPower=THREE.MathUtils.damp(wristPower,effort,9,dt);
+    tipPower=THREE.MathUtils.damp(tipPower,wristPower,9,dt);
+    const restBeat=.062*(1-.78*planted);
+    const sweep=positiveBend(Math.cos(stroke-.4),.32);
+    const dive=positiveBend(-flight.pitch,.055);
     for(const [index,[arm,wrist,tip]] of arms.entries()){
       const side=index===0?-1:1;
-      arm.rotation.z=side*(beat*Math.sin(stroke)+1.09*fold+.47*flare)-bank*.14;
+      arm.rotation.z=side*((restBeat+.435*effort)*Math.sin(stroke)+1.09*fold+.47*flare)-bank*.14;
       const dip=side===(dismount?-1:-flank)?bow:0;
       arm.rotation.z-=side*.85*dip;
       arm.rotation.y=side*(.86*dip+.21*flare);
-      wrist.rotation.z=side*(beat*.69*Math.sin(stroke-.94)-.09-.32*catchAir);
-      tip.rotation.z=side*(beat*.41*Math.sin(stroke-1.62)+.16-.18*catchAir);
-      wrist.rotation.y=side*(-.14*effort*Math.cos(stroke)-.62*fold+.31*catchAir-.09*planted-.19*effort*Math.max(0,Math.cos(stroke-.4))-.52*Math.max(0,-flight.pitch));
+      wrist.rotation.z=side*((restBeat+.435*wristPower)*.69*Math.sin(stroke-.94)-.09-.32*catchAir);
+      tip.rotation.z=side*((restBeat+.435*tipPower)*.41*Math.sin(stroke-1.62)+.16-.18*catchAir);
+      wrist.rotation.y=side*(-.14*wristPower*Math.cos(stroke)-.62*fold+.31*catchAir-.09*planted-.19*wristPower*sweep-.52*dive);
     }
     // Propagate each change of direction down the tail, including the release.
     let yaw=bank, pitch=flight.pitch;
