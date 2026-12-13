@@ -81,6 +81,9 @@
 .adv-route li::after {content:"";position:absolute;top:10px;left:0;width:9px;height:9px;rotate:45deg;border:1px solid var(--jade);background:#103234}
 .adv-route li:first-child::after {background:var(--jade);box-shadow:0 0 12px #76ffcc90}
 .adv-route h3 {font:500 21px/1.35 var(--font-display);color:var(--ivory)}
+.adv-route h3 a {color:inherit;text-decoration:none}
+.adv-route h3 a span[aria-hidden] {font:16px var(--font-ui);color:var(--jade)}
+.adv-route h3 a:is(:hover,:focus-visible) {color:var(--jade);text-decoration:underline;text-underline-offset:5px}
 .adv-route p {margin:7px 0 0;color:var(--shrine-copy);font:16px/1.68 var(--font-ui);text-wrap:balance}
 .adv-about-journey {margin-left:24px}
 .adv-qr {display:grid;place-items:center;align-content:center;gap:17px;padding-left:24px;border-left:1px solid #90c7bc36}

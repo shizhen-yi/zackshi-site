@@ -5,6 +5,8 @@ export type ArchiveJourneyItem = {
   organization: string;
   summary: string;
   highlight?: string;
+  caseStudy?: string;
+  anchor?: string;
 };
 
 export type ArchiveJourneyProps = {
@@ -24,7 +26,7 @@ export function ArchiveJourney({heading, items}: ArchiveJourneyProps) {
                 <span><span className="adv-sr-only">{item.period} · </span>{item.title}</span>
                 <small>{item.organization}</small>
               </summary>
-              <p className="adv-journey__summary">{item.summary}</p>
+              <p id={item.anchor} className="adv-journey__summary">{item.summary}</p>
             </details> : <>
               <span className="adv-journey__date">{item.period}</span>
               <div className="adv-journey__body">

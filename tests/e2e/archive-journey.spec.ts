@@ -355,3 +355,27 @@ test("shared works keep the demo and contacts usable before the world loads",asy
   await expect(page).toHaveURL("/zh");
   await expect(page.locator(".adventure-canvas canvas")).toBeAttached({timeout:30_000});
 });
+
+test("About opens the matching case without losing the demo or loading a second world", async ({page}) => {
+  await page.goto("/zh?text=1&project=painbomber#projects");
+  const demo=page.locator(".adv-dialog--project");
+  await demo.getByRole("textbox").fill("周五交稿");
+  await demo.getByRole("button",{name:"联系 Zack"}).click();
+  const profile=page.locator(".adv-dialog--about");
+  for (const [employer,id,title] of [["华为","manual","Long-document"],["丰田互联","citysim","CitySim-Assistant"]]) {
+    const popup=page.waitForEvent("popup");
+    await profile.getByRole("link",{name:new RegExp(employer)}).click();
+    const study=await popup;
+    await expect(study).toHaveURL(`/zh?text=1#${id}`);
+    await expect(study.locator(`details[open] #${id}`)).toBeInViewport({ratio:1});
+    await study.getByRole("link",{name:"English",exact:true}).click();
+    await expect(study).toHaveURL(`/en?text=1#${id}`);
+    await expect(study.locator("details[open] summary")).toContainText(title);
+    await expect(study.locator(`#${id}`)).toBeInViewport({ratio:1});
+    await expect(study.locator("canvas")).toHaveCount(0);
+    await study.close();
+    await expect(profile).toBeVisible();
+  }
+  await profile.getByRole("button",{name:"关闭关于"}).click();
+  await expect(demo.getByRole("textbox")).toHaveValue("周五交稿");
+});

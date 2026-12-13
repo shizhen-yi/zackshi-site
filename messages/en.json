@@ -136,6 +136,7 @@
         "period": "Jul 2026 — present",
         "title": "AI Product Manager",
         "organization": "Huawei · Bantian, Shenzhen",
+        "caseStudy": "manual",
         "highlight": "I build tools for R&D teams. Our AI assistant cut the time to draft a technical manual from one month to 20 minutes.",
         "summary": "I led two enterprise agents from concept to launch and took over a core module of a third. This work serves five product lines and more than 150 people in R&D and business roles. I also took over as PM for a cross-organization R&D data project."
       },
@@ -150,8 +151,9 @@
         "project": true,
         "period": "Project · Huawei",
         "title": "Long-document AIGC Agent",
+        "anchor": "manual",
         "organization": "ToB technical manuals and sales materials",
-        "summary": "Designed a Plan-and-Execute plus HITL chain from table of contents to outline, body, and visuals. Draft time fell from one month to 20 minutes, with 60–70% direct adoption. Two core iterations reached stable operation across an 80+ person technical-content team."
+        "summary": "At Huawei, I designed a four-step workflow for drafting technical manuals. AI generates the table of contents, outline, text and illustrations, with human review. A first draft takes 20 minutes instead of a month. The team accepts 60–70% of drafts as written. After two iterations, the tool is in regular use by a technical content team of more than 80 people."
       },
       {
         "project": true,
@@ -178,6 +180,7 @@
         "period": "Jan 2024 — May 2026",
         "title": "AI Product Manager",
         "organization": "Toyota Connected · Tokyo",
+        "caseStudy": "citysim",
         "highlight": "I helped engineers set simulation parameters in plain language. A simulation that took 3–5 days now takes hours.",
         "summary": "Worked from senior-year internship through full-time conversion on AI product planning for simulation decision support and multimodal data compliance."
       },
@@ -185,8 +188,9 @@
         "project": true,
         "period": "Project · Toyota Connected",
         "title": "CitySim-Assistant simulation decision Agent",
+        "anchor": "citysim",
         "organization": "Dify · Function Calling · Golden Set",
-        "summary": "Turned natural-language requests into simulation parameters with intent recognition, Function Calling, HITL, enforced JSON, RAG rules, and script fallback. A 50-case Golden Set drove automated regression and parameter accuracy rose from 75% to 90%+. Simulation time fell from 3–5 days to hours, and monthly usage reached 1,200+ across three business lines. Claude Code scripts cleaned logs and connected BI KPIs, saving about one week of engineering scheduling."
+        "summary": "At Toyota Connected, I designed how an assistant translates an engineer’s description into simulation parameters for review. I used 50 test cases to check each revision. Parameter accuracy rose from 75% to over 90%, and simulations that took 3–5 days now take hours. Three business lines use the assistant more than 1,200 times a month. I also used Claude Code to clean and aggregate logs for BI reporting, saving about a week of engineering lead time."
       },
       {
         "project": true,

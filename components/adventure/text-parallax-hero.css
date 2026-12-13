@@ -58,6 +58,9 @@
 .adv-journey__item details[open] summary::after { content:"−"; }
 .adv-journey__item details summary small { font-size:13px; letter-spacing:.02em; color:#abc9c0; }
 .adv-journey__item details .adv-journey__summary { padding-bottom:20px; margin-top:0; }
+/* Keep the case heading above its linked paragraph and below the sticky bar. */
+.adv-text-fallback .adv-journey__summary[id] {scroll-margin-top:clamp(190px, 36vh, 340px)}
+.adv-text-fallback #manual {scroll-margin-top:clamp(260px, 52vh, 440px)}
 .adv-text-fallback .field-works { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(16px,2vw,28px); }
 .adv-text-fallback .field-work { border:0; padding:0; }
 .adv-text-fallback .field-work p:lang(zh) { text-wrap:balance; }

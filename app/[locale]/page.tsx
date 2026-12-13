@@ -105,7 +105,10 @@ export default async function HomePage({params, searchParams}: Props) {
     : <AdventureRoot locale={locale} projects={projects} trails={surveyedTrails} desktopParticles={prologueParticleCount(false)} initialTextEdition={textEdition} archive={fieldIndex(true)}>
         <ol className="adv-route" aria-label={about("journey.heading")}>
           {journey.map(item => item.highlight && <li key={item.organization}>
-            <h3>{item.organization}</h3>
+            <h3><a href={`/${locale}?text=1#${item.caseStudy ?? "journey"}`} target="_blank" rel="noopener noreferrer">
+              {item.organization} <span aria-hidden="true">↗</span>
+              <span className="adv-sr-only">{locale==="en"?" · Read case study in a new tab":" · 在新标签页查看项目详情"}</span>
+            </a></h3>
             <p>{item.highlight}</p>
           </li>)}
         </ol>

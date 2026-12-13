@@ -132,14 +132,14 @@
     "journey": {
       "heading": "经历与项目",
     "items": [
-      {"period":"2026.07 — 至今","title":"AI 产品经理","organization":"华为 · 深圳坂田","highlight":"我负责研发自动化和技术内容生成。团队用 AI 助手把技术手册的起草时间从一个月缩短到 20 分钟。","summary":"主导 2 个企业级 Agent 从 0 到 1，接手并迭代另 1 个 Agent 的核心模块，并接任跨组织研发数据协同项目 PM，服务 5 条产品线、150+ 名研发与业务人员。"},
+      {"period":"2026.07 — 至今","title":"AI 产品经理","organization":"华为 · 深圳坂田","caseStudy":"manual","highlight":"我负责研发自动化和技术内容生成。团队用 AI 助手把技术手册的起草时间从一个月缩短到 20 分钟。","summary":"主导 2 个企业级 Agent 从 0 到 1，接手并迭代另 1 个 Agent 的核心模块，并接任跨组织研发数据协同项目 PM，服务 5 条产品线、150+ 名研发与业务人员。"},
       {"project":true,"period":"项目 · 华为","title":"研发业务自动化与竞品分析 Agent","organization":"Workflow + Tool Use","summary":"按“获取、分类、组装、合并、校验”拆成 5 个可定点重跑的节点，将封闭软件的全量准备周期从约 1 周压至 1–2 天，人工介入工时近乎归零；完成 10+ 同类产品跨批次拉取，月均支撑 2–3 次核心版本发布。"},
-      {"project":true,"period":"项目 · 华为","title":"长文档 AIGC Agent","organization":"ToB 技术手册与销售材料","summary":"设计“目录、大纲、正文、配图”四级 Plan-and-Execute + HITL 链路，将初稿周期从 1 个月缩短至 20 分钟；初稿直接采纳率 60%–70%，完成 2 轮核心迭代并稳定运行，覆盖技术内容团队 80+ 人。"},
+      {"project":true,"period":"项目 · 华为","title":"长文档 AIGC Agent","anchor":"manual","organization":"ToB 技术手册与销售材料","summary":"在华为，我把手册起草拆成目录、大纲、正文和配图四步，由 AI 分步生成，人工审核。初稿用时从一个月缩短到 20 分钟，60%–70% 的初稿可直接采用。经过两轮迭代，这套工具已在 80 多人的技术内容团队稳定使用。"},
       {"project":true,"period":"项目 · 华为","title":"产品发布红蓝对抗评测 Agent","organization":"AI 红军 + MCP","summary":"与项目负责人共同设计“AI 红军攻击 + 人工蓝军防守”预审机制，负责攻击维度定义与落地验证，通过 MCP 对接内部知识库；基于 20+ 册历史发布评审记录建立验证集，将历史高危风险提问覆盖率由 50% 提升至约 85%。"},
       {"project":true,"period":"项目 · 华为","title":"部门级共享 RAG 知识底座","organization":"Shared Context","summary":"将多业务线分散知识库合并为统一底座，用 Metadata 业务线标签隔离跨线同名缩写，配合动态 Top-K 优化专业术语召回；4 个业务 Agent 共用同一底座与口径，新增业务线不再单独建库。"},
       {"project":true,"period":"项目 · 华为","title":"跨组织研发数据协同平台","organization":"项目 PM","summary":"联合外部生态伙伴和国际工业软件厂商技术专家，在数据安全隔离前提下打通多套研发系统，并复用自动化资料获取等 AI 模块。原项目负责人离职后接任 PM，已达成 Q4 里程碑，首条业务线即将上线，其余 4 条进入推广。"},
-      {"period":"2024.01 — 2026.05","title":"AI 产品经理","organization":"丰田互联 · 日本东京","highlight":"我做的仿真助手把工程师的描述转成参数。原本要花 3 到 5 天的推演，现在几小时就能完成。","summary":"从大四实习开始，后获内定转正，负责仿真决策 Agent 和多模态数据合规网关等 AI 产品。"},
-      {"project":true,"period":"项目 · 丰田互联","title":"CitySim-Assistant 仿真决策 Agent","organization":"Dify · Function Calling · Golden Set","summary":"用意图识别、Function Calling、HITL、强制 JSON、RAG 规则和脚本兜底，将自然语言转为仿真引擎参数；用 50 组 Golden Set 自动回归，参数准确率由 75% 提升至 90%+，推演周期由 3–5 天缩短至小时级，月均调用 1200+，覆盖 3 条业务线。用 Claude Code 独立交付日志清洗与聚合脚本，直连 BI KPI，节省研发排期约 1 周。"},
+      {"period":"2024.01 — 2026.05","title":"AI 产品经理","organization":"丰田互联 · 日本东京","caseStudy":"citysim","highlight":"我做的仿真助手把工程师的描述转成参数。原本要花 3 到 5 天的推演，现在几小时就能完成。","summary":"从大四实习开始，后获内定转正，负责仿真决策 Agent 和多模态数据合规网关等 AI 产品。"},
+      {"project":true,"period":"项目 · 丰田互联","title":"CitySim-Assistant 仿真决策 Agent","anchor":"citysim","organization":"Dify · Function Calling · Golden Set","summary":"在丰田互联，我让工程师用日常语言描述仿真场景，由助手查找规则、生成参数，保留人工确认环节。我用 50 组样例做自动回归测试，参数准确率从 75% 提高到 90% 以上。原本需要 3–5 天的推演缩短到几小时，3 条业务线月均调用 1,200 多次。我还独立用 Claude Code 编写日志清洗和汇总脚本，接入 BI 指标，节省了约一周的研发排期。"},
       {"project":true,"period":"项目 · 丰田互联","title":"MSFP-Shield 多模态数据合规网关","organization":"边缘去标识化 + 网关合规判定","summary":"将日本个人信息保护要求转成解耦 PRD，再拆成端侧 PII 剔除、画面遮罩和密级降级规则；构建 1200+ 条覆盖夜间、强光和 Prompt Injection 的高危对抗集。审批由 3 天缩短至 1.5 秒，人工工作量降低 85%，高危拦截率 99.4%，关键字段误删低于 0.5%。"},
       {"period":"2020.04 — 2025.03","title":"工商管理本科","organization":"日本东洋大学 · 东京","summary":"主修工商管理。独立认证：飞书 FDE、飞书 CSM、日语 JLPT N1。"}
       ]
