@@ -82,7 +82,7 @@ export function createSpringFish(
   livingSignal?: LivingSignal,
 ) {
   const material = new THREE.MeshStandardMaterial({
-    side:THREE.DoubleSide,vertexColors:true,roughness:.5,metalness:.1,emissive:'#102c31',emissiveIntensity:.18,
+    side:THREE.DoubleSide,vertexColors:true,roughness:.58,metalness:.035,emissive:'#102c31',emissiveIntensity:.18,
   });
   material.onBeforeCompile = shader => {
     shader.uniforms.uSwimTime = clock;
@@ -90,8 +90,9 @@ export function createSpringFish(
       .replace('#include <common>','#include <common>\nuniform float uSwimTime; varying vec3 vFishBody;')
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         float tail = 1.-smoothstep(-.51,.16,position.z);
-        float beat = uSwimTime*6.2 + 12.*position.z + float(gl_InstanceID)*.71;
-        transformed.x += sin(beat)*tail*tail*.112;
+        float id=float(gl_InstanceID);
+        float beat = uSwimTime*6.2 + 12.*position.z + id*.71 + 1.4*sin(uSwimTime*2.1+id);
+        transformed.x += sin(beat)*tail*tail*(.074+.038*cos(uSwimTime*2.1+id));
         vFishBody=position;
       `);
     shader.fragmentShader=shader.fragmentShader

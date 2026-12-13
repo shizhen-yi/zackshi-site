@@ -162,7 +162,7 @@ export function buildSkyRays(parent: THREE.Group, clock: {value:number}) {
   wingGeometry.setAttribute('aRayFlight',flight);
   const membrane=new THREE.InstancedMesh(wingGeometry,membraneMaterial(),routes.length);
   membrane.name='SkyRayWings';
-  const skin=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.49,envMapIntensity:.42});
+  const skin=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.61,envMapIntensity:.38});
   skin.onBeforeCompile=shader=>{
     shader.uniforms.uRayTime=clock;
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uRayTime;')
@@ -230,12 +230,12 @@ export function buildSkyRays(parent: THREE.Group, clock: {value:number}) {
       // The nose is on local -Z, while Object3D.lookAt points local +Z.
       look.set(x-vx,y-vy*.82,z-vz);
       pose.lookAt(look);
-      pose.rotateZ(bank);
+      pose.rotateZ(bank+.055*Math.sin(wave*2.4+index));
       pose.scale.setScalar(route.scale);
       pose.updateMatrix();
       const poweredStroke=THREE.MathUtils.smoothstep(Math.cos(time*.51+index*2.1),-.36,.52);
       const flap=THREE.MathUtils.lerp(.092,.53,poweredStroke)*(.85+.15*Math.cos(phase));
-      flight.setXYZ(index,time*(2.39+index*.08)+index*1.51,flap,bank*.32);
+      flight.setXYZ(index,time*(2.39+index*.08)+index*1.51+.54*Math.sin(time*.93+index),flap,bank*.32);
       membrane.setMatrixAt(index,pose.matrix);
       rays.setMatrixAt(index,pose.matrix);
     }

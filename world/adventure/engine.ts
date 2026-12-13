@@ -233,7 +233,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  const fill=new THREE.DirectionalLight('#bcf2ff',.96);fill.position.set(28,30,48);scene.add(fill);
  let studioEnvironment:THREE.WebGLRenderTarget|undefined;
  const openingSky={value:new THREE.Vector2()},skyReveal={value:1};
- const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{uOpening:openingSky,uReveal:skyReveal,uCanopyFlight:{value:0},uTime:{value:0},uSunDirection:{value:sun.position.clone().normalize()}},vertexShader:`varying vec3 vWorld;void main(){vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:ADVENTURE_SKY_FRAGMENT});
+ const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{uOpening:openingSky,uReveal:skyReveal,uCanopyFlight:{value:0},uSpray:{value:0},uMist:{value:mist.color},uTime:{value:0},uSunDirection:{value:sun.position.clone().normalize()}},vertexShader:`varying vec3 vWorld;void main(){vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:ADVENTURE_SKY_FRAGMENT});
  const sky=new THREE.Mesh(new THREE.SphereGeometry(700,40,24),skyMat);
  // Opaque terrain writes depth first, so hidden cloud pixels are rejected.
  // The sky still precedes all transparent particles and character surfaces.
@@ -724,7 +724,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  const reducedFlight=matchMedia('(prefers-reduced-motion: reduce)');
  let lookoutPan=0,perchPan=0;
  let valley:{point:THREE.Vector3;eye:THREE.Vector3;aim:THREE.Vector3;yaw:number;pitch:number}|undefined;
- const stationPitch=-.16,overlookPitch=.42;
+ const stationPitch=-.16,overlookPitch=-.105;
  const landingEye=new THREE.Vector3(),landingAim=new THREE.Vector3();
  const avatarMaterials=new Map<THREE.Material,{opacity:number;depthWrite:boolean}>();let avatarVisibility=1;
  const previousCameraEye = new THREE.Vector3();
@@ -733,6 +733,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  let airbornePose=0;
  const actions:Record<string,THREE.AnimationAction>={};let currentAction='';
  const characterBlend=createExplorerAnimationBlend();
+ let spine:THREE.Object3D|undefined, gaze:THREE.Object3D|undefined, lean=0,turnLead=0;
+ const torsoBase=new THREE.Quaternion(),headBase=new THREE.Quaternion();
  let firstArrivalStrideUntil=0;
  let firstArrivalContact=false;
  let yaw=0,pitch:number=WALK_CAMERA.pitch,zoom:number=WALK_CAMERA.distance,avatarYaw=0,velocityY=0,jumpHeight=0;
@@ -948,6 +950,9 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   });
   for(const clip of gltf.animations){if(clip.name==='TPose')continue;actions[clip.name]=mixer.clipAction(clip);}
   animateCharacter('Idle');model.rotation.y=avatarYaw;
+  spine=explorerBone(model,'Spine1');gaze=explorerBone(model,'Head');
+  if(spine)torsoBase.copy(spine.quaternion);
+  if(gaze)headBase.copy(gaze.quaternion);
   for(const [name,angle] of [['LeftUpLeg',-.38],['RightUpLeg',-.24],['LeftLeg',.68],['RightLeg',.46],['LeftArm',-.12],['RightArm',-.12]] as const){const bone=explorerBone(model,name);if(bone)airborneBones.push({bone,base:bone.quaternion.clone(),angle});}
   loadDiagnostics?.mark('hero-configured');
   void Promise.all([worldReadyPromise,sharedAssetsReady]).then(async()=>{
@@ -993,12 +998,12 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    firstArrivalStrideUntil=0;
    firstArrivalContact=true;
   }
-  const blend=firstArrivalStride ? .065 : gait ? .11 : .15;
+  const blend=firstArrivalStride ? .065 : gait ? .15 : .21;
   if(!characterBlend.has(next)){
    next.reset().setEffectiveTimeScale(1);
    if(gait)next.time=transferGaitPhase(name,previousGait,previous?previous.time/previous.getClip().duration:0)*next.getClip().duration;
   }
-  if(!gait)previous?.setEffectiveTimeScale(0);
+  if(!gait)previous?.setEffectiveTimeScale(.29);
   characterBlend.play(next,blend);currentAction=name;
  }
  let inspection:ReturnType<typeof createStationInspection>|undefined;
@@ -1971,9 +1976,25 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    }
   }
   if(flight)ridingPose?.restore();
+  if(spine)spine.quaternion.copy(torsoBase);
+  if(gaze)gaze.quaternion.copy(headBase);
   for(const pose of airborneBones)pose.bone.quaternion.copy(pose.base);
   characterBlend.advance(dt);
   mixer?.update(dt);
+  if(spine&&gaze){
+   torsoBase.copy(spine.quaternion);headBase.copy(gaze.quaternion);
+   // Look into a turn before the shoulders follow. Leave the planted feet to the clip.
+   const walking=mode==='explore'&&!flight&&!travelling&&grounded;
+   const turn=walking?Math.sin(yaw-avatarYaw):0;
+   turnLead=THREE.MathUtils.damp(turnLead,turn,6,dt);
+   lean=THREE.MathUtils.damp(lean,walking?Math.min(1,travelSpeed/7):0,walking&&moving?8:5,dt);
+   if(walking){
+    spine.rotateX(.105*lean+.014*Math.sin(elapsed*2.1));
+    spine.rotateZ(-turnLead*lean*.12);
+    gaze.rotateY(.36*turnLead);
+    gaze.rotateX(-.079*lean-.012*Math.sin(elapsed*2.1-.4));
+   }
+  }
   const tuck=flight?.dismount?Math.sin(flight.dismount*Math.PI)**2:0;
   airbornePose=THREE.MathUtils.damp(airbornePose,!grounded?Math.min(1,Math.max(.2,jumpHeight*2)):tuck,12,dt);
   for(const pose of airborneBones){pose.base.copy(pose.bone.quaternion);pose.bone.rotateX(pose.angle*airbornePose);}
@@ -2008,7 +2029,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    const station=!mobile&&nearestDistance<17?PLACES.find(p=>p.id===nearest):undefined;
    const facing=station ? ((player.position.x-station.x)*Math.sin(yaw)
      +(player.position.z-station.z)*Math.cos(yaw))/Math.max(.1,nearestDistance) : 0;
-   const lift=approach*smoothstep(pitch,stationPitch,WALK_CAMERA.pitch);
+   const lift=valley?0:approach*smoothstep(pitch,stationPitch,WALK_CAMERA.pitch);
    const focus=lift*smoothstep(facing,.5,.93)*(1-smoothstep(nearestDistance,9,17));
    const followPitch=pitch+lift*.15-focus*.30;
    const offset=shoulder*(1-focus);
@@ -2087,11 +2108,14 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    const highAir=THREE.MathUtils.smootherstep(player.position.y,FLIGHT.cruise,LOOKOUT.y);
    skyMat.uniforms.uCanopyFlight.value=mode==='explore'?Math.max(altitude,highAir):0;
    const haze=.0028+.0007*THREE.MathUtils.smoothstep(player.position.y,LOOKOUT.y,FLIGHT.ceiling);
-   mist.color.lerpColors(basinHaze,sunlitHaze,altitude*.22*(1-highAir));
-   mist.density=THREE.MathUtils.lerp(.00465+.0004*daylight+.00175*altitude,haze,highAir);
+   const spray=mode==='explore'?THREE.MathUtils.smootherstep(-player.position.z,36,60)
+    *THREE.MathUtils.smootherstep(player.position.y,41,53)*(1-THREE.MathUtils.smootherstep(-player.position.z,62,88)):0;
+   skyMat.uniforms.uSpray.value=spray;
+   mist.color.lerpColors(basinHaze,sunlitHaze,altitude*.22+.23*spray+.21*highAir);
+   mist.density=THREE.MathUtils.lerp(.00465+.0004*daylight+.00175*altitude,haze,highAir)+.018*spray;
    sun.intensity=5.18+daylight*.92;
    hemi.intensity=1.86-daylight*.27;
-   grade.strength=1+daylight*.37;
+   grade.strength=1-daylight*.12;
   }
   if(mode==='explore'||mode==='finale')camera.lookAt(smoothLook);
   if(flight)camera.rotateZ(flight.bank*.14);
@@ -2174,7 +2198,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    overlook.group.visible=mode==='explore';
    const {clouds}=overlook;
    clouds.visible=player.position.y>42;
-   clouds.material.uniforms.air.value=THREE.MathUtils.smoothstep(player.position.y,42,68);
+   clouds.material.uniforms.air.value=THREE.MathUtils.smoothstep(player.position.y,42,68)*(1-.96*skyMat.uniforms.uSpray.value);
    clouds.material.uniforms.time.value=presentationTime;
   }
   const replyArrival=world?.update(presentationTime,presentationStep,found,camera.position,(mode==='explore'||mode==='prologue')?player.position:undefined,returnLit,temporalViewportHeight);

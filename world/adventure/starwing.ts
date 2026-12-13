@@ -21,6 +21,7 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     if(node instanceof THREE.SkinnedMesh){
       node.frustumCulled=false;
       node.castShadow=true;
+      node.material.roughness=node.material.map ? .63 : .55;
       if(node.material.map)node.material.map.anisotropy=8;
       else node.material.color.set('#ffffff');
     }
@@ -97,17 +98,20 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     root.visible=true;
     // Push off before turning. Keep the toes level until they clear the stone.
     const planted=(1-smootherstep(time+depart,0,.32))*(1-smootherstep(inbound,0,.08));
+    // Compress, push and extend in sequence. Pin each ankle through compression.
+    const crouch=.095*planted*(smootherstep(flight.approach,.87,1)-smootherstep(time+depart,0,.16));
     const rest=TAKEOFF.saddleY+.4;
     const leap=smootherstep(time,0,.19)*(1-smootherstep(time,.19,.46));
     // Clear the four corner caps until the rider starts to climb.
     const clearance=flight.fromLookout?.44*smootherstep(time,.16,.45)*(1-smootherstep(time,.82,1.25)):0;
     const flank=Math.sign(perch.x);
     root.position.set(perch.x*beside+flank*(1.4*(perched-beside)+6*inbound),
-      TAKEOFF.saddleY+.4*perched+(1.082+floor-rest)*(1-smootherstep(time,.24,.59))+.39*leap+8*inbound+clearance,
+      TAKEOFF.saddleY+.4*perched+(1.082+floor-rest)*(1-smootherstep(time,.24,.59))+.39*leap+8*inbound+clearance-crouch,
       (perch.z+2)*(1-smootherstep(time,0,.29))-2*reach-5*inbound);
-    for(const {leg,paw,ground} of legs){
-      leg.scale.y=1+THREE.MathUtils.clamp((floor-ground)/.95,-.32,.32)*planted;
-      leg.rotation.x=-1.13*(1-planted);
+    for(const {leg,paw,ground,z} of legs){
+      leg.scale.y=1+THREE.MathUtils.clamp((floor-ground)/.95,-.32,.32)*planted-crouch/.955;
+      const tuck=smootherstep(1-planted,z<0?0:.21,1);
+      leg.rotation.x=-1.13*tuck;
       paw.rotation.x=-leg.rotation.x-2.74*(1-smootherstep(planted,0,.28));
     }
     if(dismount){
@@ -132,7 +136,9 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
       const closed=smootherstep(blink,0,.09)-smootherstep(blink,.145,.32);
       lids.scale.y=1-.999*closed;
     }
-    const stroke=depart?1.12+depart*6:phase;
+    // Accelerate the downstroke, fold the wrist on recovery, let the neck absorb the lift.
+    const pulse=phase+.21*Math.cos(phase)*effort;
+    const stroke=pulse+depart*1.4;
     const fold=(1-spread)*(1-inbound);
     // Lower the near wing as the rider crosses the shoulder in either direction.
     const bow=smootherstep(time,.15,.48)*(1-smootherstep(time,.62,1.1))
@@ -146,7 +152,7 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
       arm.rotation.y=side*.86*dip;
       wrist.rotation.z=side*(beat*.69*Math.sin(stroke-.94)-.09);
       tip.rotation.z=side*(beat*.41*Math.sin(stroke-1.62)+.16);
-      wrist.rotation.y=side*(-.14*effort*Math.cos(stroke)-.62*fold-.09*planted-.52*Math.max(0,-flight.pitch));
+      wrist.rotation.y=side*(-.14*effort*Math.cos(stroke)-.62*fold-.09*planted-.19*effort*Math.max(0,Math.cos(stroke-.4))-.52*Math.max(0,-flight.pitch));
     }
     for(const [i,bone] of tail.entries()){
       // Keep the tip above the stone deck until there is room to swing.
@@ -154,9 +160,9 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
       bone.rotation.y=.113*Math.sin(phase*.65-i*.74)+bank*.31;
     }
     neck.rotation.y=bank*.59+.064*Math.sin(phase*.7)+.06*beside;
-    neck.rotation.x=.04*Math.cos(phase-.1)+.085*effort-.24*beside;
+    neck.rotation.x=.04*Math.cos(phase-.1)+.085*effort-.24*beside+.045*planted*Math.sin(phase*.63);
     head.rotation.z=-bank*.68;
-    head.rotation.x=-.08*Math.sin(phase-.7)-flight.pitch*.56-.19*beside;
+    head.rotation.x=-.057*Math.sin(phase-.99)-flight.pitch*.56-.19*beside-.026*planted*Math.sin(phase*.63-.45);
     jaw.rotation.x=-.024-.05*effort-.057*planted*(.5+.5*Math.sin(phase*1.4));
   }};
 }

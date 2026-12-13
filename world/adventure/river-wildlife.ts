@@ -81,7 +81,7 @@ export function buildRiverSwifts(parent: THREE.Group, clock: {value:number}) {
   const wingEffort = new THREE.InstancedBufferAttribute(new Float32Array(count),1);
   wingEffort.setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute('aSwiftEffort',wingEffort);
-  const material = new THREE.MeshStandardMaterial({vertexColors:true, side:THREE.DoubleSide, roughness:.63,
+  const material = new THREE.MeshStandardMaterial({vertexColors:true, side:THREE.DoubleSide, roughness:.71,
     emissive:'#305f70', emissiveIntensity:.07});
   material.onBeforeCompile = shader => {
     shader.uniforms.uSwiftTime = clock;
@@ -89,7 +89,8 @@ export function buildRiverSwifts(parent: THREE.Group, clock: {value:number}) {
       .replace('#include <common>','#include <common>\nuniform float uSwiftTime; attribute float aSwiftEffort;')
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         float span=clamp((abs(position.x)-.23)/1.07,0.,1.);
-        float phase=uSwiftTime*7.4+float(gl_InstanceID)*1.29-span*.73;
+        float phase=uSwiftTime*7.4+float(gl_InstanceID)*1.29-span*.94;
+        phase+=.85*sin(uSwiftTime*1.8+float(gl_InstanceID))+.19*cos(phase);
         float glide=mix(.24,1.,smoothstep(-.26,.59,cos(uSwiftTime*.77+float(gl_InstanceID)*.31)));
         glide=mix(glide,1.,aSwiftEffort);
         transformed.y+=sin(phase)*span*span*.29*glide;
@@ -206,7 +207,7 @@ export function buildBankSkippers(parent: THREE.Group, ground: (x:number,z:numbe
   const count = habitats.reduce((total,habitat)=>total+habitat.count,0);
   const extension=new THREE.InstancedBufferAttribute(new Float32Array(count),1);
   geometry.setAttribute('aJump',extension.setUsage(THREE.DynamicDrawUsage));
-  const material = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.58,metalness:.015});
+  const material = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.64,metalness:0});
   material.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>','#include <common>\nattribute float aSkipperSkin, aJump; varying vec4 vSkipperHide;')
@@ -257,7 +258,7 @@ export function buildBankSkippers(parent: THREE.Group, ground: (x:number,z:numbe
     for (const [index, habitat] of habitats.entries()) {
       for (let member=0;member<habitat.count;member+=1) {
         const reaction=reactions[instance];
-        const cycle=time*(.38+.073*member)+index*.29+member*.43;
+        const cycle=time*(.38+.073*member)+index*.29+member*.43+.054*Math.sin(time*2.4+instance);
         const part=cycle-Math.floor(cycle);
         const hop=THREE.MathUtils.clamp((part-.61)/.28,0,1);
         const step=Math.floor(cycle)+THREE.MathUtils.smoothstep(hop,0,1);
@@ -293,7 +294,9 @@ export function buildBankSkippers(parent: THREE.Group, ground: (x:number,z:numbe
         pose.position.set(x,ground(x,z)+height,z);
         pose.rotation.set(.17*Math.sin(landingPhase*Math.PI*2),reaction.heading,0,'YXZ');
         extension.setX(instance,Math.sin(landingPhase*Math.PI));
-        pose.scale.setScalar(.72+.20*member);
+        const size=.72+.20*member;
+        const flex=1+.086*Math.sin(landingPhase*Math.PI)-.14*Math.exp(-((part-.57)**2)/.002)-.11*Math.exp(-((part-.915)**2)/.0013);
+        pose.scale.set(size/Math.sqrt(flex),size*flex,size/Math.sqrt(flex));
         pose.updateMatrix();
         skippers.setMatrixAt(instance++,pose.matrix);
       }

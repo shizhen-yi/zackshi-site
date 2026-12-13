@@ -453,13 +453,14 @@ function buildPollinators(count: number, clock: {value:number}) {
   stem(surface,new THREE.CatmullRomCurve3([
     new THREE.Vector3(0,0,-.56), new THREE.Vector3(0,-.037,-.20), new THREE.Vector3(0,.023,.29),
   ]),.059,.074,ink);
-  const material = new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.45});
+  const material = new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.58});
   material.onBeforeCompile = shader => {
     shader.uniforms.uWingTime=clock;
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>','#include <common>\nuniform float uWingTime;')
       .replace('#include <begin_vertex>',`#include <begin_vertex>
-        float beat = sin(uWingTime*15.+float(gl_InstanceID)*.91)*.96+.28;
+        float id=float(gl_InstanceID);
+        float beat = sin(uWingTime*15.+id*.91+1.6*sin(uWingTime*2.7+id))*.96+.28;
         transformed.y += abs(position.x)*sin(beat);
         transformed.x *= cos(beat);
       `);
@@ -1018,7 +1019,7 @@ export function buildAlienBiome(
   const dummy = new THREE.Object3D();
   function updatePollinators(pollinators: THREE.InstancedMesh, time: number, visitor?:THREE.Vector3) {
     insects.forEach(({x,y,z,r,phase,size},i)=>{
-      const t = time*(.52+(i%5)*.057)+phase;
+      const t = time*(.52+(i%5)*.057)+phase+.27*Math.sin(time*1.41+phase);
       const bend = Math.sin(t*2+phase);
       dummy.position.set(x+Math.cos(t)*r,y+.65+(bend+1)*.46,z+Math.sin(t)*r);
       if(guiding&&i<9){

@@ -5,6 +5,8 @@ varying vec3 vWorld;
 uniform float uTime;
 uniform float uReveal;
 uniform float uCanopyFlight;
+uniform float uSpray;
+uniform vec3 uMist;
 uniform vec2 uOpening;
 uniform vec3 uSunDirection;
 
@@ -129,6 +131,42 @@ void main(){
     float secondRibbon=d.y-.66-.074*cos(highWind+1.9);
     cirrus+=.55*exp(-26.*abs(secondRibbon))*pow(.5+.5*cos(61.*secondRibbon+cloud*6.),4.);
     c=mix(c,mix(vec3(.78,.92,1.04),vec3(1.13,1.05,.91),sunward),cirrus*.62);
+  }
+  // South of the falls the crest opens onto a backlit moon. The
+  // observer must be above the spray and looking back across the valley.
+  float summit=uCanopyFlight*smoothstep(54.,72.,cameraPosition.y)*smoothstep(.28,.78,d.z);
+  if(summit>0.){
+    vec2 uv=vec2(d.x,d.y);
+    float height=smoothstep(-.04,.62,d.y);
+    vec3 dusk=mix(vec3(1.7,.83,.40),vec3(.036,.22,.32),smoothstep(.015,.33,d.y));
+    dusk=mix(dusk,vec3(.008,.027,.104),height);
+    vec2 cell=uv*255.;
+    float star=hash(floor(cell));
+    dusk+=smoothstep(.982,1.,star)*height*(1.-smoothstep(0.,.39,length(fract(cell)-.5)));
+    vec2 p=uv-vec2(-.235,.267);
+    float r=length(p), radius=.162;
+    vec2 light=p-vec2(.144,.074);
+    float glow=exp(-9.*length(light));
+    dusk+=vec3(1.6,.69,.19)*glow;
+    float limb=abs(r-radius);
+    float halo=exp(-34.*limb);
+    float craters=n(p*36.)*.32+n(p*90.)*.20;
+    vec3 moon=vec3(.015,.042,.084)*(1.+craters)+vec3(.07,.14,.16)*halo;
+    dusk=mix(moon,dusk,smoothstep(radius-.001,radius+.001,r));
+    dusk+=vec3(1.,.66,.30)*(halo*.13+exp(-460.*limb)*(.34+glow*2.));
+    dusk+=vec3(3.,1.65,.56)*glow*glow*(.64+exp(-275.*abs(light.y))*.77);
+    // Fine curtains drift behind the sea of clouds.
+    float x=d.x+.28*d.y+.012*uTime;
+    float fold=.36+.09*sin(x*6.)+.07*n(vec2(x*9.,.05*uTime));
+    float veil=exp(-12.*abs(d.y-fold))*(.26+.74*n(vec2(x*94.,1.)));
+    dusk+=vec3(.07,.45,.32)*veil*smoothstep(-.12,.37,d.x);
+    float vapour=n(uv*vec2(8.,28.)+uTime*.012)*.65+n(uv*vec2(32.,96.))*.35;
+    float deck=smoothstep(.0,.16,d.y-.115*vapour);
+    c=mix(c,mix(c*vec3(1.12,.86,.70),dusk,deck),summit);
+  }
+  if(uSpray>0.){
+    float wisp=n(d.xy*vec2(5.,9.)+vec2(uTime*.25,d.z));
+    c=mix(c,uMist,uSpray*(.79+.21*wisp));
   }
   float day=uReveal;
   if(uReveal<1.){

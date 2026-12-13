@@ -370,7 +370,8 @@ export function createCanopyGrazers(
       }
       const response=interest>grazer.attention?9:3.5;
       grazer.attention=THREE.MathUtils.damp(grazer.attention,interest,response,dt);
-      const browsing=.72+.28*Math.cos(time*.71+grazer.x);
+      const browse=time*.71+grazer.x+.47*Math.sin(time*.49+grazer.z);
+      const browsing=.43+.57*THREE.MathUtils.smoothstep(Math.cos(browse),-.94,.24);
       grazer.motion=THREE.MathUtils.damp(grazer.motion,browsing*(1-interest),4.8,dt);
       // A startled grazer gives ground instead of freezing in place. The
       // offset is deliberately short-lived so the authored habitat remains
@@ -398,12 +399,14 @@ export function createCanopyGrazers(
       // the authored silhouette and planted feet intact.
       const breath=1+.012*Math.sin(time*1.72+grazer.x*1.7+grazer.z*.43)*(grazer.alert?.45:1);
       body.scale.set(1,breath,1);
-      head.rotation.x=THREE.MathUtils.lerp(-.20-.27*Math.sin(time*.94+t)**2,.135,grazer.attention);
+      const dip=-.25-.28*(1-browsing)-.078*Math.sin(time*1.46+t);
+      head.rotation.x=THREE.MathUtils.lerp(dip,.16,grazer.attention);
       const glance=THREE.MathUtils.clamp(shortestTurn(grazer.heading,observing),-.69,.69);
       const look=THREE.MathUtils.lerp(.12*Math.sin(time*.83+t),glance,interest);
       head.rotation.y=THREE.MathUtils.damp(head.rotation.y,look,response,dt);
       head.rotation.z=-head.rotation.y*.095;
-      tail.rotation.y=.18*Math.sin(grazer.gait*tau*.73+t)*grazer.motion+.045*Math.sin(time*1.72+t);
+      const flick=THREE.MathUtils.smoothstep(Math.cos(browse*.81),.67,1);
+      tail.rotation.y=.18*Math.sin(grazer.gait*tau*.73+t)*grazer.motion+(.045+.38*flick)*Math.sin(time*4.7+t);
       const sin=Math.sin(grazer.heading),cos=Math.cos(grazer.heading);
 
       let lowest=Infinity;
