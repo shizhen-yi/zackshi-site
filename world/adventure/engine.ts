@@ -231,9 +231,11 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  const usePairedBlur=!(debug&&new URLSearchParams(location.search).get('blur')==='unpaired');
  const usePackedBloom=!(debug&&new URLSearchParams(location.search).get('bloomHdr')==='rgba');
  const fill=new THREE.DirectionalLight('#bcf2ff',.96);fill.position.set(28,30,48);scene.add(fill);
+ const noonSky=hemi.color.clone(),noonGround=hemi.groundColor.clone(),noonFill=fill.color.clone();
+ const duskSky=new THREE.Color('#8cafff'),cloudBounce=new THREE.Color('#839bc9'),auroraFill=new THREE.Color('#73dbfb');
  let studioEnvironment:THREE.WebGLRenderTarget|undefined;
  const openingSky={value:new THREE.Vector2()},skyReveal={value:1};
- const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{uOpening:openingSky,uReveal:skyReveal,uCanopyFlight:{value:0},uSpray:{value:0},uMist:{value:mist.color},uTime:{value:0},uSunDirection:{value:sun.position.clone().normalize()}},vertexShader:`varying vec3 vWorld;void main(){vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:ADVENTURE_SKY_FRAGMENT});
+ const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{uOpening:openingSky,uReveal:skyReveal,uCanopyFlight:{value:0},uSummit:{value:0},uSpray:{value:0},uMist:{value:mist.color},uTime:{value:0},uSunDirection:{value:sun.position.clone().normalize()}},vertexShader:`varying vec3 vWorld;void main(){vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:ADVENTURE_SKY_FRAGMENT});
  const sky=new THREE.Mesh(new THREE.SphereGeometry(700,40,24),skyMat);
  // Opaque terrain writes depth first, so hidden cloud pixels are rejected.
  // The sky still precedes all transparent particles and character surfaces.
@@ -890,25 +892,6 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  const grad=ctx.createRadialGradient(32,32,2,32,32,30);grad.addColorStop(0,'rgba(0,0,0,.6)');grad.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=grad;ctx.fillRect(0,0,64,64);
  const contact=new THREE.Mesh(new THREE.PlaneGeometry(1.7,1.7),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false,opacity:.65}));contact.rotation.x=-Math.PI/2;scene.add(contact);
  function reportFatal(message:string){if(fatal||disposed)return;fatal=true;introPreview?.dispose();introPreview=undefined;previewing=false;preparationAbort.abort();loadWatchdog.close();loadDiagnostics?.mark('fatal');loadDiagnostics?.close();options.onFatal(message);}
- const installExplorerReadability=(material:THREE.MeshStandardMaterial)=>{
-  const visor=material.name==='Vanguard_VisorMat';
-  const baseCompile=material.onBeforeCompile;
-  const baseCacheKey=material.customProgramCacheKey();
-  material.onBeforeCompile=(...args:Parameters<typeof baseCompile>)=>{
-   baseCompile.apply(material,args);
-   args[0].fragmentShader=args[0].fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-     // A restrained local bounce keeps the explorer's suit and pack legible
-     // when the canopy puts the directional key light behind the character.
-     float skyFill=.5+.5*dot(normal,normalize(vec3(-.36,.67,.65)));
-     float reflectedGround=.5+.5*dot(normal,normalize(vec3(.46,-.61,.65)));
-     vec3 suitPigment=mix(diffuseColor.rgb,sqrt(diffuseColor.rgb),.51);
-     totalEmissiveRadiance+=suitPigment*vec3(.99,1.02,.92)*(.095+.34*skyFill+.06*reflectedGround)*${visor?'.63':'1.'};
-     float explorerRim=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.65);
-     totalEmissiveRadiance+=vec3(.34,.54,.56)*explorerRim*.25;`);
-  };
-  material.customProgramCacheKey=()=>`${baseCacheKey}-explorer-canopy-fill-${visor?"visor":"gear"}`;
-  material.needsUpdate=true;
- };
  const loader=new GLTFLoader(loadingManager);reportLoad();
  loader.load('/models/adventure/explorer.glb',gltf=>{
   if(disposed||fatal){disposeObject(gltf.scene);return;}
@@ -922,6 +905,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    for(const material of materials){
     if(!(material instanceof THREE.MeshStandardMaterial))continue;
     const visor=material.name==='Vanguard_VisorMat';
+    if(!visor)material.color.multiply(new THREE.Color('#ccdff7'));
     material.envMapIntensity=visor ? 1.08 : 1.04;material.roughness=visor ? .26 : .57;material.metalness=visor ? .38 : .14;
     for(const texture of [material.map,material.normalMap]){
      if(!texture)continue;
@@ -942,7 +926,6 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     for (const material of materials) {
       if (avatarMaterials.has(material)) continue;
-      if (material instanceof THREE.MeshStandardMaterial) installExplorerReadability(material);
       avatarMaterials.set(material, {opacity: material.opacity, depthWrite: material.depthWrite});
       material.transparent = true;
       world?.registerExplorerMaterial(material);
@@ -2142,8 +2125,15 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    skyMat.uniforms.uSpray.value=spray;
    mist.color.lerpColors(basinHaze,sunlitHaze,altitude*.22+.23*spray+.21*highAir);
    mist.density=THREE.MathUtils.lerp(.00465+.0004*daylight+.00175*altitude,haze,highAir)+.018*spray;
-   sun.intensity=5.18+daylight*.92;
-   hemi.intensity=1.86-daylight*.27;
+   // Share the dome's twilight with the rider, wildlife and stone.
+   // Cloud light replaces forest bounce once the camera clears the spray.
+   const dusk=skyMat.uniforms.uCanopyFlight.value*THREE.MathUtils.smoothstep(camera.position.y,54,68);
+   skyMat.uniforms.uSummit.value=dusk;
+   hemi.color.lerpColors(noonSky,duskSky,dusk);
+   hemi.groundColor.lerpColors(noonGround,cloudBounce,dusk);
+   fill.color.lerpColors(noonFill,auroraFill,dusk);
+   sun.intensity=5.18+daylight*.92-3.75*dusk;
+   hemi.intensity=1.86-daylight*.27+.25*dusk;
    grade.strength=1-daylight*.12;
   }
   if(mode==='explore'||mode==='finale')camera.lookAt(smoothLook);

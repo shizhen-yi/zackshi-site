@@ -5,6 +5,7 @@ varying vec3 vWorld;
 uniform float uTime;
 uniform float uReveal;
 uniform float uCanopyFlight;
+uniform float uSummit;
 uniform float uSpray;
 uniform vec3 uMist;
 uniform vec2 uOpening;
@@ -113,8 +114,7 @@ void main(){
   }
   // The entire dome shares one twilight above the mist. Place the
   // northern planets over the stars, and the high cloud wisps in front.
-  float summit=uCanopyFlight*smoothstep(54.,68.,cameraPosition.y);
-  if(summit>0.){
+  if(uSummit>0.){
     float south=smoothstep(-.56,.88,d.z);
     float height=smoothstep(-.04,.65,d.y);
     float amber=max(south,.82*sunward);
@@ -149,7 +149,7 @@ void main(){
     float vapour=n(sky)*.65+n(sky*3.9)*.35;
     float deck=smoothstep(-.015,.155,d.y-.115*vapour);
     vec3 haze=c*mix(vec3(.48,.59,.78),vec3(1.06,.74,.62),amber);
-    c=mix(c,mix(haze,dusk,deck),summit);
+    c=mix(c,mix(haze,dusk,deck),uSummit);
   }
   c=orbitingWorld(c,d,normalize(vec3(.23,.38,-1.)),.166,1.);
   c=orbitingWorld(c,d,normalize(vec3(-.38,.34,-1.)),.033,0.);
@@ -161,16 +161,16 @@ void main(){
     float exposed=smoothstep(.46,.72,cloud+.085*sunward);
     vec3 cloudShade=mix(vec3(.31,.53,.70),vec3(.68,.64,.60),sunward);
     vec3 cloudLight=mix(vec3(.94,1.10,1.18),vec3(1.32,1.11,.86),sunward*(.52+.36*horizon));
-    c=mix(c,mix(cloudShade,cloudLight,exposed),mask*(.73-.61*summit));
+    c=mix(c,mix(cloudShade,cloudLight,exposed),mask*(.73-.61*uSummit));
     float cloudEdge=smoothstep(.39,.55,cloud)*(1.-smoothstep(.55,.69,cloud));
-    c+=mix(vec3(.047,.072,.086),vec3(.158,.107,.059),sunward)*cloudEdge*mask*(1.-.65*summit)*(1.+1.4*uCanopyFlight);
+    c+=mix(vec3(.047,.072,.086),vec3(.158,.107,.059),sunward)*cloudEdge*mask*(1.-.65*uSummit)*(1.+1.4*uCanopyFlight);
     float highWind=d.x*5.4+d.z*3.3+uTime*.008;
     float ribbon=d.y-.456-.12*sin(highWind);
     float iceFilaments=pow(.5+.5*sin(49.*ribbon+cloud*4.2),5.);
     float cirrus=smoothstep(.42,.74,cloud)*exp(-24.*abs(ribbon))*iceFilaments;
     float secondRibbon=d.y-.66-.074*cos(highWind+1.9);
     cirrus+=.55*exp(-26.*abs(secondRibbon))*pow(.5+.5*cos(61.*secondRibbon+cloud*6.),4.);
-    c=mix(c,mix(vec3(.78,.92,1.04),vec3(1.13,1.05,.91),sunward),cirrus*(.62-.52*summit));
+    c=mix(c,mix(vec3(.78,.92,1.04),vec3(1.13,1.05,.91),sunward),cirrus*(.62-.52*uSummit));
   }
   if(uSpray>0.){
     float wisp=n(d.xy*vec2(5.,9.)+vec2(uTime*.25,d.z));

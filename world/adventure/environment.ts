@@ -588,6 +588,10 @@ export function buildEnvironment(scene: THREE.Scene,onProgress?:(value:number)=>
       // and fabric respond through their own BRDF and actual shadowed sun.
       if (explorer && material instanceof THREE.MeshStandardMaterial) {
         shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+          // Recover dark cloth with the same sky and ground colours as the terrain.
+          #if NUM_HEMI_LIGHTS > 0
+            outgoingLight += sqrt(diffuseColor.rgb) * .16 * getHemisphereLightIrradiance(hemisphereLights[0], normal);
+          #endif
           if (uLandReveal < 1.) {
             outgoingLight += (reflectedLight.directDiffuse + reflectedLight.directSpecular)
               * vec3(.32,.12,.025) * (1.-uLandReveal);
