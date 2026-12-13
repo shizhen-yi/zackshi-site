@@ -66,8 +66,21 @@ test("two desktop tabs preserve, reset, and rediscover through real UI", async (
 
     await travelAndDiscover(b, 1, /记忆档案馆|THE MEMORY ARCHIVE/);
     await expect(a.locator(".adv-progress small")).toHaveText(/2 \/ 3/);
+    // Each tab leaves the valley through the journal. B saves last.
+    for (const tab of [a,b]) {
+      await tab.locator(".adv-desktop-pause").click();
+      await tab.locator("dialog.adv-dialog--pause").getByRole("link", {name: "文字版"}).click();
+      await expect(tab.locator(".adv-text-hero")).toBeVisible();
+    }
+    for (const [tab, station] of [[a, /回声之环/], [b, /记忆档案馆/]] as const) {
+      await tab.getByRole("link", {name: "直接进入雨林"}).click();
+      await expect(tab.locator(".adv-nearby strong")).toHaveText(station, {timeout: 45_000});
+      await expect(tab.locator(".adv-progress small")).toHaveText(/2 \/ 3/);
+    }
+    steps.push({step:"returning from the journal kept separate stations and both discoveries"});
     await a.reload({waitUntil:"domcontentloaded"});
     await enter(a);
+    await expect(a.locator(".adv-nearby strong")).toHaveText(/回声之环/);
     await expect(a.locator(".adv-progress small")).toHaveText(/2 \/ 3/, {timeout:60_000});
     steps.push({step:"two distinct discoveries survived reload"});
 

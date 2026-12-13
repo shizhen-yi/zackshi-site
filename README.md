@@ -12,7 +12,7 @@
 
 文字版也可以分享作品。打开 `/zh?text=1#projects`，点插画试用，再点「复制链接」，例如 `/zh?text=1&project=zhiji#projects`。刷新会重新打开这件作品，示例里填写的待办不会写进链接。从目录进入后按浏览器后退或 **Esc** 即可回到原位。阅读文字版和试用作品都不会加载三维世界或增加探索进度。
 
-用同一台电脑、同一个浏览器回访时，选「继续探索」会恢复上次在谷底站稳的位置、朝向和镜头。在空中、双瀑观景台或地图转场中离开，会回到出发前的谷底落脚点。暂停时切换语言也会从这里继续。重播序章仍从谷口进入，单独看完开场会保留旧位置。选「重新开始」并确认后会清空进度。
+用同一台电脑、同一个浏览器回访时，选「继续探索」会恢复上次在谷底站稳的位置、朝向和镜头。在空中、双瀑观景台或地图转场中离开，会回到出发前的谷底落脚点。暂停时切换语言也会从这里继续。同一浏览器的多个标签页共享已发现的作品，各自记住落脚点。重播序章仍从谷口进入，单独看完开场会保留旧位置。选「重新开始」并确认后会清空进度。
 
 「关于与联系」可直接查看经历和联系方式。进入山谷后按 **M** 打开作品地图。点击插画或作品名就能试用，按 **Esc** 回到原来的地图，再按一次继续探索。远程查阅不会改变探索进度。
 
@@ -98,7 +98,7 @@
 
 In any exhibit, select **Copy link** or the chain icon to share the current project. The link keeps the language and text edition, leaving out your demo input and saved progress. If copying is unavailable, press **⌘C** or **Ctrl+C** on the selected URL.
 
-Choose **Continue** in the same desktop browser to return to your last foothold and camera angle on the valley floor. If you leave during a flight, jump, map crossing or visit to the Twin Falls lookout, you’ll resume on the valley floor. Switching languages from the pause menu uses the same spot. Replaying the prologue alone keeps your save. Confirming **Restart** clears it.
+Choose **Continue** in the same desktop browser to return to your last foothold and camera angle on the valley floor. If you leave during a flight, jump, map crossing or visit to the Twin Falls lookout, you’ll resume on the valley floor. Switching languages from the pause menu uses the same spot. Tabs share discoveries and remember their own positions. Replaying the prologue alone keeps your save. Confirming **Restart** clears it.
 
 This development branch of Zack Shi’s bilingual 3D portfolio lets you browse projects from the title screen or explore the rainforest. On foot, press **Q** to scan. The ring on your pack fades as the scan recharges. Each discovery lights one of its three gold inlays. Press **F** to ride Starwing or return home, **M** for the map and **H** to toggle the interface. After calling Starwing with **F**, wait for the dragon to settle. Scroll to zoom in and drag to orbit the pair. The flight clock starts when you mount. Press **Q** to fly to Twin Falls and **E** to land. If you fly past it to the north with more than ten seconds left, press **Q** or click **Back to Twin Falls** for another pass. Press **E** to land. The flight clock keeps running. From the lookout, call Starwing again and press **Q** to follow the gold needle to the next undiscovered project or the beacon. On the map, use the arrow keys to select a stop and **Enter** to travel. The highlighted entry follows the needle. Use **WASD** to take over in flight. You can land at any station with **E**, then press **E** again to interact. A discovery counts on touchdown. Flights last up to 42 seconds before automatic recall. Starwing banks toward home and glides back to the launch point. The turn tightens near the edge of the valley. Press **Esc** to pause the clock. You can still open the map with **M** and try the projects. Press **Esc** to step back through the menus, or choose a destination to resume flight.
 

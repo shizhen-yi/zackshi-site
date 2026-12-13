@@ -176,6 +176,47 @@ describe("createProgress", () => {
   });
   const view = {x: 14, z: -3, yaw: .5, pitch: .2, zoom: 7, facing: -.1};
 
+  test("tabs remember separate views, share discoveries and respect a remote restart", () => {
+    const shared = memoryStorage(), left = memoryStorage(), right = memoryStorage();
+    const tab = (session: Storage) => {
+      vi.stubGlobal("window", {localStorage: shared, sessionStorage: session});
+      return createProgress();
+    };
+    const a = tab(left);
+    a.markIntroSeen();
+    a.markFound("painbomber");
+    a.saveGroundView(view);
+    const b = tab(right);
+    expect(b.groundView()).toEqual(view);
+    b.markFound("zhiji");
+    const next = {...view, x: -10, yaw: 1};
+    b.saveGroundView(next);
+    const reloaded = tab(left);
+    expect(reloaded.groundView()).toEqual(view);
+    expect(reloaded.found()).toEqual(new Set(["painbomber","zhiji"]));
+    reloaded.saveGroundView(view);
+    expect(tab(right).groundView()).toEqual(next);
+    expect(tab(memoryStorage()).groundView()).toEqual(next);
+    b.reset();
+    b.markIntroSeen();
+    expect(tab(left).groundView()).toBeUndefined();
+  });
+
+  test("a corrupt or unavailable tab save falls back to the shared walk", () => {
+    const shared = memoryStorage(), session = memoryStorage();
+    vi.stubGlobal("window", {localStorage: shared, sessionStorage: session});
+    const a = createProgress();
+    a.markIntroSeen();
+    a.saveGroundView(view);
+    session.setItem("unknown-land:progress:footing:v1", "{");
+    expect(createProgress().groundView()).toEqual(view);
+    session.setItem = () => { throw new Error("quota"); };
+    const next = {...view, zoom: 4};
+    a.saveGroundView(next);
+    vi.stubGlobal("window", {localStorage: shared, get sessionStorage() { throw new Error("denied"); }});
+    expect(createProgress().groundView()).toEqual(next);
+  });
+
   test("a saved view belongs to its expedition and does not move another tab", () => {
     const storage = memoryStorage();
     const a = createProgress(storage);

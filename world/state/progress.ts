@@ -54,7 +54,12 @@ export function createProgress(storage?: Storage) {
   let run = ORIGINAL_RUN;
   let state = emptyProgress();
   let lastView: string | null = null;
+  let tab: Storage | undefined;
   const listeners = new Set<(newExpedition: boolean) => void>();
+
+  function clearTabView() {
+    try { tab?.removeItem(FOOTING + run); } catch { /* Storage may be restricted. */ }
+  }
 
   // A different storage key for each discovery makes simultaneous writes from
   // two pages independent. A reset switches the namespace in one storage write.
@@ -68,10 +73,16 @@ export function createProgress(storage?: Storage) {
       if (key?.startsWith(prefix) && storage.getItem(key) === "1") addMark(next, key.slice(prefix.length));
     }
     state = next;
-    if (run !== active) lastView = null;
+    if (run !== active) {
+      clearTabView();
+      lastView = null;
+    }
     run = active;
   }
 
+  try {
+    if (!storage && typeof window !== "undefined") tab = window.sessionStorage;
+  } catch { /* Continue can still use the shared save. */ }
   try {
     storage ??= typeof window === "undefined" ? undefined : window.localStorage;
     refresh();
@@ -123,22 +134,29 @@ export function createProgress(storage?: Storage) {
   }
 
   return {
-    // Read only on Continue. A viewpoint belongs to one run and never
-    // participates in the cross-tab union of discoveries.
+    // A returning tab keeps its own walk. A fresh tab follows the latest
+    // shared walk. Discoveries still belong to the whole expedition.
     groundView(): GroundView | undefined {
       if (!storage || !state.introSeen) return;
-      try {
-        lastView = storage.getItem(FOOTING + run);
-        if (!lastView) return;
-        const view = JSON.parse(lastView);
-        if (view && [view.x, view.z, view.yaw, view.facing, view.pitch, view.zoom].every(Number.isFinite)) return view;
-      } catch { /* Keep a damaged viewpoint independent of the journal. */ }
+      for (const source of [tab, storage]) {
+        try {
+          const raw = source?.getItem(FOOTING + run);
+          if (!raw) continue;
+          const view = JSON.parse(raw);
+          if (!view || ![view.x, view.z, view.yaw, view.facing, view.pitch, view.zoom].every(Number.isFinite)) continue;
+          lastView = raw;
+          return view;
+        } catch { /* Ignore a damaged copy without losing the other one. */ }
+      }
     },
     saveGroundView(view: GroundView) {
       if (!storage) return;
       try {
         const encoded = JSON.stringify(view);
-        if (encoded === lastView || (storage.getItem(RUN_KEY) ?? ORIGINAL_RUN) !== run) return;
+        if ((storage.getItem(RUN_KEY) ?? ORIGINAL_RUN) !== run) return;
+        // Pin an inherited viewpoint even when this visitor hasn't moved.
+        try { tab?.setItem(FOOTING + run, encoded); } catch { clearTabView(); }
+        if (encoded === lastView) return;
         storage.setItem(FOOTING + run, encoded);
         lastView = encoded;
       } catch { /* A full quota must not disable discovery saves. */ }
@@ -154,6 +172,7 @@ export function createProgress(storage?: Storage) {
     markFinaleSeen: () => mark("finale"),
     reset() {
       const previous = run;
+      clearTabView();
       lastView = null;
       const oldPrefix = MARKS + run + ":";
       run = crypto.getRandomValues(new Uint32Array(4)).join("-");
