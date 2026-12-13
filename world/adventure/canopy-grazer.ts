@@ -298,8 +298,8 @@ export function createCanopyGrazers(
       lower.name='GrazerLowerLeg';
       upper.position.set(side*(front===0?.224:.209),.835,hipZ);
       animal.add(upper,lower);
-      return {upper,lower,phase:(front===0?.72:0)+index*.5, front:front===0,
-        foot:new THREE.Vector3(),from:new THREE.Vector3(),goal:new THREE.Vector3(),swing:1,step:0,placed:false};
+      return {upper,lower,diagonal:front===index?0:1,phase:(front===0?.72:0)+index*.5, front:front===0,
+        foot:new THREE.Vector3(),from:new THREE.Vector3(),goal:new THREE.Vector3(),swing:1,duration:.36,step:0,placed:false};
     }));
     parent.add(animal);
     const angle=i*1.34,heading=Math.atan2(-Math.cos(angle)*1.40,Math.sin(angle)*1.14);
@@ -379,8 +379,11 @@ export function createCanopyGrazers(
       const fleeLength=grazer.alert?Math.max(0,2.1-distance)*.62:0;
       const fleeX=player&&distance<4.8?(animal.position.x-player.x)/Math.max(distance,.001)*fleeLength:0;
       const fleeZ=player&&distance<4.8?(animal.position.z-player.z)/Math.max(distance,.001)*fleeLength:0;
-      grazer.fleeX=THREE.MathUtils.damp(grazer.fleeX,fleeX,6.4,dt);
-      grazer.fleeZ=THREE.MathUtils.damp(grazer.fleeZ,fleeZ,6.4,dt);
+      // Give the hooves time to catch up, even when a visitor arrives at a sprint.
+      const gap=Math.hypot(fleeX-grazer.fleeX,fleeZ-grazer.fleeZ);
+      const responseRate=Math.min(6.4,.95*scale/Math.max(.01,gap));
+      grazer.fleeX=THREE.MathUtils.damp(grazer.fleeX,fleeX,responseRate,dt);
+      grazer.fleeZ=THREE.MathUtils.damp(grazer.fleeZ,fleeZ,responseRate,dt);
       grazer.angle+=dt*.36*grazer.motion;
       grazer.gait+=dt*.92*grazer.motion;
 
@@ -398,7 +401,13 @@ export function createCanopyGrazers(
       // Subtle rib-cage breathing keeps an idle animal alive while leaving
       // the authored silhouette and planted feet intact.
       const breath=1+.012*Math.sin(time*1.72+grazer.x*1.7+grazer.z*.43)*(grazer.alert?.45:1);
+      const stride=grazer.gait*tau;
+      const sway=.029*Math.sin(stride)*grazer.motion;
+      const lift=.016*Math.sin(stride*2-.4)*grazer.motion;
       body.scale.set(1,breath,1);
+      body.position.set(sway,lift,0);
+      head.position.set(sway,1.175+lift+.018*Math.sin(stride*2-1.2)*grazer.motion,-.72);
+      tail.position.set(-sway,1.058+lift,.61);
       const dip=-.25-.28*(1-browsing)-.078*Math.sin(time*1.46+t);
       head.rotation.x=THREE.MathUtils.lerp(dip,.16,grazer.attention);
       const glance=THREE.MathUtils.clamp(shortestTurn(grazer.heading,observing),-.69,.69);
@@ -406,33 +415,46 @@ export function createCanopyGrazers(
       head.rotation.y=THREE.MathUtils.damp(head.rotation.y,look,response,dt);
       head.rotation.z=-head.rotation.y*.095;
       const flick=THREE.MathUtils.smoothstep(Math.cos(browse*.81),.67,1);
-      tail.rotation.y=.18*Math.sin(grazer.gait*tau*.73+t)*grazer.motion+(.045+.38*flick)*Math.sin(time*4.7+t);
+      tail.rotation.y=.18*Math.sin(stride*.73+t)*grazer.motion+(.045+.38*flick)*Math.sin(time*4.7+t);
       const sin=Math.sin(grazer.heading),cos=Math.cos(grazer.heading);
 
+      // On a sidestep, alternate diagonal support pairs. Finish the last
+      // correction even after the animal has stopped to look at the visitor.
+      const correcting=gap>.015||grazer.alert;
+      let pair=-1;
+      if(correcting&&legs.every(leg=>leg.placed&&leg.swing===1)){
+        let worst=.19*scale;
+        for(const leg of legs){
+          const {x:hx,z:hz}=leg.upper.position;
+          const miss=Math.hypot(x+(hx*cos+hz*sin)*scale-leg.foot.x,z+(-hx*sin+hz*cos)*scale-leg.foot.z);
+          if(miss>worst){worst=miss;pair=leg.diagonal;}
+        }
+      }
       let lowest=Infinity;
       for(const leg of legs){
         const hip=leg.upper.position;
         const phase=grazer.gait+leg.phase;
         const step=phase-Math.floor(phase);
-        const landingZ=hip.z-.227;
+        const landingZ=correcting?hip.z:hip.z-.227;
         const landingX=x+(hip.x*cos+landingZ*sin)*scale;
         const landingWorldZ=z+(-hip.x*sin+landingZ*cos)*scale;
         if(!leg.placed){
           const startZ=hip.z-.11+step*.24;
           setContact(leg.foot,x+(hip.x*cos+startZ*sin)*scale,z+(-hip.x*sin+startZ*cos)*scale);
           leg.placed=true;
-        }else if(step<leg.step&&grazer.motion>.17){
+        }else if(correcting?pair===leg.diagonal:leg.swing===1&&step<leg.step&&grazer.motion>.17){
           leg.from.copy(leg.foot);
+          leg.duration=correcting?.18:.36;
           setContact(leg.goal,landingX,landingWorldZ);
           leg.swing=0;
         }
         leg.step=step;
         if(leg.swing<1){
-          leg.swing=Math.min(1,leg.swing+dt/.36);
-          const approach=THREE.MathUtils.smoothstep(leg.swing,0,1);
+          leg.swing=Math.min(1,leg.swing+dt/leg.duration);
+          const approach=THREE.MathUtils.smootherstep(leg.swing,0,1);
           leg.foot.lerpVectors(leg.from,leg.goal,approach);
           leg.foot.y=Math.max(leg.foot.y,height(leg.foot.x,leg.foot.z)+.016)+
-            Math.sin(leg.swing*Math.PI)*.105*scale;
+            Math.sin(leg.swing*Math.PI)**2*.105*scale;
         }
         lowest=Math.min(lowest,leg.foot.y);
       }
