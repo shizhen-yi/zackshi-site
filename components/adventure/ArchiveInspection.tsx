@@ -1,5 +1,6 @@
-import {useEffect, useRef} from "react";
+import {useEffect, useRef, useState} from "react";
 import Image from "next/image";
+import {projectPath} from "@/world/adventure/project-link";
 import type {AdventureControls} from "@/world/adventure/types";
 import {AdventureIcon, StarwingMark} from "./AdventureIcons";
 import {ProjectSample} from "./ProjectSample";
@@ -34,6 +35,51 @@ type Props = {
   onStageFraction: (fraction: number) => void;
 };
 
+function ProjectLink({id,locale}:{id:string;locale:string}) {
+  const button=useRef<HTMLButtonElement>(null);
+  const [result,setResult]=useState<{manual?:string; shortcut?:string}>();
+  const zh=locale==="zh";
+  const label=zh?"复制作品链接":"Copy project link";
+  const copied=result&&!result.manual;
+  const feedback=copied?(zh?"链接已复制":"Link copied"):result?.shortcut;
+  useEffect(()=>{
+    if(!result||result.manual)return;
+    const timer=setTimeout(()=>setResult(undefined),2200);
+    return ()=>clearTimeout(timer);
+  },[result]);
+
+  async function copy() {
+    const text=new URLSearchParams(location.search).has("text");
+    const url=location.origin+projectPath(locale,id,text)+(text?"#projects":"");
+    try {
+      await navigator.clipboard.writeText(url);
+      setResult({});
+    } catch {
+      if(button.current?.closest("dialog[open]")&&!document.querySelector(".adv-dialog--about[open]")){
+        setResult({manual:url,shortcut:/Mac|iPhone|iPad/.test(navigator.platform)?"⌘C":"Ctrl+C"});
+      }
+    }
+  }
+
+  return <>
+    <button type="button" ref={button} className="adv-button adv-project-link"
+      onClick={copy} aria-label={label} title={label}>
+      {result?.manual?<kbd>{result.shortcut}</kbd>:<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" fill="none" aria-hidden="true">
+        {copied ? <path d="m4 12 5 5L20 6"/> :
+          <path d="M9 15l6-6m-4-2 3-3a4.25 4.25 0 0 1 6 6l-3 3m-4 4-3 3a4.25 4.25 0 0 1-6-6l3-3"/>}
+      </svg>}
+      {!result?.manual&&<span>{feedback??(zh?"复制链接":"Copy link")}</span>}
+    </button>
+    <span className="adv-sr-only" aria-live="polite">{feedback}</span>
+    {result?.manual&&<input readOnly autoFocus value={result.manual} aria-label={zh?"作品链接":"Project link"}
+      onFocus={event=>event.currentTarget.select()} onBlur={()=>setResult(undefined)}
+      onKeyDown={event=>{
+        if(event.key!=="Escape")return;
+        event.preventDefault();event.stopPropagation();button.current?.focus();
+      }}/>}
+  </>;
+}
+
 export function ProjectRecord({project, place, locale, recovered, onContact, onSample}:
   Pick<Props, "project" | "place" | "locale" | "recovered" | "onContact" | "onSample">
 ) {
@@ -65,6 +111,7 @@ export function ProjectRecord({project, place, locale, recovered, onContact, onS
         <button type="button" className="adv-button" aria-haspopup="dialog" onClick={event=>onContact(event.currentTarget)}>
           {isZh ? "联系 Zack" : "Contact Zack"}
         </button>
+        <ProjectLink id={place.id} locale={locale}/>
       </div>
       {recovered && <BeaconStoryFragment id={place.id} locale={locale}/>}
     </div>

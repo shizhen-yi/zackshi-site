@@ -198,6 +198,9 @@ test("text readers can try each project in place and return from the rainforest"
 
 for (const locale of ["zh", "en"]) {
   test(`text project links survive reload, preserve the journal and use one history entry (${locale})`, async ({page}) => {
+    await page.addInitScript(()=>Object.defineProperty(navigator,"clipboard",{value:{
+      writeText:async(text:string)=>{sessionStorage.setItem("test-copy",text);}
+    }}));
     const assets:string[]=[];
     page.on("request", r => {if (/\.(glb|ktx2|hdr|mp3|ogg|wav)(\?|$)/i.test(r.url())) assets.push(r.url());});
     const base=`/${locale}?text=1&ref=journal`;
@@ -206,9 +209,17 @@ for (const locale of ["zh", "en"]) {
     await page.goto(base+"#projects");
     await open.click();
     await project.getByRole("textbox").fill("draft for Friday");
+    const share=project.getByRole("button",{name:/复制作品链接|Copy project link/});
+    await share.click();
+    const source=new URL(page.url()).origin;
+    expect(await page.evaluate(()=>sessionStorage.getItem("test-copy"))).toBe(source+`/${locale}?text=1&project=painbomber#projects`);
+    await expect(project.getByRole("textbox")).toHaveValue("draft for Friday");
     expect(await page.evaluate(()=>"__THREE__" in window)).toBe(false);
     await expect(page).toHaveURL(base+"&project=painbomber#projects");
     await project.getByRole("button",{name:/Zhiji/}).click();
+    await share.press("Enter");
+    expect(await page.evaluate(()=>sessionStorage.getItem("test-copy"))).toBe(source+`/${locale}?text=1&project=zhiji#projects`);
+    await expect(page).toHaveTitle(/Zhiji · Zack Shi/);
     const link=base+"&project=zhiji#projects";
     await expect(page).toHaveURL(link);
     await project.getByRole("button",{name:/联系 Zack|Contact Zack/}).click();
@@ -217,6 +228,7 @@ for (const locale of ["zh", "en"]) {
     await expect(page).toHaveURL(base+"#projects");
     await expect(page.locator("dialog[open]")).toHaveCount(0);
     await expect(open).toBeFocused();
+    await expect(page).toHaveTitle(/^Zack Shi · /);
     await page.goForward();
     await expect(project.getByRole("heading",{name:/Zhiji/})).toBeVisible();
     await page.reload();
@@ -271,6 +283,14 @@ test("shared works keep the demo and contacts usable before the world loads",asy
   }
   await page.keyboard.press("Escape");
   await expect(contact).toBeFocused();
+  const copy=project.getByRole("button",{name:"复制作品链接"});
+  await copy.press("Enter");
+  const selected=project.getByRole("textbox",{name:"作品链接"});
+  await expect(selected).toBeFocused();
+  expect(await selected.evaluate((node:HTMLInputElement)=>node.value.slice(node.selectionStart!,node.selectionEnd!)))
+    .toBe(new URL("/zh?project=zhiji",page.url()).href);
+  await page.keyboard.press("Escape");
+  await expect(copy).toBeFocused();
   await expect(afternoon).toHaveAttribute("aria-pressed","true");
   expect(await page.evaluate(()=>"__THREE__" in window)).toBe(false);
   expect(assets).toEqual([]);

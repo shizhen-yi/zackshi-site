@@ -8,9 +8,9 @@
 
 选择开启声音或静音进入后，播放原版 ZACK SHI 交互动画。按住名字或空格蓄力，松开进入山谷。也可以点「查看作品」，切换三个项目即可体验倒计时提醒、日程拆分和手柄操控。示例使用本地数据，不发系统通知，也不调用 AI 或连接其他设备。点「查看源码」可打开对应的 GitHub 仓库。点「联系 Zack」可以查看名片，按 Esc 回到刚才的示例。
 
-在首页、作品地图或展台查看作品时，可以复制地址栏链接。链接只指定作品，不包含示例内容、坐标或个人进度。直接打开 `/zh?project=painbomber`、`/zh?project=zhiji` 或 `/zh?project=virtualpad`，关闭作品页后才开始加载三维场景。把 `/zh` 换成 `/en` 可看英文版。
+在首页、作品地图或展台查看作品时，点「复制链接」就能分享当前作品。窄窗口里按链环图标。复制的链接只保留语言、作品和文字版入口，不包含试用内容、调试参数或个人进度。直接打开 `/zh?project=painbomber`、`/zh?project=zhiji` 或 `/zh?project=virtualpad`，关闭作品页后才开始加载三维场景。把 `/zh` 换成 `/en` 可看英文版。
 
-文字版也可以分享作品。打开 `/zh?text=1#projects`，点插画试用，再复制地址栏里的链接，例如 `/zh?text=1&project=zhiji#projects`。刷新会重新打开这件作品，示例里填写的待办不会写进链接。从目录进入后按浏览器后退或 **Esc** 即可回到原位。阅读文字版和试用作品都不会加载三维世界或增加探索进度。
+文字版也可以分享作品。打开 `/zh?text=1#projects`，点插画试用，再点「复制链接」，例如 `/zh?text=1&project=zhiji#projects`。刷新会重新打开这件作品，示例里填写的待办不会写进链接。从目录进入后按浏览器后退或 **Esc** 即可回到原位。阅读文字版和试用作品都不会加载三维世界或增加探索进度。
 
 「关于与联系」可直接查看经历和联系方式。进入山谷后按 **M** 打开作品地图。点击插画或作品名就能试用，按 **Esc** 回到原来的地图，再按一次继续探索。远程查阅不会改变探索进度。
 
@@ -91,6 +91,8 @@
 本仓库是公开源码学习许可，并非 MIT 或其他标准开源许可证。允许个人学习、运行和在非商业项目中参考独立技术模块，须署名 Zack Shi 并链接 zackshi.online 与本仓库。禁止原样部署、改名换皮作为自己的个人网站、商用、模板售卖和二次分发。网站品牌、身份信息、模型、美术、音乐、音效和字体还受其各自来源许可约束。完整条款见 [LICENSE](LICENSE)。
 
 ## English
+
+In any exhibit, select **Copy link** or the chain icon to share the current project. The link keeps the language and text edition, leaving out your demo input and saved progress. If copying is unavailable, press **⌘C** or **Ctrl+C** on the selected URL.
 
 This development branch of Zack Shi’s bilingual 3D portfolio lets you browse projects from the title screen or explore the rainforest. On foot, press **Q** to scan. The ring on your pack fades as the scan recharges. Each discovery lights one of its three gold inlays. Press **F** to ride Starwing or return home, **M** for the map and **H** to toggle the interface. After calling Starwing with **F**, wait for the dragon to settle. Scroll to zoom in and drag to orbit the pair. The flight clock starts when you mount. Press **Q** to fly to Twin Falls and **E** to land. If you fly past it to the north with more than ten seconds left, press **Q** or click **Back to Twin Falls** for another pass. Press **E** to land. The flight clock keeps running. From the lookout, call Starwing again and press **Q** to follow the gold needle to the next undiscovered project or the beacon. On the map, use the arrow keys to select a stop and **Enter** to travel. The highlighted entry follows the needle. Use **WASD** to take over in flight. You can land at any station with **E**, then press **E** again to interact. A discovery counts on touchdown. Flights last up to 42 seconds before automatic recall. Starwing banks toward home and glides back to the launch point. The turn tightens near the edge of the valley. Press **Esc** to pause the clock. You can still open the map with **M** and try the projects. Press **Esc** to step back through the menus, or choose a destination to resume flight.
 
