@@ -18,17 +18,19 @@ export function createRidingPose(model:THREE.Object3D){
   add('Hips');
   add('Spine',.28);
   const back=add('Spine1',.22);
-  add('Spine2',.12);
+  const chest=add('Spine2',.12);
   add('Neck',-.25);
   const head=add('Head',-.35);
+  const arms:{sign:number;arm:THREE.Object3D;elbow:THREE.Object3D}[]=[];
   for(const side of ['Left','Right']){
     const s=side==='Left'?-1:1;
     add(side+'UpLeg',-1.12,0,s*.87);
     add(side+'Leg',.98);
     add(side+'Foot',.12,0,-s*.75);
     add(side+'Shoulder');
-    add(side+'Arm',s*.84,0,1.34,'ZXY');
-    add(side+'ForeArm',s*.68,0,.23);
+    const arm=add(side+'Arm',s*.84,0,1.34,'ZXY');
+    const elbow=add(side+'ForeArm',s*.68,0,.23);
+    if(arm&&elbow)arms.push({sign:s,arm,elbow});
     add(side+'Hand',-s*.12);
   }
 
@@ -55,11 +57,24 @@ export function createRidingPose(model:THREE.Object3D){
         base.copy(bone.quaternion);
         bone.quaternion.slerp(target,blend);
       }
-      // Brace for the climb and look through the turn without rolling
-      // the helmet as far as the wings.
-      back?.rotateX(seated*ride.pitch*.24);
-      head?.rotateY(seated*ride.bank*.72);
-      head?.rotateZ(seated*ride.bank*.64);
+      // Absorb the saddle's vertical motion above the hips. Let the shoulders
+      // follow the turn while the rider keeps looking along the flight path.
+      const load=seated*smootherstep(time,TAKEOFF.seat,1.5)*(1-smootherstep(dismount,0,.2));
+      const flex=load*(saddle.y-TAKEOFF.saddleY)*.72;
+      const turn=seated*ride.bank;
+      back?.rotateX(seated*ride.pitch*.24+flex);
+      back?.rotateZ(-turn*.19);
+      chest?.rotateY(turn*.32);
+      chest?.rotateX(flex*.52);
+      // Counter the torso bend at the elbows to keep both hands on the grip.
+      for(const {arm,elbow,sign} of arms){
+        arm.rotateX(-sign*flex*.26);
+        arm.rotateZ(-flex*.31);
+        elbow.rotateX(sign*flex*2.8);
+      }
+      head?.rotateX(-flex*1.26);
+      head?.rotateY(turn*.54);
+      head?.rotateZ(turn*.64);
       applied=true;
     },
     restore(){

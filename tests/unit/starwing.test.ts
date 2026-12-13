@@ -198,3 +198,44 @@ it('lets Starwing fly off without the rider, clear of the lookout',async()=>{
     expect(root.visible).toBe(false);
   }
 });
+
+it('transfers the downstroke to the seat while the upper body flexes and the tail trails a bank',async()=>{
+  const rig=rigStarwing(await loadDragon(),new Mesh(new PlaneGeometry(),new MeshBasicMaterial()));
+  const {scene}=await loadRig('explorer');
+  scene.scale.setScalar(1.87/new Box3().setFromObject(scene).getSize(new Vector3()).y);
+  const pose=createRidingPose(scene),ride=new ValleyFlight(new Vector3(),0);
+  ride.time=5;ride.spread=ride.effort=1;
+  const hip=scene.getObjectByName('mixamorigHips')!;
+  const head=scene.getObjectByName('mixamorigHead')!;
+  const hands=['Left','Right'].map(side=>({bone:scene.getObjectByName('mixamorig'+side+'Hand')!,start:new Vector3()}));
+  const point=new Vector3(),heights:number[]=[];
+  let offset=0;
+  for(let i=0;i<90;i++){
+    rig.pose(ride,1/60);
+    pose.apply(ride,rig.root.position);
+    const y=hip.getWorldPosition(point).y-rig.root.position.y;
+    if(!i)offset=y;
+    expect(y).toBeCloseTo(offset,5);
+    for(const {bone,start} of hands){
+      bone.getWorldPosition(point).sub(rig.root.position);
+      if(!i)start.copy(point);
+      expect(point.distanceTo(start)).toBeLessThan(.01);
+    }
+    heights.push(head.getWorldPosition(point).y);
+    pose.restore();
+  }
+  // The helmet follows the saddle but absorbs part of its 23 cm travel.
+  const travel=Math.max(...heights)-Math.min(...heights);
+  expect(travel).toBeGreaterThan(.15);
+  expect(travel).toBeLessThan(.22);
+  const straight=rigStarwing(await loadDragon(),new Mesh(new PlaneGeometry(),new MeshBasicMaterial()));
+  for(let i=0;i<=90;i++)straight.pose(ride,1/60);
+  const yaw=(i:number,dragon=rig)=>dragon.root.getObjectByName('Tail'+i)!.rotation.y;
+  ride.bank=.49;
+  rig.pose(ride,1/60);
+  expect(yaw(0)-yaw(0,straight)).toBeGreaterThan(.015);
+  expect(Math.abs(yaw(3)-yaw(3,straight))).toBeLessThan(.001);
+  const frozen=yaw(3);
+  rig.pose(ride,0);
+  expect(yaw(3)).toBe(frozen);
+});

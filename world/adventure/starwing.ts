@@ -10,7 +10,7 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
   const legs=['LFore','RFore','LHind','RHind'].map((name,i)=>({
     leg:joint(name),paw:joint(name+'Paw'),x:i%2 ? .74 : -.74,z:i<2 ? -1.16 : .55,ground:0
   }));
-  const tail=[0,1,2,3].map(i=>joint('Tail'+i));
+  const tail=[0,1,2,3].map(i=>({bone:joint('Tail'+i),yaw:0,pitch:0}));
   const neck=joint('Throat'),head=joint('Crown'),jaw=joint('Mandible');
   const lids=root.getObjectByName('Lids');
   let phase=0,blink=0;
@@ -54,6 +54,7 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     // side of the oval, keeping the same reach to the saddle at every edge.
     leaving=undefined;
     blink=-1.1;
+    for(const link of tail)link.yaw=link.pitch=0;
     perch.set(offset,0,forward);
     turnToRider=facing;
     if(fromLookout){
@@ -139,6 +140,9 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     // Accelerate the downstroke, fold the wrist on recovery, let the neck absorb the lift.
     const pulse=phase+.21*Math.cos(phase)*effort;
     const stroke=pulse+depart*1.4;
+    // Move the saddle with the downstroke, leaving navigation and the camera steady.
+    const heave=effort*smootherstep(time,TAKEOFF.seat,1.52)*(1-smootherstep(dismount+depart,0,.24));
+    root.position.y-=.115*heave*Math.sin(stroke-.62);
     const fold=(1-spread)*(1-inbound);
     // Lower the near wing as the rider crosses the shoulder in either direction.
     const bow=smootherstep(time,.15,.48)*(1-smootherstep(time,.62,1.1))
@@ -154,10 +158,15 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
       tip.rotation.z=side*(beat*.41*Math.sin(stroke-1.62)+.16);
       wrist.rotation.y=side*(-.14*effort*Math.cos(stroke)-.62*fold-.09*planted-.19*effort*Math.max(0,Math.cos(stroke-.4))-.52*Math.max(0,-flight.pitch));
     }
-    for(const [i,bone] of tail.entries()){
+    // Propagate each change of direction down the tail, including the release.
+    let yaw=bank, pitch=flight.pitch;
+    for(const [i,link] of tail.entries()){
+      const {bone}=link;
+      yaw=link.yaw=THREE.MathUtils.damp(link.yaw,yaw,10,dt);
+      pitch=link.pitch=THREE.MathUtils.damp(link.pitch,pitch,10,dt);
       // Keep the tip above the stone deck until there is room to swing.
-      bone.rotation.x=.092*(1-.8*perched)*Math.cos(phase*.87-i*.87)+flight.pitch*.13;
-      bone.rotation.y=.113*Math.sin(phase*.65-i*.74)+bank*.31;
+      bone.rotation.x=.092*(1-.8*perched)*Math.cos(phase*.87-i*.87)+pitch*.13;
+      bone.rotation.y=.113*Math.sin(phase*.65-i*.74)+yaw*.31;
     }
     neck.rotation.y=bank*.59+.064*Math.sin(phase*.7)+.06*beside;
     neck.rotation.x=.04*Math.cos(phase-.1)+.085*effort-.24*beside+.045*planted*Math.sin(phase*.63);
