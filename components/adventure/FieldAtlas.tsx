@@ -64,12 +64,14 @@ export function FieldAtlas({navigate,initialDestination,x,z,heading,airborne,fou
   const [diagnosticEvents,setDiagnosticEvents]=useState<string[]>([]);
   const active=useMemo(()=>nearestAngle(angle),[angle]);
   const selected=active.id;
-  const waypoints=useMemo(()=>airborne?[]:navigate({x,z},active),[navigate,x,z,active,airborne]);
-  const {distance}=travelCourse({x,z},active,waypoints);
-  const trail=useMemo(()=>waypoints.map(([px,pz],i)=>{
-    const point=placePoint(px,pz);
-    return `${i?"L":"M"}${point.x} ${point.y}`;
-  }).join(" "),[waypoints]);
+  const {distance,trail}=useMemo(()=>{
+    const course=travelCourse({x,z},active,airborne?[]:navigate({x,z},active));
+    const trail=course.via?.map(([px,pz])=>{
+      const p=placePoint(px,pz);
+      return `L${p.x} ${p.y}`;
+    }).join("") ?? "";
+    return {distance:course.distance,trail};
+  },[navigate,x,z,active,airborne]);
   // Beyond the map, show where the actual approach meets the chart rim.
   // Clamping towards the centre would change the bearing to the station.
   const outside=Math.hypot(x,z)>chartRadius;
@@ -82,7 +84,7 @@ export function FieldAtlas({navigate,initialDestination,x,z,heading,airborne,fou
     player=placePoint(active.x+dx*toRim,active.z+dz*toRim);
   }
   const end=placePoint(active.x,active.z);
-  const route=airborne?`M${player.x} ${player.y}L${end.x} ${end.y}`:trail;
+  const route=`M${player.x} ${player.y}${trail}L${end.x} ${end.y}`;
 
   const position=angularPlaces.findIndex(p=>p.id===selected);
   const beaconReady=PLACES.every(p=>p.id==="beacon"||found.includes(p.id));

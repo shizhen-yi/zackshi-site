@@ -85,19 +85,29 @@ export function travelCourse(player: Point, target: Point, route: readonly Trail
   let {x, z} = player;
   const lookAhead = 4;
   let distance = 0, aim: Point | undefined;
-  if (route.length > 1 && Math.hypot(x - route[0][0], z - route[0][1]) <= 3) {
-    // The nearest sample can be behind us. Start at the next one so the
-    // distance keeps decreasing as we pass between paving samples.
-    for (let i = 1; i < route.length; i++) {
-      const [nx, nz] = route[i];
-      const span = Math.hypot(nx - x, nz - z);
-      if (!aim && distance + span >= lookAhead) {
-        const t = (lookAhead - distance) / span;
-        aim = {x: x + (nx - x) * t, z: z + (nz - z) * t};
-      }
-      distance += span;
-      x = nx; z = nz;
+  const direct = Math.hypot(target.x - x, target.z - z);
+  const offset = route.length > 1 ? Math.hypot(x - route[0][0], z - route[0][1]) : Infinity;
+  const shortcut = 8;
+  if (offset >= shortcut || direct <= ARRIVAL_DISTANCE) return {aim: target, distance: Math.round(direct)};
+
+  // The paving is sampled about every 1.25 m. Within half a sample, keep
+  // the road ahead but skip the nearest point (it may be behind us).
+  // Ease into a shortcut off the road or on the final 12 m of the approach.
+  const keep = Math.min(1, (shortcut - offset) / (shortcut - .65), (direct - ARRIVAL_DISTANCE) / 12);
+  const join = route.length - (route.length - 1) * keep ** 2;
+  const index = Math.min(route.length - 1, Math.floor(join));
+  const [ax, az] = route[index];
+  const [bx, bz] = route[index + 1] ?? [target.x, target.z];
+  const via = route.slice(index);
+  via[0] = [ax + (bx - ax) * (join - index), az + (bz - az) * (join - index)];
+  for (const [nx, nz] of via) {
+    const span = Math.hypot(nx - x, nz - z);
+    if (!aim && distance + span >= lookAhead) {
+      const t = (lookAhead - distance) / span;
+      aim = {x: x + (nx - x) * t, z: z + (nz - z) * t};
     }
+    distance += span;
+    x = nx; z = nz;
   }
-  return {aim: aim ?? target, distance: Math.round(distance + Math.hypot(target.x - x, target.z - z))};
+  return {aim: aim ?? target, distance: Math.round(distance + Math.hypot(target.x - x, target.z - z)), via};
 }

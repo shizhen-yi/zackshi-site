@@ -33,6 +33,32 @@ describe('field map walking directions', () => {
     expect(travelCourse(shortcut, pad, directions(shortcut, pad))).toEqual({aim:pad, distance:13});
   });
 
+  it('cuts across the grass without snapping at the edge of the first path', () => {
+    let last = {distance:35, angle:Math.PI/8};
+    for (let i=0; i<=120; i++) {
+      const point = {x:i/10, z:SPAWN.z};
+      const {distance, aim} = travelCourse(point, pad, directions(point,pad));
+      const angle = Math.atan2(aim.x-point.x, point.z-aim.z);
+      expect(Math.abs(distance-last.distance)).toBeLessThanOrEqual(1);
+      expect(Math.abs(angle-last.angle)).toBeLessThan(Math.PI/24);
+      last = {distance, angle};
+    }
+    expect(last.distance).toBe(13);
+  });
+
+  it('measures the line drawn from the player, including the join and final approach', () => {
+    for (const x of [0, 3.2, 7, 8-Number.EPSILON*4, 8]) {
+      const route = [[0,20], [0,12], [8,10]] as const;
+      const player = {x,z:20};
+      const {via, distance} = travelCourse(player, pad, route);
+      const points = [[x,20], ...(via ?? []), [pad.x,pad.z]];
+      const length = points.slice(1).reduce((d,[u,v],i) =>
+        d + Math.hypot(u-points[i][0],v-points[i][1]), 0);
+      expect(distance).toBe(Math.round(length));
+      if (x===3.2) expect(via?.length).toBeGreaterThan(0);
+    }
+  });
+
   it('counts down without turning back between successive slabs on all four routes', () => {
     for (const target of PLACES) {
       const path = directions(SPAWN, target);
