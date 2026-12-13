@@ -236,6 +236,18 @@ describe("createProgress", () => {
     expect(createProgress(storage).groundView()).toEqual(view);
   });
 
+  test("keeps both Twin Falls and its return point, dropping a damaged upper view alone", () => {
+    const storage=memoryStorage(), progress=createProgress(storage);
+    progress.markIntroSeen();
+    const lookout={...view,x:1.5,z:-121,yaw:0};
+    progress.saveGroundView({...view,lookout});
+    expect(createProgress(storage).groundView()).toEqual({...view,lookout});
+    progress.saveGroundView({...view,lookout:{...lookout,pitch:NaN}});
+    expect(createProgress(storage).groundView()).toEqual(view);
+    progress.reset();
+    expect(createProgress(storage).groundView()).toBeUndefined();
+  });
+
   test("invalid or unavailable footings never invalidate the journal", () => {
     const storage = memoryStorage();
     const progress = createProgress(storage);

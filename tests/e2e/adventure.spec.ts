@@ -1019,6 +1019,13 @@ test("Starwing guides the rider from a different heading to Twin Falls and on to
   await page.mouse.move(935,340,{steps:12});
   await page.mouse.up();
   await expect(page.locator("[data-lookout]")).toContainText("飞向浮岛");
+  const canvas=page.locator(".adventure-canvas canvas");
+  const position=await canvas.getAttribute("data-position");
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.getByRole("button",{name:"继续探索翡翠星谷"}).click();
+  await expect(page.locator("[data-lookout]")).toContainText("飞向浮岛",{timeout:45_000});
+  await expect(canvas).toHaveAttribute("data-position",position!);
+  expect(await page.evaluate(()=>performance.getEntriesByType("resource").some(r=>r.name.endsWith("/starwing.glb")))).toBe(false);
   await page.keyboard.press("f");
   await expect(panel).toHaveAttribute("data-phase","perched",{timeout:30_000});
   await expect(page.locator(".adv-guided")).toContainText("智记");

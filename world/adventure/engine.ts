@@ -745,16 +745,22 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  // Keep the last stable footfall in memory during jumps, travel and flight.
  // Only a page lifecycle event needs to write it to storage.
  function rememberGround(){
-  if(mobile||!grounded||valley)return;
+  if(mobile||!grounded)return;
   const {x,z}=player.position;
-  if(!lastGround){
+  if(valley){
+   // Keep the valley launch point even if the first flight began at spawn.
+   lastGround??={x:valley.point.x,z:valley.point.z,yaw:valley.yaw,facing:valley.yaw,pitch:valley.pitch,zoom};
+   lastGround.lookout??={x,z,yaw,facing:avatarYaw,pitch,zoom};
+  }else if(!lastGround){
    // Merely watching the prologue again must not replace a saved walk.
    if(x===SPAWN.x&&z===SPAWN.z&&yaw===0&&pitch===WALK_CAMERA.pitch&&zoom===WALK_CAMERA.distance)return;
    lastGround={x,z,yaw,facing:avatarYaw,pitch,zoom};
    return;
   }
-  lastGround.x=x;lastGround.z=z;lastGround.yaw=yaw;lastGround.facing=avatarYaw;
-  lastGround.pitch=pitch;lastGround.zoom=zoom;
+  if(!valley&&lastGround.lookout)delete lastGround.lookout;
+  const view=lastGround.lookout??lastGround;
+  view.x=x;view.z=z;view.yaw=yaw;view.facing=avatarYaw;
+  view.pitch=pitch;view.zoom=zoom;
  }
  function saveGround(){
   if(lastGround)options.onGroundView?.(lastGround);
@@ -963,6 +969,12 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
     }
     if(disposed||fatal)return;
     if(desktopAuto()){ridgeHandoff.preparePointVisibility();prepareApproachBatches();}
+    if(options.resumeLookout){
+     // The upper shelf is optional. A failed chunk still leaves a valley save.
+     const sky=await import('./sky-lookout').catch(()=>null);
+     if(disposed||fatal)return;
+     if(sky)installLookout(sky.createSkyLookout);
+    }
     ready=true;loadWatchdog.close();loadDiagnostics?.mark('ready');loadDiagnostics?.close();prologue?.setLoading(1);options.onLoading(1);options.onReady();
     if(fullQualityRequested)requestFullQuality();
     if(world?.degraded())options.onSecret(options.locale==='zh'?'部分材质未载入，已使用轻量场景。':'Some textures are unavailable. Lightweight materials are active.');
@@ -1068,6 +1080,12 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   options.onFlight?.(null);
   if(arrival)announceArrival(arrival);
  }
+ function installLookout(create:typeof import('./sky-lookout').createSkyLookout){
+  if(overlook)return overlook;
+  overlook=create(scene.getObjectByName('AdventureEnvironment')?.userData.shrineRelief,world?.mountainHeight);
+  scene.add(overlook.group);
+  return overlook;
+ }
  async function prepareFlight(dragon:THREE.Group,clouds:THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>){
   // Start the colour and shadow passes together. Three's shadow pass uses
   // the same lights and skin attributes, but renders without scene fog.
@@ -1119,11 +1137,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
     ]);
     if(disposed||request!==summonId){disposeObject(dragon);return;}
     const rig=rigStarwing(dragon,contact);
-    const terrace=createSkyLookout(scene.getObjectByName('AdventureEnvironment')?.userData.shrineRelief,world?.mountainHeight);
-    await prepareFlight(dragon,terrace.clouds);
-    if(disposed||request!==summonId){disposeObject(dragon);disposeObject(terrace.group);return;}
-    overlook=terrace;
-    scene.add(overlook.group);
+    await prepareFlight(dragon,installLookout(createSkyLookout).clouds);
+    if(disposed||request!==summonId){disposeObject(dragon);return;}
     mount=rig;scene.add(rig.frame);shadowCache.registerDynamic(dragon);
    }catch{
     if(!disposed&&request===summonId){
@@ -1669,11 +1684,23 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
      player.position.set(x,foot.position.y,z);
      yaw=view.yaw%(2*Math.PI);avatarYaw=view.facing%(2*Math.PI);
      pitch=clamp(view.pitch,WALK_CAMERA.upwardPitchLimit,.9);zoom=clamp(view.zoom,3.4,11);
+     const deck=view.lookout;
+     if(deck&&overlook&&Math.hypot((deck.x-LOOKOUT.x)/(LOOKOUT.rx-.65),(deck.z-LOOKOUT.z)/(LOOKOUT.rz-.65))<=1.000001){
+      const pivot=player.position.clone();pivot.y+=WALK_CAMERA.aimHeight;
+      resolveWalkEye(desiredCamera,pivot,zoom);
+      setWalkAim(smoothLook,pivot,yaw,desiredCamera,shoulder,pitch);
+      valley={point:player.position.clone(),eye:desiredCamera.clone(),aim:smoothLook.clone(),yaw,pitch};
+      lastGround={...view,lookout:{...deck}};
+      player.position.set(deck.x,LOOKOUT.y,deck.z);
+      yaw=deck.yaw%(2*Math.PI);avatarYaw=deck.facing%(2*Math.PI);
+      pitch=clamp(deck.pitch,WALK_CAMERA.upwardPitchLimit,.9);zoom=clamp(deck.zoom,3.4,11);
+      overlook.aim(nextObjective(LOOKOUT,found));
+     }
      updateNearest();
     }
    }
    lookTarget.set(player.position.x,player.position.y+WALK_CAMERA.aimHeight,player.position.z);
-   resolveWalkEye(desiredCamera,lookTarget,zoom);
+   resolveWalkEye(desiredCamera,lookTarget,valley?zoom*.71:zoom);
    camera.position.copy(desiredCamera);setWalkAim(smoothLook,lookTarget,yaw,camera.position,shoulder,pitch);camera.fov=WALK_CAMERA.fov;camera.updateProjectionMatrix();camera.lookAt(smoothLook);
   }
   mode='explore';bloom.enabled=usesHighQuality(qualityMode);paused=false;finaleTime=0;hideParticles();revealWorld(1);player.visible=true;audio.followAir(1);audio.pause(hidden);void audio.unlock().then(()=>audio.play('enter'));

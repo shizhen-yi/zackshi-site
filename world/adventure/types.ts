@@ -7,6 +7,7 @@ export type OpeningPointer = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clien
 export type AdventureFrame={x:number;z:number;heading:number;nearest:PlaceId|null;journey:PlaceId|null;distance:number;moving:boolean;mode:'title'|'prologue'|'explore'|'finale';fps:number};
 export type FlightStatus = import('./flight').FlightReadout | 'loading' | null;
 export interface AdventureOptions {
+ resumeLookout?:boolean;
  onGroundView?:(view:GroundView)=>void;
  onFlight?:(state:FlightStatus)=>void;
   /** The entry UI is opaque while the engine is waiting in title mode. */

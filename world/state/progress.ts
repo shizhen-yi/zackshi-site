@@ -4,7 +4,13 @@ const MARKS = "unknown-land:progress:marks:";
 const ORIGINAL_RUN = "v1";
 const FOOTING = "unknown-land:progress:footing:";
 
-export type GroundView = {x:number; z:number; yaw:number; facing:number; pitch:number; zoom:number};
+type Footing = {x:number; z:number; yaw:number; facing:number; pitch:number; zoom:number};
+
+export type GroundView = Footing & {lookout?:Footing};
+
+function validFooting(view:Footing) {
+  return view && [view.x,view.z,view.yaw,view.facing,view.pitch,view.zoom].every(Number.isFinite);
+}
 
 interface SavedProgress {
   found: string[];
@@ -143,7 +149,8 @@ export function createProgress(storage?: Storage) {
           const raw = source?.getItem(FOOTING + run);
           if (!raw) continue;
           const view = JSON.parse(raw);
-          if (!view || ![view.x, view.z, view.yaw, view.facing, view.pitch, view.zoom].every(Number.isFinite)) continue;
+          if (!validFooting(view)) continue;
+          if (!validFooting(view.lookout)) delete view.lookout;
           lastView = raw;
           return view;
         } catch { /* Ignore a damaged copy without losing the other one. */ }

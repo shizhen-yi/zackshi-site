@@ -453,7 +453,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
         // Desktop can play the particle title while the worker builds the valley.
         const buffers = compact ? await landscape : landscape;
         if(disposed)return;
-        controls.current=mountAdventure(canvas.current!,{locale,wordmark,openingTypeface,coveredTitle:true,initialQuality:qualityChoice.current,takeEntryAudio:()=>{
+        controls.current=mountAdventure(canvas.current!,{resumeLookout:!compact&&!replayOpening.current&&!!progress.groundView()?.lookout,locale,wordmark,openingTypeface,coveredTitle:true,initialQuality:qualityChoice.current,takeEntryAudio:()=>{
           const context = entryAudio.current;
           entryAudio.current = null;
           return context;
