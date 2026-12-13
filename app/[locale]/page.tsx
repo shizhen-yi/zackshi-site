@@ -20,6 +20,11 @@ function legacyView(query: Query) {
   return query.original==="1" || query.stage || query.review;
 }
 
+function profileRequest(query: Query) {
+  const project=Array.isArray(query.project)?query.project[0]:query.project;
+  return !legacyView(query) && query.text===undefined && query.about==="1" && !landmarks.some(item=>item.id===project);
+}
+
 function catalogue(items: (Omit<Project, "id"> & {image:string})[]) {
   return landmarks.map(landmark => ({...items.find(item => item.href === landmark.href)!, id: landmark.id}));
 }
@@ -33,12 +38,13 @@ export async function generateMetadata({params, searchParams}: Props): Promise<M
   const project = id && !legacyView(query)
     ? catalogue((await getTranslations({locale, namespace:"projects"})).raw("openSource.items")).find(p=>p.id===id)
     : undefined;
-  const profile = !project && !legacyView(query) && query.text===undefined && query.about==="1";
+  const profile = profileRequest(query);
   const url = (lang:string) => project ? projectPath(lang, project.id, query.text!==undefined) : profile ? profileLink(lang) : `/${lang}`;
   const title = project ? projectTitle(project.name) : profile ? profileTitle(locale) : t("title");
   const description = profile ? (await getTranslations({locale,namespace:"about"}))("intro") : project?.summary ?? t("description");
-  const image = project ? `/images/projects/social/${project.id}-${locale}.jpg` : `/images/og-image-${locale}.jpg?v=emerald-star-valley`;
-  const alt = project ? `${title} · ${project.type}` : t("socialImageAlt");
+  const cover = project?.id ?? (profile ? "profile" : null);
+  const image = cover ? `/images/projects/social/${cover}-${locale}.jpg` : `/images/og-image-${locale}.jpg?v=emerald-star-valley`;
+  const alt = project ? `${title} · ${project.type}` : profile ? t("profileImageAlt") : t("socialImageAlt");
   return {
     title, description,
     alternates: {canonical:url(locale), languages:{"zh-CN":url("zh"), "en-US":url("en")}},
@@ -103,7 +109,7 @@ export default async function HomePage({params, searchParams}: Props) {
   // Send the desktop count as a number so reading an exhibit never imports Three.js.
   return legacyView(query)
     ? <WorldPreview locale={locale} projects={projects}>{fieldIndex()}</WorldPreview>
-    : <AdventureRoot locale={locale} projects={projects} trails={surveyedTrails} desktopParticles={prologueParticleCount(false)} initialTextEdition={textEdition} archive={fieldIndex(true)}>
+    : <AdventureRoot locale={locale} projects={projects} trails={surveyedTrails} desktopParticles={prologueParticleCount(false)} initialTextEdition={textEdition} initialProfile={profileRequest(query)} archive={fieldIndex(true)}>
         <ol className="adv-route" aria-label={about("journey.heading")}>
           {journey.map(item => item.highlight && <li key={item.organization}>
             <h3><a href={`/${locale}?text=1#${item.caseStudy ?? "journey"}`} target="_blank" rel="noopener noreferrer">

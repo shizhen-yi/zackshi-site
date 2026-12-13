@@ -65,6 +65,10 @@
 
 /* The route and the address book share one page. */
 .adv-dialog--about {width:min(882px,calc(100vw - 56px));background:#0a242a}
+/* Direct profile visits show the same card while scripts load or are disabled. */
+.adv-dialog--about[data-static] {position:fixed;z-index:12}
+.adv-dialog--about[data-static] :is(.adv-close,.contact-copy),
+.adventure-root:has(.adv-dialog--about[data-static]) :is(.adv-title-tools,.adv-ritual) {display:none}
 .adv-dialog--about[open] .adv-dialog__masthead {padding:0;isolation:isolate}
 .adv-dialog--about .adv-dialog__masthead::before {
   z-index:-1;background-position:60% 34%;

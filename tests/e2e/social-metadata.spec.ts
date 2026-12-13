@@ -46,3 +46,26 @@ test("project cards use the translated work and a clean address before hydration
     }
   }
 });
+
+test.describe("shared profiles without JavaScript",()=>{
+  test.use({javaScriptEnabled:false});
+  for(const locale of ["zh","en"]){
+    test(`${locale} presents the profile, contact links and localized cover before scripts run`,async({page,request})=>{
+      const path=`/${locale}?about=1`;
+      const response=await request.get(path+"&ref=share",{headers:{"User-Agent":"Twitterbot/1.0"}});
+      const head=(await response.text()).split("</head>")[0];
+      const image=`/images/projects/social/profile-${locale}.jpg`;
+      expect(head).toContain(`rel="canonical" href="https://zackshi.online${path}"`);
+      expect(head).toContain(`property="og:image" content="https://zackshi.online${image}"`);
+      expect(head).toContain(`name="twitter:image" content="https://zackshi.online${image}"`);
+      expect(head).toContain(`property="og:image:alt" content="${locale==="zh"?"师贞祎，AI 产品经理":"Zack Shi, AI Product Manager"}`);
+      expect((await request.get(image)).headers()["content-type"]).toBe("image/jpeg");
+      await page.goto(path);
+      const card=page.locator(".adv-dialog--about");
+      await expect(card.getByRole("heading",{name:locale==="zh"?"师贞祎":"Zack Shi"})).toBeInViewport();
+      await expect(card.locator('a[href^="mailto:"]')).toBeInViewport();
+      await expect(card.locator("button:visible")).toHaveCount(0);
+      await expect(card.locator(".adv-about-journey")).toHaveAttribute("href",`/${locale}?text=1#journey`);
+    });
+  }
+});

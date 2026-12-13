@@ -35,7 +35,7 @@ import "./shrine-dialogs.css";
 
 export type AdventureProject = {id: "painbomber"|"zhiji"|"virtualpad"; name:string; type:string; summary:string; href:string; image?:string};
 
-type Props = {locale:string; projects:AdventureProject[]; trails:TrailPoint[][]; desktopParticles:number; initialTextEdition:boolean; archive:ReactNode; children:ReactNode};
+type Props = {locale:string; projects:AdventureProject[]; trails:TrailPoint[][]; desktopParticles:number; initialTextEdition:boolean; initialProfile:boolean; archive:ReactNode; children:ReactNode};
 const productIds:PlaceId[] = ["painbomber", "zhiji", "virtualpad"];
 
 const loadAdventureEngine = () => import("@/world/adventure/engine");
@@ -147,7 +147,7 @@ function Wayfinder({frame, target, locale, mission, onOpen, navigate}: {
   </button>;
 }
 
-export function AdventureRoot({locale, projects, trails, desktopParticles, initialTextEdition, archive, children}:Props) {
+export function AdventureRoot({locale, projects, trails, desktopParticles, initialTextEdition, initialProfile, archive, children}:Props) {
   const recordVisit = useVisitEvents(locale, initialTextEdition);
   const canvas = useRef<HTMLDivElement>(null); const controls = useRef<AdventureControls|null>(null); const mapDialog = useRef<HTMLDialogElement>(null); const aboutDialog = useRef<HTMLDialogElement>(null); const projectDialog = useRef<HTMLDialogElement>(null); const pauseDialog = useRef<HTMLDialogElement>(null); const directPrologueExit = useRef(false);
   const modalOpener = useRef<HTMLElement|null>(null);
@@ -206,6 +206,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
   const [found,setFound] = useState<string[]>([]); const [transmission,setTransmission]=useState<Exclude<PlaceId,"beacon">|null>(null); const [returning,setReturning]=useState(false); const [hydrated,setHydrated]=useState(false); const [landing,setLanding]=useState(false);
   const [mode,setMode] = useState<"title"|"prologue"|"explore"|"transition"|"finale"|"text">(initialTextEdition ? "text" : "title"); const [ready,setReady]=useState(false); const [loading,setLoading]=useState(0);
   const textEdition=mode==="text";
+  const staticProfile=initialProfile&&!hydrated;
   const browsing=mode==="title"||textEdition;
   const [openingStatus, setOpeningStatus] = useState<"loading" | "ready" | "failed">("loading");
   const openingReady = openingStatus === "ready";
@@ -676,11 +677,11 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
       dialog.showModal();
       if(dialog===mapDialog.current)dialog.querySelector<SVGSVGElement>(".field-atlas__svg")?.focus({preventScroll:true});
     };
-    sync(aboutDialog.current,aboutOpen);
+    if(!staticProfile)sync(aboutDialog.current,aboutOpen);
     sync(projectDialog.current,!!projectOpen);
     sync(mapDialog.current,mapOpen);
     sync(pauseDialog.current,pauseOpen);
-  },[mapOpen,aboutOpen,projectOpen,pauseOpen]);
+  },[staticProfile,mapOpen,aboutOpen,projectOpen,pauseOpen]);
   useEffect(() => {
     if (!mapOpen || !atlasArchive) return;
     scrollMapToTop();
@@ -1091,7 +1092,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
         {secret&&mapOpen&&<p className="adv-atlas-secret" role="status">{secret}</p>}
       </TabletContents>
     </dialog>
-    <dialog ref={aboutDialog} className="adv-dialog adv-dialog--about" aria-labelledby="adv-about-heading" onCancel={()=>closeDialog("about")}>
+    <dialog ref={aboutDialog} open={staticProfile||undefined} data-static={staticProfile||undefined} className="adv-dialog adv-dialog--about" aria-labelledby="adv-about-heading" onCancel={()=>closeDialog("about")}>
       <TabletContents closeLabel={t("关闭关于","Close about")} onClose={()=>closeDialog("about")} heading={
         <div className="adv-about-header">
           <StarwingMark/>
@@ -1101,7 +1102,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
           </div>
         </div>
       }>
-        {aboutOpen&&<>
+        {(staticProfile||aboutOpen)&&<>
           <div className="adv-profile">
             <div>
               {children}
@@ -1127,7 +1128,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
             <a href={profileLink(alternate)} hrefLang={alternate} lang={alternate} target="_blank" rel="noreferrer">
               {t("English","中文")} <AdventureIcon name="external"/>
             </a>
-            <ShareLink locale={locale}/>
+            {hydrated&&<ShareLink locale={locale}/>}
           </footer>
         </>}
       </TabletContents>
