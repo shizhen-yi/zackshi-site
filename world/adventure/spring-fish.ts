@@ -92,7 +92,9 @@ export function createSpringFish(
         float tail = 1.-smoothstep(-.51,.16,position.z);
         float id=float(gl_InstanceID);
         float beat = uSwimTime*6.2 + 12.*position.z + id*.71 + 1.4*sin(uSwimTime*2.1+id);
-        transformed.x += sin(beat)*tail*tail*(.074+.038*cos(uSwimTime*2.1+id));
+        // A nose-down escape drives a stronger stroke without resetting its phase.
+        float dive = smoothstep(.044,.10,-normalize(instanceMatrix[2].xyz).y);
+        transformed.x += sin(beat)*tail*tail*(.074+.038*cos(uSwimTime*2.1+id)+.06*dive);
         vFishBody=position;
       `);
     shader.fragmentShader=shader.fragmentShader
@@ -133,8 +135,9 @@ export function createSpringFish(
       const spring = CANOPY_SPRINGS[index];
       const near=player && Math.hypot(player.x-spring.x,player.z-spring.z)<Math.max(spring.rx,spring.rz)+avoidanceRadius;
       for(let i=0;i<count;i++){
-        const phase = time*(.60+index*.052)+i*.34+index*2.2+.07*Math.sin(time*.96+i*1.6);
-        const r = .28+.18*i/(count-1)+.043*Math.sin(time*.87+i*1.7);
+        // Offset neighbouring lanes while the group follows the same current.
+        const phase = time*(.60+index*.052)+i*.405+index*2.2+.092*Math.sin(time*.96+i*.84);
+        const r = .34+.083*Math.sin(i*2.4)+.047*Math.sin(time*.87+i*1.7);
         let x = Math.cos(phase)*spring.rx*r, z = Math.sin(phase)*spring.rz*r;
         // Ease each fish away from the visitor. Soften the direction under
         // a foot so crossing the centre of a fish cannot flip its offset.
@@ -175,13 +178,18 @@ export function createSpringFish(
         const edge=Math.max(1,Math.hypot(x/spring.rx,z/spring.rz)/.64);
         x/=edge;z/=edge;
         let bed=spring.level-groundHeight(spring.x+x,spring.z+z);
-        if(bed<.171){
+        const scale=.56+i*.017;
+        const clearance=scale*.276+.038;
+        if(bed<clearance){
           // The rendered basin has shelves that a radial limit cannot capture.
-          const retreat=.65+.35*THREE.MathUtils.smoothstep(bed,.056,.171);
+          const retreat=1-Math.min(.44,3*(clearance-bed));
           x*=retreat;z*=retreat;
           bed=spring.level-groundHeight(spring.x+x,spring.z+z);
         }
-        const depth=Math.max(.071,Math.min(.091+.010*Math.sin(phase*2+i)+evade*.025+alarm*.032,bed-.059));
+        // Leave space for the tallest dorsal ray above and the belly below.
+        const surface=scale*.173+.006;
+        const dive=.014+.012*Math.sin(phase*2+i)+evade*.024+alarm*.024;
+        const depth=Math.max(surface,Math.min(surface+dive,bed-.105*scale-.018));
         const dx=x-heading.x,dz=z-heading.z;
         if(initial)heading.yaw=Math.atan2(-spring.rx*Math.sin(phase),spring.rz*Math.cos(phase));
         else if(dx*dx+dz*dz>1e-7){
@@ -192,8 +200,8 @@ export function createSpringFish(
         }
         heading.x=x;heading.z=z;
         pose.position.set(x,-depth,z);
-        pose.rotation.set(.05*Math.sin(phase*2)-alarm*.12,heading.yaw,.10*Math.cos(phase+i),'YXZ');
-        pose.scale.setScalar(.61+i*.029);
+        pose.rotation.set(.022+.022*Math.sin(phase*2)+alarm*.06,heading.yaw,.10*Math.cos(phase+i),'YXZ');
+        pose.scale.setScalar(scale);
         pose.updateMatrix();
         school.setMatrixAt(i,pose.matrix);
       }

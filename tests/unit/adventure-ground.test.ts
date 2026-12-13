@@ -5,12 +5,37 @@ import {ARRIVAL_SPRING,CANOPY_SPRINGS,inCanopySpring,PLACES,terrainHeight,WORLD_
 import {TRAIL_ROUTES,trailCurve} from '../../world/adventure/stone-trails';
 import {ARCH_PLACEMENTS,architecturalFootPositions} from '../../world/adventure/architectural-layout';
 import {buildBasinGeometry} from '../../world/adventure/basin-geometry';
+import {createSpringFish} from '../../world/adventure/spring-fish';
 import {buildCanopySprings} from '../../world/adventure/canopy-springs';
 import {createCanopyGrazers} from '../../world/adventure/canopy-grazer';
 import {createLivingSignal} from '../../world/adventure/living-signal';
 import {createTerrainDrawRange,prepareTerrainDrawStrips} from '../../world/adventure/terrain-draw-range';
 
 describe('walkable basin relief',()=>{
+ it('keeps the dorsal fin submerged and the belly and tail above the basin during a splash',()=>{
+  const ground=createBasinHeightSampler(buildBasinGeometry());
+  const ripple=new Vector4(ARRIVAL_SPRING.x+1,ARRIVAL_SPRING.z,0,0);
+  const fish=createSpringFish({value:0},[ripple],ground);
+  const matrix=new Matrix4(), point=new Vector3();
+  let clearance=Infinity;
+  for(let frame=0;frame<240;frame++){
+   const time=frame/24;
+   if(frame===48)ripple.set(ripple.x,ripple.y,time,1);
+   fish.update(time);
+   for(const pool of fish.root.children as InstancedMesh[]){
+    for(let i=0;i<pool.count;i++){
+     pool.getMatrixAt(i,matrix);
+     point.set(0,.165,-.078).applyMatrix4(matrix);
+     clearance=Math.min(clearance,-point.y);
+     point.set(0,-.095,0).applyMatrix4(matrix).add(pool.position);
+     clearance=Math.min(clearance,point.y-ground(point.x,point.z));
+     point.set(-.012,-.101,-.477).applyMatrix4(matrix).add(pool.position);
+     clearance=Math.min(clearance,point.y-ground(point.x,point.z));
+    }
+   }
+  }
+  expect(clearance).toBeGreaterThan(0);
+ });
  it('limits submitted terrain strips and restores the previous range even after a failed draw',()=>{
   const terrain = new Mesh(new PlaneGeometry(24,48,24,48).rotateX(-Math.PI/2));
   const camera = new OrthographicCamera(-3,3,3,-3,.1,20);
