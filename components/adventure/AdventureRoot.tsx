@@ -10,6 +10,7 @@ import {atlasMarkerIcon,FieldAtlas} from "./FieldAtlas";
 import {prepareWordmark} from "@/world/adventure/prepare-wordmark";
 import {prepareOpeningTypeface} from "@/world/adventure/intro-typeface";
 import {prepareLandscape} from "@/world/adventure/prepare-landscape";
+import {projectTitle} from "@/world/adventure/project-link";
 import {ContactLinks} from "@/components/world/ContactLinks";
 import {createProgress} from "@/world/state/progress";
 import {visitProjectAction} from "@/world/state/visit-events";
@@ -218,6 +219,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
   };
   const isZh=locale!=="en";
   const worldName=useTranslations("world")("title");
+  const homeTitle=useTranslations("meta")("title");
   const worldHeading=isZh?worldName:worldName.toUpperCase();
   const t=(zh:string,en:string)=>isZh?zh:en;
   const clearShortBurst=useCallback(()=>{if(shortBurstTimer.current)window.clearTimeout(shortBurstTimer.current);shortBurstTimer.current=undefined;setShortBurstMessage("");},[]);
@@ -557,18 +559,20 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     });
     return()=>{cancelAnimationFrame(restore);window.removeEventListener("popstate",navigate);};
   },[initialTextEdition,progress,selectEntry,openDialog]);
+  const project=projects.find(p=>p.id===projectOpen);
   useEffect(()=>{
     // Every open record has a shareable address. In the world, keep the
     // atlas, player and camera local to this tab without adding history.
     if(!hydrated)return;
     const url=new URL(location.href);
+    document.title=project?projectTitle(project.name):homeTitle;
     const previous=url.searchParams.get("project");
     if(previous===projectOpen)return;
     if(projectOpen)url.searchParams.set("project",projectOpen);
     else url.searchParams.delete("project");
     if(initialTextEdition&&projectOpen&&!previous)history.pushState({textPreview:true},"",url);
     else history.replaceState(history.state,"",url);
-  },[hydrated,initialTextEdition,projectOpen]);
+  },[hydrated,initialTextEdition,projectOpen,project,homeTitle]);
   useEffect(() => progress.observe(newExpedition => {
     const ids = [...progress.found()].filter(id => productIds.includes(id as PlaceId));
     setFound(ids);
@@ -697,7 +701,6 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     setMode("explore");
   }, [clearShortBurst, closeAllDialogs, progress]);
 
-  const project=projects.find(p=>p.id===projectOpen);
   const projectPlace=PLACES.find(p=>p.id===projectOpen);
   const returnToLand = () => {
     focusEntryCanvas.current=true;

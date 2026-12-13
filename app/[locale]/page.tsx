@@ -1,3 +1,7 @@
+import type {Metadata} from "next";
+import {hasLocale} from "next-intl";
+import {routing} from "@/i18n/routing";
+import {projectPath, projectTitle} from "@/world/adventure/project-link";
 import Image from "next/image";
 import {getTranslations, setRequestLocale} from "next-intl/server";
 import {AdventureRoot} from "@/components/adventure/AdventureRoot";
@@ -9,12 +13,48 @@ import {prologueParticleCount} from "@/world/adventure/formation";
 import {surveyedTrails} from "@/world/adventure/trail-chart-data";
 import {landmarks} from "@/world/content";
 
-export default async function HomePage({params, searchParams}: {params: Promise<{locale: string}>; searchParams:Promise<Record<string,string|string[]|undefined>>}) {
+type Query = Record<string, string | string[] | undefined>;
+type Props = {params: Promise<{locale: string}>; searchParams: Promise<Query>};
+
+function legacyView(query: Query) {
+  return query.original==="1" || query.stage || query.review;
+}
+
+function catalogue(items: (Omit<Project, "id"> & {image:string})[]) {
+  return landmarks.map(landmark => ({...items.find(item => item.href === landmark.href)!, id: landmark.id}));
+}
+
+export async function generateMetadata({params, searchParams}: Props): Promise<Metadata> {
+  const {locale} = await params;
+  if (!hasLocale(routing.locales, locale)) return {};
+  const query = await searchParams;
+  const t = await getTranslations({locale, namespace:"meta"});
+  const id = Array.isArray(query.project) ? query.project[0] : query.project;
+  const project = id && !legacyView(query)
+    ? catalogue((await getTranslations({locale, namespace:"projects"})).raw("openSource.items")).find(p=>p.id===id)
+    : undefined;
+  const url = (lang:string) => project ? projectPath(lang, project.id, query.text!==undefined) : `/${lang}`;
+  const title = project ? projectTitle(project.name) : t("title");
+  const description = project?.summary ?? t("description");
+  const image = project ? `/images/projects/social/${project.id}-${locale}.jpg` : `/images/og-image-${locale}.jpg?v=emerald-star-valley`;
+  const alt = project ? `${title} · ${project.type}` : t("socialImageAlt");
+  return {
+    title, description,
+    alternates: {canonical:url(locale), languages:{"zh-CN":url("zh"), "en-US":url("en")}},
+    openGraph: {
+      type:"website", url:url(locale), siteName:"Zack Shi", title, description,
+      locale:locale==="zh" ? "zh_CN" : "en_US",
+      images:[{url:image, width:1200, height:630, alt}],
+    },
+    twitter: {card:"summary_large_image", title, description, images:[{url:image, alt}]},
+  };
+}
+
+export default async function HomePage({params, searchParams}: Props) {
   const {locale} = await params;
   setRequestLocale(locale);
   const [t, about, portfolio] = await Promise.all([getTranslations("world"), getTranslations("about"), getTranslations("projects")]);
-  const items = portfolio.raw("openSource.items") as (Omit<Project, "id"> & {image:string})[];
-  const projects = landmarks.map(landmark => ({...items.find(item => item.href === landmark.href)!, id: landmark.id}));
+  const projects = catalogue(portfolio.raw("openSource.items"));
   const demos = locale==="en"
     ? {painbomber:"Set a 3s reminder", zhiji:"Split a note", virtualpad:"Play together"}
     : {painbomber:"试试 3 秒提醒", zhiji:"把便签拆成日程", virtualpad:"双人闯关"};
@@ -60,7 +100,7 @@ export default async function HomePage({params, searchParams}: {params: Promise<
     );
   }
   // Send the desktop count as a number so reading an exhibit never imports Three.js.
-  return query.original==="1" || query.stage || query.review
+  return legacyView(query)
     ? <WorldPreview locale={locale} projects={projects}>{fieldIndex()}</WorldPreview>
     : <AdventureRoot locale={locale} projects={projects} trails={surveyedTrails} desktopParticles={prologueParticleCount(false)} initialTextEdition={textEdition} archive={fieldIndex(true)}>
         <ol className="adv-route" aria-label={about("journey.heading")}>

@@ -28,3 +28,21 @@ for (const [locale, name, alt] of [
     await expect(textEdition.getByRole("heading", {name, exact: true})).toBeVisible();
   });
 }
+
+test("project cards use the translated work and a clean address before hydration", async ({request})=>{
+  for(const locale of ["zh","en"]){
+    for(const id of ["painbomber","zhiji","virtualpad"]){
+      const name=id==="zhiji"?(locale==="zh"?"智记 Zhiji":"Zhiji"):id==="painbomber"?"PainBomber":"VirtualPad";
+      const response=await request.get(`/${locale}?project=${id}&debug=1&replay=1`,{headers:{"User-Agent":"Twitterbot/1.0"}});
+      const head=(await response.text()).split("</head>")[0];
+      const url=`https://zackshi.online/${locale}?project=${id}`;
+      const image=`/images/projects/social/${id}-${locale}.jpg`;
+      expect(head).toContain(`<title>${name} · Zack Shi</title>`);
+      expect(head).toContain(`rel="canonical" href="${url}"`);
+      expect(head).toContain(`property="og:url" content="${url}"`);
+      expect(head).toContain(`property="og:image" content="https://zackshi.online${image}"`);
+      expect(head).toContain(`name="twitter:image" content="https://zackshi.online${image}"`);
+      expect((await request.get(image)).headers()["content-type"]).toBe("image/jpeg");
+    }
+  }
+});
