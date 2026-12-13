@@ -84,6 +84,20 @@ describe('explorer footing', () => {
     restoreIdle();
     footing.update(undefined, 0, () => 0, .31);
     expect(footing.toe(0, new THREE.Vector3())!.distanceTo(planted)).toBeGreaterThan(.10);
+
+    restoreIdle();
+    body.position.z = 0;
+    footing.update('Walk', .41, () => 0);
+    // Crossing the reach limit during a pivot must not snap the toe
+    // from the old anchor to the far side of the body in one frame.
+    restoreIdle();
+    body.position.z = -.30;
+    footing.update(undefined, 0, () => 0, .016);
+    const pivot = footing.toe(0, new THREE.Vector3())!;
+    restoreIdle();
+    body.position.z = -.32;
+    footing.update(undefined, 0, () => 0, .016);
+    expect(footing.toe(0, new THREE.Vector3())!.distanceTo(pivot)).toBeLessThan(.04);
   });
 
   it('keeps the first landing contact lower than an ordinary stride', () => {

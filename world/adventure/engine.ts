@@ -1930,7 +1930,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   frameProfiler?.beginFrame();
   try{textureUploads?.flush(4);}catch{reportFatal(options.locale==='zh'?'材质上传失败，可以阅读文字版或重试探索。':'Texture upload failed. Read the text edition or retry exploration.');return;}
   if(debugFrame&&textureUploads)host.dataset.textureUploads=JSON.stringify(textureUploads.snapshot());
-  let moving=false,travelSpeed=0,landed=false;const running=sprint||keys.has('ShiftLeft')||keys.has('ShiftRight');
+  let moving=false,travelSpeed=0,turnError=0,landed=false;const running=sprint||keys.has('ShiftLeft')||keys.has('ShiftRight');
   const requestedGait=running?'Run':'Walk';
   if(mode==='explore'&&!paused&&!travelling&&!flight){
    let mx=stick.x+(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);
@@ -1952,7 +1952,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    if(motion.moving&&dt>0){
     travelSpeed=Math.hypot(dx,dz)/dt;
     const turn=Math.atan2(dx,dz)+Math.PI-avatarYaw;
-    avatarYaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-17*dt));
+    turnError=Math.atan2(Math.sin(turn),Math.cos(turn));
+    avatarYaw+=turnError*(1-Math.exp(-17*dt));
    }
    if(!grounded&&motion.grounded){
     impact=THREE.MathUtils.smoothstep(-velocityY,1.8,LOCOMOTION_CONSTANTS.jumpSpeed);
@@ -1998,8 +1999,10 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    torsoBase.copy(spine.quaternion);headBase.copy(gaze.quaternion);
    // Look into a turn before the shoulders follow. Leave the planted feet to the clip.
    const walking=mode==='explore'&&!flight&&!travelling&&grounded;
-   const turn=walking?Math.sin(yaw-avatarYaw):0;
-   turnLead=THREE.MathUtils.damp(turnLead,turn,6,dt);
+   // Read the resolved path during a stride, including slides along walls.
+   // Only an idle explorer looks around with the camera.
+   const turn=moving?THREE.MathUtils.clamp(turnError*1.6,-1,1):Math.sin(yaw-avatarYaw);
+   turnLead=THREE.MathUtils.damp(turnLead,walking?turn:0,moving?13:6,dt);
    lean=THREE.MathUtils.damp(lean,walking?Math.min(1,travelSpeed/7):0,walking&&moving?8:5,dt);
    if(walking||(!grounded&&!flight&&mode==='explore')){
     spine.rotateX(.19*cushion+.105*lean+.014*Math.sin(elapsed*2.1));

@@ -202,10 +202,12 @@ export function createExplorerFooting(model: THREE.Object3D) {
         correction.subVectors(foot.anchor, toeWorld);
         // A sharp turn or a collision can take the planted point beyond reach.
         // Release it into the authored pose instead of stretching the limb.
-        if (correction.lengthSq() > .31 * .31) { foot.planted = false; continue; }
-        if (grip <= 0 || correction.lengthSq() < .000004) continue;
+        const reach = correction.length();
+        if (reach >= .31) { foot.planted = false; continue; }
+        if (grip <= 0 || reach < .002) continue;
         correction.multiplyScalar(grip);
         correction.y += stopLift * foot.grip;
+        correction.multiplyScalar(1 - THREE.MathUtils.smoothstep(reach, .16, .31));
         solve(foot);
       }
       lastGait = gait;
