@@ -35,10 +35,13 @@ function loft(sections: readonly Slice[], hide: Hide, rows=28, ribs=26, darkenLi
       const flank=.055*Math.cos(t*21+sin*4)*Math.abs(cos);
       positions.push(center.x+cos*width*(1+flank),
         center.y+vertical.y*sin*depth,center.z+vertical.z*sin*depth);
-      const top=THREE.MathUtils.smoothstep(Math.abs(vertical.y)*sin,-.44,.42);
+      // Let the dark mantle descend at the shoulder and hip. A narrow
+      // broken edge leaves the light coat on the underside of the ribs.
+      const contour=sin+.32+.14*Math.cos(t*12.6+1.9)+.09*Math.sin(t*39+sin*4);
+      const top=THREE.MathUtils.smoothstep(contour,-.32,.34);
       const band=THREE.MathUtils.smoothstep(Math.sin(t*37 + sin*sin*5 + .71*Math.sin(t*21)),.02,.97);
       const saddle=THREE.MathUtils.smoothstep(Math.abs(cos),.22,.77)*(1-THREE.MathUtils.smoothstep(sin,.63,.97));
-      tint.copy(hide.belly).lerp(hide.back,top).lerp(hide.stripe,band*top*(.33+.36*saddle));
+      tint.copy(hide.belly).lerp(hide.back,top).lerp(hide.stripe,band*top*(.24+.64*saddle));
       if (darkenLimb) tint.lerp(hide.back,.23+.65*t);
       tint.toArray(colors,colors.length);
       uv.push(t,v);
@@ -123,11 +126,6 @@ function horn(side: number, hide: Hide) {
   return coloredSurface(positions, colors, uv, indices);
 }
 
-function softEar(side: number) {
-  const geometry=new THREE.SphereGeometry(1,12,8).scale(.066,.039,.165).rotateY(side*.81).rotateZ(side*.32).translate(side*.188,.138,-.009);
-  return tint(geometry, '#41645e');
-}
-
 function grazerMaterial() {
   const material=new THREE.MeshStandardMaterial({
     vertexColors:true,side:THREE.DoubleSide,roughness:.64,envMapIntensity:.38,
@@ -158,10 +156,9 @@ function grazerMaterial() {
         vec3 hideGradient=sign(hideDet)*(dFdx(hideRelief)*hideR1+dFdy(hideRelief)*hideR2);
         if(abs(hideDet)>1e-8)normal=normalize(abs(hideDet)*normal-hideGradient);
       `).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-        // The same cool sky rim as the explorer, so the herd sits in the
-        // same air as the canopy instead of reading as a separate layer.
-        float grazerRim=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.);
-        totalEmissiveRadiance+=vec3(.37,.57,.58)*grazerRim*.12;
+        #if NUM_HEMI_LIGHTS > 0
+          totalEmissiveRadiance+=sqrt(diffuseColor.rgb)*.10*getHemisphereLightIrradiance(hemisphereLights[0],normal);
+        #endif
       `);
   };
   material.customProgramCacheKey=()=> 'canopy-grazer-layered-hide';
@@ -184,12 +181,25 @@ export function createCanopyGrazers(
     vertexColors:true,roughness:.72,envMapIntensity:.34,
   });
   const eyes=mergeParts([-1,1].flatMap(side=>[
-    tintedOval('#171c19',side*.039,.027,-.549,.008,.006,.006),
     tintedOval('#263630',side*.137,.067,-.247,.029,.037,.051),
     tintedOval('#af975c',side*.159,.068,-.254,.009,.025,.033),
     tintedOval('#172628',side*.167,.069,-.26,.006,.021,.012),
     tintedOval('#dedec6',side*.171,.076,-.264,.002,.005,.004),
   ]));
+  // A cupped inner surface and a narrow tip, shared by both ears of the herd.
+  const earShape=new THREE.SphereGeometry(1,12,10).rotateX(Math.PI/2);
+  const pinna=earShape.attributes.position;
+  const lining=new THREE.Color('#ac7554'),edge=new THREE.Color('#345654'),tone=new THREE.Color();
+  const earColors=new Float32Array(pinna.count*3);
+  for(let i=0;i<pinna.count;i++){
+    const x=pinna.getX(i),y=pinna.getY(i),z=pinna.getZ(i);
+    const cup=THREE.MathUtils.smoothstep(y,.22,1);
+    pinna.setXYZ(i,.073*x*(1-.48*z),.032*y-.041*cup+.035*z*z,.16*z+.115);
+    tone.copy(edge).lerp(lining,cup).toArray(earColors,3*i);
+  }
+  earShape.setAttribute('color',new THREE.BufferAttribute(earColors,3));
+  earShape.computeVertexNormals();
+  const ear=new THREE.Object3D();
   const habitats=[
     {x:-4.8,z:13.0,scale:1.22,veins:'#194b55',backs:'#273641'},
     {x:12.6,z:2.8,scale:1.31,veins:'#1b5960',backs:'#2c3b43'},
@@ -202,7 +212,7 @@ export function createCanopyGrazers(
     animal.scale.setScalar(scale);
     animal.userData.dynamicShadow=true;
     animal.userData.shadowEnvelope={min:[-.78,-.19,-1.76],max:[.78,1.94,1.46]};
-    const hide={back:new THREE.Color(backs),belly:new THREE.Color('#bdb296'),stripe:new THREE.Color(veins)};
+    const hide={back:new THREE.Color(backs),belly:new THREE.Color('#a4967b'),stripe:new THREE.Color(veins)};
     const torso=loft([
       [1.19,-.74,.088,.079],[1.19,-.62,.173,.159],[1.15,-.48,.263,.24],
       [1.047,-.31,.353,.351],[1.006,-.10,.365,.322],[1.00,.125,.288,.257],
@@ -241,21 +251,22 @@ export function createCanopyGrazers(
     for(const side of [-1,1]){
       face.push(
         horn(side,hide),
+        tintedOval('#0b1514',side*.039,.027,-.549,.012,.008,.008),
         tintedOval('#293d33',side*.064,.019,-.466,.013,.009,.022),
         tintedOval('#16272f',side*.092,.141,-.181,.074,.037,.136),
       );
     }
-    const muzzle=new THREE.Mesh(mergeParts(face),hideMaterial);
-    muzzle.castShadow=muzzle.receiveShadow=true;
-    // A broad muzzle pad, small nose, and raised ears give the silhouette a
-    // believable grazing-animal profile instead of a painted-on face.
-    const ears=[-1,1].map(softEar);
-    const faceDetails=mergeParts([
+    face.push(
       tintedOval('#4b4035',0,.001,-.484,.084,.057,.055),
       tintedOval('#1a292a',0,.017,-.518,.078,.04,.037),
-      ...ears,
-    ]);
-    head.add(muzzle,new THREE.Mesh(faceDetails,faceDetailMaterial),new THREE.Mesh(eyes,eyeMaterial));
+    );
+    const muzzle=new THREE.Mesh(mergeParts(face),hideMaterial);
+    muzzle.castShadow=muzzle.receiveShadow=true;
+    const ears=new THREE.InstancedMesh(earShape,faceDetailMaterial,2);
+    ears.name='GrazerEars';
+    const gaze=new THREE.Mesh(eyes,eyeMaterial);
+    gaze.name='GrazerEyes';
+    head.add(muzzle,ears,gaze);
     animal.add(head);
 
     const tail=new THREE.Mesh(loft([
@@ -303,7 +314,7 @@ export function createCanopyGrazers(
     }));
     parent.add(animal);
     const angle=i*1.34,heading=Math.atan2(-Math.cos(angle)*1.40,Math.sin(angle)*1.14);
-    return {animal,body,head,tail,legs,thighs,shins,x,z,scale,angle,heading,
+    return {animal,body,head,tail,ears,gaze,legs,thighs,shins,x,z,scale,angle,heading,
       attention:0,motion:1,alert:false,gait:i*.37,lastTime:0,groundedY:undefined as number|undefined,
       fleeX:0,fleeZ:0};
   });
@@ -347,7 +358,7 @@ export function createCanopyGrazers(
 
   return function update(time: number,player?: THREE.Vector3) {
     for(const grazer of herd){
-      const {animal,body,head,tail,legs,scale}=grazer;
+      const {animal,body,head,tail,ears,gaze,legs,scale}=grazer;
       const dt=Math.min(.05,Math.max(0,time-grazer.lastTime));
       grazer.lastTime=time;
       const distance=player?Math.hypot(player.x-animal.position.x,player.z-animal.position.z):Infinity;
@@ -414,6 +425,19 @@ export function createCanopyGrazers(
       const look=THREE.MathUtils.lerp(.12*Math.sin(time*.83+t),glance,interest);
       head.rotation.y=THREE.MathUtils.damp(head.rotation.y,look,response,dt);
       head.rotation.z=-head.rotation.y*.095;
+      // Tilt from each ear root, turning the nearer ear towards the sound.
+      for(let i=0;i<2;i++){
+        const side=2*i-1;
+        const twitch=THREE.MathUtils.smoothstep(Math.sin(time*2.14+grazer.x+side*1.7),.91,1);
+        ear.position.set(side*.114,.128,-.07);
+        ear.rotation.set(-.18-.45*grazer.attention-.34*twitch,side*(.93+.48*grazer.attention)-head.rotation.y*.5,-side*.88,'YXZ');
+        ear.updateMatrix();
+        ears.setMatrixAt(i,ear.matrix);
+      }
+      ears.instanceMatrix.needsUpdate=true;
+      const blink=(time+Math.abs(grazer.z))%(4.8+.04*grazer.x);
+      gaze.scale.y=1-.97*(THREE.MathUtils.smoothstep(blink,0,.09)-THREE.MathUtils.smoothstep(blink,.12,.27));
+      gaze.position.y=.067*(1-gaze.scale.y);
       const flick=THREE.MathUtils.smoothstep(Math.cos(browse*.81),.67,1);
       tail.rotation.y=.18*Math.sin(stride*.73+t)*grazer.motion+(.045+.38*flick)*Math.sin(time*4.7+t);
       const sin=Math.sin(grazer.heading),cos=Math.cos(grazer.heading);

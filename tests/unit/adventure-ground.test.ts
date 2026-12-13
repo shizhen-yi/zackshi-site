@@ -159,6 +159,12 @@ describe('walkable basin relief',()=>{
   update(0);
   const [grazer,...others]=world.children;
   const head=grazer.getObjectByName('GrazerHead')!;
+  const ears=head.getObjectByName('GrazerEars') as InstancedMesh;
+  function earLift(){
+   const pose=new Matrix4();
+   ears.getMatrixAt(0,pose);
+   return new Vector3(0,0,1).transformDirection(pose).y;
+  }
   const source=grazer.localToWorld(new Vector3(5,0,0));
   const visitor=grazer.localToWorld(new Vector3(-6,0,0));
   let frame=0;
@@ -173,7 +179,9 @@ describe('walkable basin relief',()=>{
   };
   advance(18);
   expect(grazer.userData.behavior).toBe('forage');
+  const resting=earLift();
   advance(26);
+  expect(earLift()).toBeGreaterThan(resting+.15);
   expect(grazer.userData.behavior).toBe('listen');
   expect(head.rotation.x).toBeGreaterThan(0);
   expect(head.rotation.y).toBeLessThan(-.4);
@@ -181,6 +189,7 @@ describe('walkable basin relief',()=>{
   advance(100);
   expect(grazer.userData.behavior).toBe('forage');
   expect(head.rotation.x).toBeLessThan(-.18);
+  expect(earLift()).toBeLessThan(resting+.1);
   grazer.localToWorld(visitor.set(-2,0,0));
   grazer.localToWorld(source.set(5,0,0));
   advance(44,frame);
