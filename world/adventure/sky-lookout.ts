@@ -98,7 +98,7 @@ export function createSkyLookout(relief?:ShrineStoneRelief,mountainHeight?:(x:nu
   applyArchitecturalStone(masonry,LOOKOUT.y-1,relief,{tileScale:.16,albedoMix:.27,grooveGlow:.07});
   const group=new THREE.Group();
   group.position.set(LOOKOUT.x,LOOKOUT.y,LOOKOUT.z);
-  const alloy=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.44,metalness:.38});
+  const alloy=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.65,metalness:.24});
   if(relief)applyShrineStoneRelief(alloy,relief,{tileScale:.16,albedoMix:.074,grooveGlow:0});
   const needle=new THREE.Mesh(mergeGeometries(hand),alloy);
   needle.name='LookoutNeedle';

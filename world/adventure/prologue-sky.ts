@@ -111,6 +111,46 @@ void main(){
     }
     c=mix(c,air,uCanopyFlight);
   }
+  // The entire dome shares one twilight above the mist. Place the
+  // northern planets over the stars, and the high cloud wisps in front.
+  float summit=uCanopyFlight*smoothstep(54.,68.,cameraPosition.y);
+  if(summit>0.){
+    float south=smoothstep(-.56,.88,d.z);
+    float height=smoothstep(-.04,.65,d.y);
+    float amber=max(south,.82*sunward);
+    vec3 horizonLight=mix(vec3(.35,.56,.82),vec3(1.7,.83,.40),amber);
+    vec3 dusk=mix(horizonLight,vec3(.036,.17,.32),smoothstep(.015,.34,d.y));
+    dusk=mix(dusk,vec3(.008,.027,.104),height);
+    // A continuous projection over the zenith avoids a seam at the poles.
+    vec2 cell=d.xz*(305./(1.+max(0.,d.y)));
+    float star=hash(floor(cell));
+    dusk+=smoothstep(.978,1.,star)*height*(1.-smoothstep(0.,.39,length(fract(cell)-.5)));
+    dusk+=vec3(.68,.3,.09)*pow(s,9.)+vec3(1.,.68,.3)*pow(s,140.);
+    if(d.z>.18){
+      vec2 uv=d.xy;
+      vec2 p=uv-vec2(-.235,.267);
+      float r=length(p), radius=.162;
+      vec2 light=p-vec2(.144,.074);
+      float glow=exp(-9.*length(light));
+      dusk+=vec3(1.6,.69,.19)*glow;
+      float limb=abs(r-radius);
+      float halo=exp(-34.*limb);
+      float craters=n(p*36.)*.32+n(p*90.)*.20;
+      vec3 moon=vec3(.015,.042,.084)*(1.+craters)+vec3(.07,.14,.16)*halo;
+      dusk=mix(moon,dusk,smoothstep(radius-.001,radius+.001,r));
+      dusk+=vec3(1.,.66,.30)*(halo*.13+exp(-460.*limb)*(.34+glow*2.));
+      dusk+=vec3(3.,1.65,.56)*glow*glow*(.64+exp(-275.*abs(light.y))*.77);
+    }
+    float x=d.x-.36*d.z+.28*d.y+.012*uTime;
+    float fold=.39+.096*sin(x*6.)+.072*n(vec2(x*9.,.05*uTime));
+    float veil=exp(-12.*abs(d.y-fold))*(.26+.74*n(vec2(x*94.,1.)));
+    dusk+=vec3(.07,.45,.32)*veil*smoothstep(-.44,.38,d.x)*smoothstep(-.75,.45,d.z);
+    vec2 sky=d.xz*(6.+d.y*7.)+.012*uTime;
+    float vapour=n(sky)*.65+n(sky*3.9)*.35;
+    float deck=smoothstep(-.015,.155,d.y-.115*vapour);
+    vec3 haze=c*mix(vec3(.48,.59,.78),vec3(1.06,.74,.62),amber);
+    c=mix(c,mix(haze,dusk,deck),summit);
+  }
   c=orbitingWorld(c,d,normalize(vec3(.23,.38,-1.)),.166,1.);
   c=orbitingWorld(c,d,normalize(vec3(-.38,.34,-1.)),.033,0.);
   if(d.y>.018 && d.y<.96){
@@ -121,48 +161,16 @@ void main(){
     float exposed=smoothstep(.46,.72,cloud+.085*sunward);
     vec3 cloudShade=mix(vec3(.31,.53,.70),vec3(.68,.64,.60),sunward);
     vec3 cloudLight=mix(vec3(.94,1.10,1.18),vec3(1.32,1.11,.86),sunward*(.52+.36*horizon));
-    c=mix(c,mix(cloudShade,cloudLight,exposed),mask*.73);
+    c=mix(c,mix(cloudShade,cloudLight,exposed),mask*(.73-.61*summit));
     float cloudEdge=smoothstep(.39,.55,cloud)*(1.-smoothstep(.55,.69,cloud));
-    c+=mix(vec3(.047,.072,.086),vec3(.158,.107,.059),sunward)*cloudEdge*mask*(1.+1.4*uCanopyFlight);
+    c+=mix(vec3(.047,.072,.086),vec3(.158,.107,.059),sunward)*cloudEdge*mask*(1.-.65*summit)*(1.+1.4*uCanopyFlight);
     float highWind=d.x*5.4+d.z*3.3+uTime*.008;
     float ribbon=d.y-.456-.12*sin(highWind);
     float iceFilaments=pow(.5+.5*sin(49.*ribbon+cloud*4.2),5.);
     float cirrus=smoothstep(.42,.74,cloud)*exp(-24.*abs(ribbon))*iceFilaments;
     float secondRibbon=d.y-.66-.074*cos(highWind+1.9);
     cirrus+=.55*exp(-26.*abs(secondRibbon))*pow(.5+.5*cos(61.*secondRibbon+cloud*6.),4.);
-    c=mix(c,mix(vec3(.78,.92,1.04),vec3(1.13,1.05,.91),sunward),cirrus*.62);
-  }
-  // South of the falls the crest opens onto a backlit moon. The
-  // observer must be above the spray and looking back across the valley.
-  float summit=uCanopyFlight*smoothstep(54.,72.,cameraPosition.y)*smoothstep(.28,.78,d.z);
-  if(summit>0.){
-    vec2 uv=vec2(d.x,d.y);
-    float height=smoothstep(-.04,.62,d.y);
-    vec3 dusk=mix(vec3(1.7,.83,.40),vec3(.036,.22,.32),smoothstep(.015,.33,d.y));
-    dusk=mix(dusk,vec3(.008,.027,.104),height);
-    vec2 cell=uv*255.;
-    float star=hash(floor(cell));
-    dusk+=smoothstep(.982,1.,star)*height*(1.-smoothstep(0.,.39,length(fract(cell)-.5)));
-    vec2 p=uv-vec2(-.235,.267);
-    float r=length(p), radius=.162;
-    vec2 light=p-vec2(.144,.074);
-    float glow=exp(-9.*length(light));
-    dusk+=vec3(1.6,.69,.19)*glow;
-    float limb=abs(r-radius);
-    float halo=exp(-34.*limb);
-    float craters=n(p*36.)*.32+n(p*90.)*.20;
-    vec3 moon=vec3(.015,.042,.084)*(1.+craters)+vec3(.07,.14,.16)*halo;
-    dusk=mix(moon,dusk,smoothstep(radius-.001,radius+.001,r));
-    dusk+=vec3(1.,.66,.30)*(halo*.13+exp(-460.*limb)*(.34+glow*2.));
-    dusk+=vec3(3.,1.65,.56)*glow*glow*(.64+exp(-275.*abs(light.y))*.77);
-    // Fine curtains drift behind the sea of clouds.
-    float x=d.x+.28*d.y+.012*uTime;
-    float fold=.36+.09*sin(x*6.)+.07*n(vec2(x*9.,.05*uTime));
-    float veil=exp(-12.*abs(d.y-fold))*(.26+.74*n(vec2(x*94.,1.)));
-    dusk+=vec3(.07,.45,.32)*veil*smoothstep(-.12,.37,d.x);
-    float vapour=n(uv*vec2(8.,28.)+uTime*.012)*.65+n(uv*vec2(32.,96.))*.35;
-    float deck=smoothstep(.0,.16,d.y-.115*vapour);
-    c=mix(c,mix(c*vec3(1.12,.86,.70),dusk,deck),summit);
+    c=mix(c,mix(vec3(.78,.92,1.04),vec3(1.13,1.05,.91),sunward),cirrus*(.62-.52*summit));
   }
   if(uSpray>0.){
     float wisp=n(d.xy*vec2(5.,9.)+vec2(uTime*.25,d.z));

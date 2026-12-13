@@ -97,6 +97,12 @@ export function createCloudSea(mountainHeight?:(x:number,z:number)=>number){
         vec3 color=mix(low,light,.16*h+.76*crest);
         color=mix(color,vec3(.028,.083,.145)+color*vec3(.095,.26,.42),shadow);
         color=mix(color,vec3(.3,.63,.86),smoothstep(205.,560.,radius)*.85);
+        float dusk=smoothstep(54.,68.,cameraPosition.y);
+        vec3 view=normalize(point-cameraPosition);
+        float rim=smoothstep(-.56,.88,view.z);
+        vec3 shadeColor=vec3(.26,.35,.59);
+        vec3 edgeLight=mix(vec3(.62,.74,.98),vec3(1.36,.82,.49),rim);
+        color*=mix(vec3(1.),mix(shadeColor,edgeLight,.14+.86*crest),dusk);
         gl_FragColor=vec4(color,cover*air*(1.-smoothstep(490.,622.,radius)));
       }`
   });
