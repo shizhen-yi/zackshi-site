@@ -5,33 +5,33 @@ import {explorerBone} from './explorer-gait';
 /** Add the riding pose after the mixer's idle clip. Restore the sampled
  * pose before its next update, even when an animation track is constant. */
 export function createRidingPose(model:THREE.Object3D){
-  const poses:{bone:THREE.Object3D; base:THREE.Quaternion; delta:THREE.Quaternion}[]=[];
-  const add=(name:string, rotation:THREE.Euler)=>{
+  // Build paired targets from the bind pose before the idle clip turns the
+  // hips. Adding bends to that clip puts both knees on one side of the saddle.
+  const poses:{bone:THREE.Object3D; base:THREE.Quaternion; target:THREE.Quaternion}[]=[];
+  const add=(name:string,x=0,y=0,z=0,order:THREE.EulerOrder='XYZ')=>{
     const bone=explorerBone(model,name);
-    if(bone)poses.push({bone,base:new THREE.Quaternion(),delta:new THREE.Quaternion().setFromEuler(rotation)});
+    if(!bone)return;
+    const rotation=new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,order));
+    poses.push({bone,base:new THREE.Quaternion(),target:bone.quaternion.clone().multiply(rotation)});
+    return bone;
   };
+  add('Hips');
+  add('Spine',.28);
+  const back=add('Spine1',.22);
+  add('Spine2',.12);
+  add('Neck',-.25);
+  const head=add('Head',-.35);
+  for(const side of ['Left','Right']){
+    const s=side==='Left'?-1:1;
+    add(side+'UpLeg',-1.12,0,s*.87);
+    add(side+'Leg',.98);
+    add(side+'Foot',.12,0,-s*.75);
+    add(side+'Shoulder');
+    add(side+'Arm',s*.84,0,1.34,'ZXY');
+    add(side+'ForeArm',s*.68,0,.23);
+    add(side+'Hand',-s*.12);
+  }
 
-  add('Hips', new THREE.Euler(0.12, 0, 0));
-  add('Spine', new THREE.Euler(0.16, 0, 0));
-  add('Spine1', new THREE.Euler(0.19, 0, 0));
-  add('Spine2', new THREE.Euler(0.14, 0, 0));
-
-  add('LeftUpLeg', new THREE.Euler(-0.78, 0, 0.48));
-  add('RightUpLeg', new THREE.Euler(-0.78, 0, -0.48));
-  add('LeftLeg', new THREE.Euler(1.26, 0, 0));
-  add('RightLeg', new THREE.Euler(1.26, 0, 0));
-  add('LeftFoot', new THREE.Euler(-0.26, 0, 0));
-  add('RightFoot', new THREE.Euler(-0.26, 0, 0));
-
-  // The idle clip has one arm swinging behind the hip.
-  add('LeftArm', new THREE.Euler(-0.84, 0, -0.12));
-  add('RightArm', new THREE.Euler(1.24, 0, 0.12));
-  add('LeftForeArm', new THREE.Euler(-0.72, 0, 0));
-  add('RightForeArm', new THREE.Euler(1.02, 0, 0));
-  add('LeftHand', new THREE.Euler(0.12, 0, 0));
-  add('RightHand', new THREE.Euler(0.12, 0, 0));
-
-  const turn=new THREE.Quaternion();
   const rest=model.position.clone();
   let applied=false;
   return {
@@ -49,10 +49,17 @@ export function createRidingPose(model:THREE.Object3D){
         const rise=seated*(saddle.y-TAKEOFF.saddleY);
         model.position.set(rest.x+seated*saddle.x,rest.y+rise+1.1*arc-.135*brace,rest.z+.8*arc);
       }
-      for(const {bone,base,delta} of poses){
+      // Keep the hips supported until the rider clears the seat.
+      model.position.y+=seated*.087;
+      for(const {bone,base,target} of poses){
         base.copy(bone.quaternion);
-        bone.quaternion.multiply(turn.identity().slerp(delta,blend));
+        bone.quaternion.slerp(target,blend);
       }
+      // Brace for the climb and look through the turn without rolling
+      // the helmet as far as the wings.
+      back?.rotateX(seated*ride.pitch*.24);
+      head?.rotateY(seated*ride.bank*.72);
+      head?.rotateZ(seated*ride.bank*.64);
       applied=true;
     },
     restore(){

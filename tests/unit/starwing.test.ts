@@ -1,22 +1,54 @@
 import {readFileSync} from 'node:fs';
-import {Group, Mesh, MeshBasicMaterial, PlaneGeometry, SkinnedMesh, Vector3} from 'three';
+import {AnimationMixer, Box3, type Group, Mesh, MeshBasicMaterial, PlaneGeometry, SkinnedMesh, Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {expect, it, vi} from 'vitest';
 import {LOOKOUT,LOOKOUT_PILLARS} from '../../world/adventure/navigation';
-import {ValleyFlight} from '../../world/adventure/flight';
+import {TAKEOFF, ValleyFlight} from '../../world/adventure/flight';
 import {rigStarwing} from '../../world/adventure/starwing';
+import {createRidingPose} from '../../world/adventure/riding-pose';
 
-async function loadDragon(): Promise<Group> {
+async function loadRig(name:'starwing'|'explorer') {
   // Decode the real skeleton and skin weights without requiring a GPU.
   vi.stubGlobal('self',globalThis);
   vi.stubGlobal('createImageBitmap',async()=>({width:1,height:1}));
   try {
-    const file=readFileSync('public/models/adventure/starwing.glb');
-    return (await new GLTFLoader().parseAsync(new Uint8Array(file).buffer,'')).scene;
+    const file=readFileSync(`public/models/adventure/${name}.glb`);
+    return await new GLTFLoader().parseAsync(new Uint8Array(file).buffer,'');
   } finally {
     vi.unstubAllGlobals();
   }
 }
+
+const loadDragon=async()=>(await loadRig('starwing')).scene;
+
+it('keeps a boot on either flank through the real idle clip and restores the walking rig', async()=>{
+  const {scene,animations}=await loadRig('explorer');
+  scene.scale.setScalar(1.87/new Box3().setFromObject(scene).getSize(new Vector3()).y);
+  const pose=createRidingPose(scene),mixer=new AnimationMixer(scene);
+  const idle=animations.find(clip=>clip.name==='Idle')!;
+  mixer.clipAction(idle).play();
+  const ride=new ValleyFlight(new Vector3(),0);
+  ride.time=6;
+  const bone=(name:string)=>scene.getObjectByName('mixamorig'+name)!;
+  const point=(name:string)=>bone(name).getWorldPosition(new Vector3());
+  for(let i=0;i<12;i++){
+    mixer.update(idle.duration/12);
+    const hip=bone('Hips').quaternion.clone(),head=bone('Head').quaternion.clone();
+    ride.bank=.49*Math.sin(i);
+    pose.apply(ride,new Vector3(0,TAKEOFF.saddleY,0));
+    for(const side of ['Left','Right']){
+      const sign=side==='Left'?-1:1;
+      expect(sign*point(side+'Leg').x).toBeGreaterThan(.38);
+      expect(sign*point(side+'Foot').x).toBeGreaterThan(.53);
+      expect(point(side+'Hand').z).toBeLessThan(-.24);
+    }
+    expect(Math.abs(point('Head').x)).toBeLessThan(.06);
+    pose.restore();
+    expect(bone('Hips').quaternion.equals(hip)).toBe(true);
+    expect(bone('Head').quaternion.equals(head)).toBe(true);
+    expect(scene.position.length()).toBe(0);
+  }
+});
 
 it('blinks while perched, freezes with the world, and opens its eyes on the next summon', async()=>{
   const root=await loadDragon(),rig=rigStarwing(root,new Mesh(new PlaneGeometry(),new MeshBasicMaterial()));
