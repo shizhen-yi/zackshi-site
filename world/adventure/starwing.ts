@@ -98,7 +98,8 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     shade.visible=shade.material.opacity>0;
     root.visible=true;
     // Push off before turning. Keep the toes level until they clear the stone.
-    const planted=(1-smootherstep(time+depart,0,.32))*(1-smootherstep(inbound,0,.08));
+    const push=1-smootherstep(time+depart,0,.32);
+    const planted=push*smootherstep(flight.approach,.62,.96);
     // Compress, push and extend in sequence. Pin each ankle through compression.
     const crouch=.095*planted*(smootherstep(flight.approach,.87,1)-smootherstep(time+depart,0,.16));
     const rest=TAKEOFF.saddleY+.4;
@@ -111,9 +112,11 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
       (perch.z+2)*(1-smootherstep(time,0,.29))-2*reach-5*inbound);
     for(const {leg,paw,ground,z} of legs){
       leg.scale.y=1+THREE.MathUtils.clamp((floor-ground)/.95,-.32,.32)*planted-crouch/.955;
-      const tuck=smootherstep(1-planted,z<0?0:.21,1);
+      // Reach forward first. Uncurl the toes as the legs swing down.
+      const reachGround=smootherstep(flight.approach,z<0?.56:.64,z<0?.9:.96);
+      const tuck=1-reachGround*(1-smootherstep(time+depart,z<0?0:.05,.32));
       leg.rotation.x=-1.13*tuck;
-      paw.rotation.x=-leg.rotation.x-2.74*(1-smootherstep(planted,0,.28));
+      paw.rotation.x=-leg.rotation.x-2.74*(1-reachGround*(1-smootherstep(time+depart,z<0?.18:.21,.49)));
     }
     if(dismount){
       // Lift through the last power stroke, keeping the tail behind the rider.
@@ -143,20 +146,25 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     // Move the saddle with the downstroke, leaving navigation and the camera steady.
     const heave=effort*smootherstep(time,TAKEOFF.seat,1.52)*(1-smootherstep(dismount+depart,0,.24));
     root.position.y-=.115*heave*Math.sin(stroke-.62);
-    const fold=(1-spread)*(1-inbound);
+    // Brake against the descent. The wrist trails the shoulder and
+    // the outer span stays open until the feet take the weight.
+    const approach=flight.approach;
+    const flare=smootherstep(approach,.31,.61)-smootherstep(approach,.61,.9);
+    const catchAir=smootherstep(approach,.41,.71)-smootherstep(approach,.71,1);
+    const fold=(1-spread)*smootherstep(approach,.46,.94);
     // Lower the near wing as the rider crosses the shoulder in either direction.
     const bow=smootherstep(time,.15,.48)*(1-smootherstep(time,.62,1.1))
       +.29*smootherstep(dismount,0,.19)*(1-smootherstep(dismount,.2,.49));
     const beat=.062*(1-.78*planted)+.435*effort;
     for(const [index,[arm,wrist,tip]] of arms.entries()){
       const side=index===0?-1:1;
-      arm.rotation.z=side*(beat*Math.sin(stroke)+1.09*fold)-bank*.14;
+      arm.rotation.z=side*(beat*Math.sin(stroke)+1.09*fold+.47*flare)-bank*.14;
       const dip=side===(dismount?-1:-flank)?bow:0;
       arm.rotation.z-=side*.85*dip;
-      arm.rotation.y=side*.86*dip;
-      wrist.rotation.z=side*(beat*.69*Math.sin(stroke-.94)-.09);
-      tip.rotation.z=side*(beat*.41*Math.sin(stroke-1.62)+.16);
-      wrist.rotation.y=side*(-.14*effort*Math.cos(stroke)-.62*fold-.09*planted-.19*effort*Math.max(0,Math.cos(stroke-.4))-.52*Math.max(0,-flight.pitch));
+      arm.rotation.y=side*(.86*dip+.21*flare);
+      wrist.rotation.z=side*(beat*.69*Math.sin(stroke-.94)-.09-.32*catchAir);
+      tip.rotation.z=side*(beat*.41*Math.sin(stroke-1.62)+.16-.18*catchAir);
+      wrist.rotation.y=side*(-.14*effort*Math.cos(stroke)-.62*fold+.31*catchAir-.09*planted-.19*effort*Math.max(0,Math.cos(stroke-.4))-.52*Math.max(0,-flight.pitch));
     }
     // Propagate each change of direction down the tail, including the release.
     let yaw=bank, pitch=flight.pitch;

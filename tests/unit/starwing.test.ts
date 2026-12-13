@@ -239,3 +239,25 @@ it('transfers the downstroke to the seat while the upper body flexes and the tai
   rig.pose(ride,0);
   expect(yaw(3)).toBe(frozen);
 });
+
+it('opens the foreclaws before the hind claws and brakes clear of the deck on approach',async()=>{
+  const root=await loadDragon(),rig=rigStarwing(root,new Mesh(new PlaneGeometry(),new MeshBasicMaterial()));
+  const fore=root.getObjectByName('LForePaw')!,hind=root.getObjectByName('LHindPaw')!;
+  const keys=new Set<string>();
+  for(const side of [-1,1]){
+    const origin=new Vector3(LOOKOUT.x+side*(LOOKOUT.rx-.65),LOOKOUT.y,LOOKOUT.z);
+    const ride=new ValleyFlight(origin,Math.PI,keys,new Vector3());
+    ride.summon();
+    rig.settle(ride,()=>LOOKOUT.y);
+    rig.pose(ride,0);
+    for(let i=1;i<=90;i++){
+      const before=fore.rotation.x;
+      ride.step(1/60,keys,false);
+      rig.pose(ride,1/60);
+      expect(Math.abs(fore.rotation.x-before)).toBeLessThan(.26);
+      if(i===66)expect(fore.rotation.x-hind.rotation.x).toBeGreaterThan(.5);
+      if(i>45&&i%3===0)checkDeckClearance(rig.frame);
+    }
+    expect(hind.rotation.x).toBeCloseTo(0);
+  }
+});
