@@ -1160,14 +1160,17 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   const azimuth=1.09*(1-reveal)*(1-greeting)+lookoutPan*.78;
   const rising=ride.time<FLIGHT.lift;
   const view=ride.viewYaw+azimuth+(rising?0:orbit);
+  // Uncover the ringed planet past the dial. On the way back keep the terrace in sight.
+  const north=THREE.MathUtils.smootherstep(LOOKOUT.z-p.z,-2,38);
+  const horizon=north*(.68+.32*Math.cos(view));
   const back=Math.max(11.28,15.2/camera.aspect)-1.35*(1-reveal)+Math.max(0,ride.pitch)*3.2+1.6*(high+reveal);
   const shoulderLift=Math.sin(azimuth+orbit)**2*2.25+Math.sin(orbit)**2*5.8*greeting;
-  desiredCamera.set(Math.sin(view)*back,2.52+reveal*2.46+tilt+shoulderLift+high*6,Math.cos(view)*back);
+  desiredCamera.set(Math.sin(view)*back,2.52+reveal*2.46+tilt+shoulderLift+high*6-horizon*8,Math.cos(view)*back);
   const base=rising?ride.origin:ride.touchdown;
   const home=!rising&&!ride.landingAt&&!ride.landingOnBridge?valley:undefined;
   walkAim.subVectors(home?.eye??landingEye,base);
   camera.position.lerpVectors(walkAim,desiredCamera,boom).add(p);
-  lookTarget.copy(p);lookTarget.y+=1.23+.41*(1-reveal);
+  lookTarget.copy(p);lookTarget.y+=1.23+.41*(1-reveal)+horizon*2.2;
   if(lookoutPan>.001){
    lookTarget.x+=lookoutPan*3.2*Math.cos(view);
    lookTarget.z-=lookoutPan*3.2*Math.sin(view);
