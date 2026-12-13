@@ -28,8 +28,8 @@ import {createIntroImpactPass} from './intro-impact-pass';
 import {INTRO_TRANSIT} from './intro-timeline';
 import {BASIN_INSET,createWalkingHeight} from './basin-height';
 import {PLACES,SPAWN,stationInRange,beaconCollisionCylinders,terrainHeight,SOLIDS,WORLD_RADIUS,type PlaceId} from './terrain';
-import {stepLocomotion} from './locomotion';
-import {createExplorerAnimationBlend,createExplorerFooting,crossedFootstrike,explorerBone,gaitSpeed,gaitTimeScale,gaitTurnScale,isGait,transferGaitPhase} from './explorer-gait';
+import {LOCOMOTION_CONSTANTS,stepLocomotion} from './locomotion';
+import {airborneStrideRate,createExplorerAnimationBlend,createExplorerFooting,crossedFootstrike,explorerBone,gaitSpeed,gaitTimeScale,gaitTurnScale,isGait,transferGaitPhase} from './explorer-gait';
 import {ValleyFlight,stationApproach,STATION_HEADING,TAKEOFF} from './flight';
 import {rigStarwing} from './starwing';
 import {createRidingPose} from './riding-pose';
@@ -729,8 +729,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  const avatarMaterials=new Map<THREE.Material,{opacity:number;depthWrite:boolean}>();let avatarVisibility=1;
  const previousCameraEye = new THREE.Vector3();
  let cameraReturn = 0;
- const airborneBones:Array<{bone:THREE.Object3D;base:THREE.Quaternion;angle:number}>=[];
- let airbornePose=0;
+ const airborneBones:Array<{bone:THREE.Object3D;base:THREE.Quaternion;angle:number;arm:boolean}>=[];
+ let airbornePose=0,impact=0,landingAge=0;
  const actions:Record<string,THREE.AnimationAction>={};let currentAction='';
  const characterBlend=createExplorerAnimationBlend();
  let spine:THREE.Object3D|undefined, gaze:THREE.Object3D|undefined, lean=0,turnLead=0;
@@ -953,7 +953,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   spine=explorerBone(model,'Spine1');gaze=explorerBone(model,'Head');
   if(spine)torsoBase.copy(spine.quaternion);
   if(gaze)headBase.copy(gaze.quaternion);
-  for(const [name,angle] of [['LeftUpLeg',-.38],['RightUpLeg',-.24],['LeftLeg',.68],['RightLeg',.46],['LeftArm',-.12],['RightArm',-.12]] as const){const bone=explorerBone(model,name);if(bone)airborneBones.push({bone,base:bone.quaternion.clone(),angle});}
+  for(const [name,angle] of [['LeftUpLeg',-.38],['RightUpLeg',-.24],['LeftLeg',.68],['RightLeg',.46],['LeftArm',-.45],['RightArm',-.45]] as const){const bone=explorerBone(model,name);if(bone)airborneBones.push({bone,base:bone.quaternion.clone(),angle,arm:name.endsWith("Arm")});}
   loadDiagnostics?.mark('hero-configured');
   void Promise.all([worldReadyPromise,sharedAssetsReady]).then(async()=>{
     if(disposed||fatal)return;
@@ -1930,7 +1930,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   frameProfiler?.beginFrame();
   try{textureUploads?.flush(4);}catch{reportFatal(options.locale==='zh'?'材质上传失败，可以阅读文字版或重试探索。':'Texture upload failed. Read the text edition or retry exploration.');return;}
   if(debugFrame&&textureUploads)host.dataset.textureUploads=JSON.stringify(textureUploads.snapshot());
-  let moving=false,travelSpeed=0;const running=sprint||keys.has('ShiftLeft')||keys.has('ShiftRight');
+  let moving=false,travelSpeed=0,landed=false;const running=sprint||keys.has('ShiftLeft')||keys.has('ShiftRight');
   const requestedGait=running?'Run':'Walk';
   if(mode==='explore'&&!paused&&!travelling&&!flight){
    let mx=stick.x+(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);
@@ -1954,9 +1954,18 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
     const turn=Math.atan2(dx,dz)+Math.PI-avatarYaw;
     avatarYaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-17*dt));
    }
+   if(!grounded&&motion.grounded){
+    impact=THREE.MathUtils.smoothstep(-velocityY,1.8,LOCOMOTION_CONSTANTS.jumpSpeed);
+    landed=impact>.1;landingAge=0;
+   }
    jumpRequested=false;moving=motion.moving;grounded=motion.grounded;velocityY=motion.verticalVelocity;player.position.set(motion.position.x,motion.position.y,motion.position.z);jumpHeight=Math.max(0,player.position.y-playerGround(player.position.x,player.position.z));
    rememberGround();
-   animateCharacter(moving&&grounded?requestedGait:'Idle');if(model)model.rotation.y=avatarYaw;
+   if(grounded)animateCharacter(moving?requestedGait:'Idle');
+   else if(isGait(currentAction)){
+    const action=actions[currentAction],duration=action.getClip().duration;
+    action.setEffectiveTimeScale(airborneStrideRate(currentAction,action.time/duration,duration));
+   }
+   if(model)model.rotation.y=avatarYaw;
    updateNearest();if(nearest&&stationInRange(nearest,player.position,nearestDistance,6.7))markFound(nearest);
   }else animateCharacter('Idle');
   const gait=moving&&grounded&&isGait(currentAction)?currentAction:undefined;
@@ -1976,6 +1985,10 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    }
   }
   if(flight)ridingPose?.restore();
+  footing?.compress(0);
+  if(!grounded||mode!=='explore'||flight||travelling)impact=0;
+  landingAge+=dt;
+  const cushion=impact*THREE.MathUtils.smootherstep(landingAge,0,.095)*(1-THREE.MathUtils.smootherstep(landingAge,.095,.34));
   if(spine)spine.quaternion.copy(torsoBase);
   if(gaze)gaze.quaternion.copy(headBase);
   for(const pose of airborneBones)pose.bone.quaternion.copy(pose.base);
@@ -1988,28 +2001,41 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    const turn=walking?Math.sin(yaw-avatarYaw):0;
    turnLead=THREE.MathUtils.damp(turnLead,turn,6,dt);
    lean=THREE.MathUtils.damp(lean,walking?Math.min(1,travelSpeed/7):0,walking&&moving?8:5,dt);
-   if(walking){
-    spine.rotateX(.105*lean+.014*Math.sin(elapsed*2.1));
+   if(walking||(!grounded&&!flight&&mode==='explore')){
+    spine.rotateX(.19*cushion+.105*lean+.014*Math.sin(elapsed*2.1));
     spine.rotateZ(-turnLead*lean*.12);
     gaze.rotateY(.36*turnLead);
-    gaze.rotateX(-.079*lean-.012*Math.sin(elapsed*2.1-.4));
+    gaze.rotateX(-.14*cushion-.079*lean-.012*Math.sin(elapsed*2.1-.4));
    }
   }
   const tuck=flight?.dismount?Math.sin(flight.dismount*Math.PI)**2:0;
-  airbornePose=THREE.MathUtils.damp(airbornePose,!grounded?Math.min(1,Math.max(.2,jumpHeight*2)):tuck,12,dt);
-  for(const pose of airborneBones){pose.base.copy(pose.bone.quaternion);pose.bone.rotateX(pose.angle*airbornePose);}
+  const lift=THREE.MathUtils.smoothstep(jumpHeight,0,.52);
+  airbornePose=THREE.MathUtils.damp(airbornePose,!grounded?lift:tuck,velocityY<0?22:12,dt);
+  for(const {bone,base,angle,arm} of airborneBones){
+   base.copy(bone.quaternion);
+   if(arm&&!flight)bone.rotateZ(angle*airbornePose-.21*cushion);
+   else bone.rotateX((arm?-.12:angle)*airbornePose*(isGait(currentAction)?.46:1));
+  }
   const stridePhase=(stride?.time??0)/strideDuration;
   const groundedStopDt=mode==='explore'&&grounded&&!moving&&!travelling&&!flight?dt:undefined;
   const strike=gait?crossedFootstrike(gait,previousPhase,stridePhase):undefined;
   footing?.update(gait,stridePhase,footSurface,groundedStopDt,firstArrivalContact?strike:undefined);
+  if(cushion>0)footing?.compress(cushion*(gait?.075:.135));
   if(!gait||strike!==undefined)firstArrivalContact=false;
-  if(strike!==undefined){
-   const measured=footing?.toe(strike,footstepPoint)??player.position;
-   const {x,z}=measured,side=strike===0?-1:1;
+  // Use the lower boot on impact. The approaching stride can cross its
+  // contact marker a frame later, so do not replay the sound or ripple.
+  if(landed||(strike!==undefined&&(impact<=.1||landingAge>.12))){
+   let contactFoot=strike??0;
+   if(landed&&footing){
+    const left=footing.toe(0,footstepPoint)?.y??Infinity;
+    if((footing.toe(1,footstepPoint)?.y??Infinity)<left)contactFoot=1;
+   }
+   const measured=footing?.toe(contactFoot,footstepPoint)??player.position;
+   const {x,z}=measured,side=contactFoot===0?-1:1;
    const stone=!!valley||(world?.stoneUnderfoot(x,z)??false);
    const water=world?.waterFootfall(measured,elapsed);
    const wet=water!==undefined;
-   audio.step(stone,side*.08,running,wet);
+   audio.step(stone,side*.08,running||landed,wet);
    if(debug)canvas.dataset.footstep=JSON.stringify({sequence:++footsteps,stone,wet,water,x,z,side});
   }
   contact.position.set(player.position.x,playerGround(player.position.x,player.position.z)+(valley?.055:.025),player.position.z);contact.scale.setScalar(1+jumpHeight*.12);

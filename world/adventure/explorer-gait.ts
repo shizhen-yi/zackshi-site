@@ -84,6 +84,13 @@ export function createExplorerAnimationBlend() {
   };
 }
 
+// Slow the current stride toward its next footfall during a running jump.
+export function airborneStrideRate(gait:Gait, phase:number, duration:number) {
+  const [left,right]=gaitProfiles[gait].strikes;
+  const remaining=(phase<left?left:phase<right?right:1+left)-phase;
+  return Math.min(.8,remaining*duration*5);
+}
+
 export function crossedFootstrike(gait: Gait, previous: number, phase: number) {
   for (const side of [0, 1] as const) {
     const strike = gaitProfiles[gait].strikes[side];
@@ -123,7 +130,44 @@ export function createExplorerFooting(model: THREE.Object3D) {
     joint.updateMatrixWorld(true);
   }
 
+  function solve(foot: NonNullable<typeof feet[number]>) {
+    foot.hip.getWorldPosition(first);
+    foot.knee.getWorldPosition(middle);
+    foot.ankle.getWorldPosition(end);
+    foot.ankle.getWorldQuaternion(originalAnkle);
+    goal.addVectors(end, correction);
+    direction.subVectors(goal, first);
+    const distance = direction.length();
+    const upper = first.distanceTo(middle), lower = middle.distanceTo(end);
+    if (distance < .001 || upper < .001 || lower < .001) return;
+    direction.divideScalar(distance);
+    const reach = THREE.MathUtils.clamp(distance, Math.abs(upper - lower) + .001, upper + lower - .001);
+    const along = (upper * upper + reach * reach - lower * lower) / (2 * reach);
+    bend.subVectors(middle, first).addScaledVector(direction, -bend.dot(direction));
+    if (bend.lengthSq() < .000001) return;
+    bend.normalize();
+    nextKnee.copy(first).addScaledVector(direction, along)
+      .addScaledVector(bend, Math.sqrt(Math.max(0, upper * upper - along * along)));
+    goal.copy(first).addScaledVector(direction, reach);
+    aimJoint(foot.hip, first, middle, nextKnee);
+    foot.knee.getWorldPosition(middle);
+    foot.ankle.getWorldPosition(end);
+    aimJoint(foot.knee, middle, end, goal);
+    foot.knee.getWorldQuaternion(parentRotation);
+    foot.ankle.quaternion.copy(parentRotation.invert().multiply(originalAnkle));
+    foot.ankle.updateMatrixWorld(true);
+  }
+
+  const restHeight=model.position.y;
   return {
+    // Lift the ankles relative to the pelvis before lowering the whole rig.
+    // Both feet keep the world positions chosen by the current stride.
+    compress(distance: number) {
+      model.position.y=restHeight-distance;
+      if(distance<=0)return;
+      correction.set(0,distance,0);
+      for(const foot of feet)if(foot)solve(foot);
+    },
     toe(side: 0 | 1, target: THREE.Vector3) { return feet[side]?.toe.getWorldPosition(target); },
     update(gait: Gait | undefined, phase: number, ground: (x: number, z: number) => number, groundedStopDt?: number, firstArrivalStrike?: 0 | 1) {
       const profile = gait ? gaitProfiles[gait] : undefined;
@@ -160,32 +204,9 @@ export function createExplorerFooting(model: THREE.Object3D) {
         // Release it into the authored pose instead of stretching the limb.
         if (correction.lengthSq() > .31 * .31) { foot.planted = false; continue; }
         if (grip <= 0 || correction.lengthSq() < .000004) continue;
-        foot.hip.getWorldPosition(first);
-        foot.knee.getWorldPosition(middle);
-        foot.ankle.getWorldPosition(end);
-        foot.ankle.getWorldQuaternion(originalAnkle);
-        goal.copy(end).addScaledVector(correction, grip);
-        goal.y += stopLift * foot.grip;
-        direction.subVectors(goal, first);
-        const distance = direction.length();
-        const upper = first.distanceTo(middle), lower = middle.distanceTo(end);
-        if (distance < .001 || upper < .001 || lower < .001) continue;
-        direction.divideScalar(distance);
-        const reach = THREE.MathUtils.clamp(distance, Math.abs(upper - lower) + .001, upper + lower - .001);
-        const along = (upper * upper + reach * reach - lower * lower) / (2 * reach);
-        bend.subVectors(middle, first).addScaledVector(direction, -bend.dot(direction));
-        if (bend.lengthSq() < .000001) continue;
-        bend.normalize();
-        nextKnee.copy(first).addScaledVector(direction, along)
-          .addScaledVector(bend, Math.sqrt(Math.max(0, upper * upper - along * along)));
-        goal.copy(first).addScaledVector(direction, reach);
-        aimJoint(foot.hip, first, middle, nextKnee);
-        foot.knee.getWorldPosition(middle);
-        foot.ankle.getWorldPosition(end);
-        aimJoint(foot.knee, middle, end, goal);
-        foot.knee.getWorldQuaternion(parentRotation);
-        foot.ankle.quaternion.copy(parentRotation.invert().multiply(originalAnkle));
-        foot.ankle.updateMatrixWorld(true);
+        correction.multiplyScalar(grip);
+        correction.y += stopLift * foot.grip;
+        solve(foot);
       }
       lastGait = gait;
     },

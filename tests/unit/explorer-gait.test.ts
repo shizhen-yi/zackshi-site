@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {describe, expect, it} from 'vitest';
-import {createExplorerAnimationBlend, createExplorerFooting, crossedFootstrike, gaitTimeScale, gaitTurnScale, transferGaitPhase} from '../../world/adventure/explorer-gait';
+import {airborneStrideRate, createExplorerAnimationBlend, createExplorerFooting, crossedFootstrike, gaitTimeScale, gaitTurnScale, transferGaitPhase} from '../../world/adventure/explorer-gait';
 
 describe('explorer footing', () => {
   it('matches the authored pace to resolved travel and preserves the support phase between gaits', () => {
@@ -29,6 +29,15 @@ describe('explorer footing', () => {
     expect(gaitTurnScale(1)).toBe(1);
   });
 
+  it.each([['Walk',.286],['Run',.408]] as const)('prepares the next %s contact without cycling the legs in midair',(gait,strike)=>{
+    let phase=strike-.18;
+    for(let frame=0;frame<42;frame++){
+      phase+=airborneStrideRate(gait,phase,.8)/.8/60;
+      expect(phase).toBeLessThan(strike);
+    }
+    expect(phase).toBeGreaterThan(strike-.01);
+  });
+
   it('keeps the toe planted while walking and releases it gradually after stopping', () => {
     const body = new THREE.Group();
     const hip = new THREE.Bone(), knee = new THREE.Bone(), ankle = new THREE.Bone(), toe = new THREE.Bone();
@@ -50,6 +59,12 @@ describe('explorer footing', () => {
     arrivalFooting.update('Walk', .286, () => 0, undefined, 0);
     footing.update('Walk', .286, () => 0);
     const planted = footing.toe(0, new THREE.Vector3())!;
+    footing.compress(.135);
+    expect(body.position.y).toBeCloseTo(-.135);
+    expect(footing.toe(0,new THREE.Vector3())!.distanceTo(planted)).toBeLessThan(.001);
+    footing.compress(0);
+    restoreIdle();
+    expect(body.position.y).toBe(0);
     body.position.z = firstStepBody.position.z = -.045;
     footing.update('Walk', .305, () => 0);
     arrivalFooting.update('Walk', .305, () => 0);
