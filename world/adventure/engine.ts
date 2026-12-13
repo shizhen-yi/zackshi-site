@@ -1159,6 +1159,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    const facing=mount!.greeting, turn=avatarYaw-ride.yaw-facing;
    model.rotation.y=ride.dismount?0:(Math.atan2(Math.sin(turn),Math.cos(turn))*(1-face)+facing)*(1-ride.seated);
   }
+  ridingPose?.greet(ride,mount!.eyes);
   // Hold the chosen side until the rider clears the tallest station.
   const shelter=perchPan!==0 ? 1-THREE.MathUtils.smootherstep(ride.time,1.64,3.42) : 0;
   const boom=height+(1-height)*Math.max(greeting,shelter*face)*.68;

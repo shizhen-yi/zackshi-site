@@ -1,5 +1,5 @@
 import {readFileSync} from 'node:fs';
-import {AnimationMixer, Box3, type Group, Mesh, MeshBasicMaterial, PlaneGeometry, SkinnedMesh, Vector3} from 'three';
+import {AnimationMixer, Box3, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SkinnedMesh, Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {expect, it, vi} from 'vitest';
 import {LOOKOUT,LOOKOUT_PILLARS} from '../../world/adventure/navigation';
@@ -24,6 +24,7 @@ const loadDragon=async()=>(await loadRig('starwing')).scene;
 it('keeps a boot on either flank through the real idle clip and restores the walking rig', async()=>{
   const {scene,animations}=await loadRig('explorer');
   scene.scale.setScalar(1.87/new Box3().setFromObject(scene).getSize(new Vector3()).y);
+  const player=new Group();player.add(scene);
   const pose=createRidingPose(scene),mixer=new AnimationMixer(scene);
   const idle=animations.find(clip=>clip.name==='Idle')!;
   mixer.clipAction(idle).play();
@@ -143,6 +144,41 @@ it('banks clear of the lookout at full size while the rider dismounts',async()=>
     }
     expect(ride.seated).toBe(0);
     expect(root.position.x).toBeGreaterThan(15);
+  }
+});
+
+it('meets the visor on slopes and on either side of the lookout without locking the head',async()=>{
+  const rig=rigStarwing(await loadDragon(),new Mesh(new PlaneGeometry(),new MeshBasicMaterial()));
+  const {scene,animations}=await loadRig('explorer');
+  const box=new Box3().setFromObject(scene);
+  scene.scale.setScalar(1.87/box.getSize(new Vector3()).y);
+  scene.position.y=-box.min.y*scene.scale.y;
+  const player=new Group();player.add(scene);
+  const pose=createRidingPose(scene),mixer=new AnimationMixer(scene);
+  mixer.clipAction(animations.find(a=>a.name==='Idle')!).play();
+  const head=scene.getObjectByName('mixamorigHead')!,visor=new Vector3(),target=new Vector3();
+  for(const [side,rise] of [[0,.48],[0,-.48],[-1,0],[1,0]]){
+    const start=new Vector3(LOOKOUT.x+side*4,LOOKOUT.y,LOOKOUT.z+side*3);
+    const ride=new ValleyFlight(start,0,new Set(),side?new Vector3():undefined);
+    ride.summon();
+    rig.settle(ride,()=>start.y+rise);
+    ride.approach=1;
+    player.position.copy(start);player.rotation.y=ride.yaw;
+    scene.rotation.y=rig.greeting;
+    for(let i=0;i<120;i++){
+      mixer.update(1/60);
+      rig.pose(ride,1/60);
+      pose.apply(ride,rig.root.position);
+      const idle=head.quaternion.clone();
+      pose.greet(ride,rig.eyes);
+      head.getWorldPosition(visor);
+      visor.y+=.12;
+      rig.eyes!.getWorldPosition(target);
+      expect(Math.abs(target.y-visor.y)).toBeLessThan(.34);
+      expect(head.getWorldDirection(new Vector3()).angleTo(target.sub(visor))).toBeLessThan(.17);
+      pose.restore();
+      expect(head.quaternion.equals(idle)).toBe(true);
+    }
   }
 });
 

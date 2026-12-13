@@ -53,7 +53,10 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     if(away>=1.55)this.hide();
     else this.pose(leaving,dt,away);
    },
-   get greeting(){return -turnToRider/facing;},
+   // Turn toward the snout on either side of the terrace. The idle
+   // stance leaves the face slightly ahead of the shoulder.
+   get greeting(){return Math.atan2(-perch.x,-perch.z)+.48;},
+   eyes:lids,
    // Sample once per summon. Each ankle follows its own patch of ground.
    settle({origin,yaw,fromLookout}:ValleyFlight,ground:(x:number,z:number)=>number){
     // On the lookout the rider launches south. Settle on the inward
@@ -188,10 +191,13 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
       bone.rotation.x=.092*(1-.8*perched)*Math.cos(phase*.87-i*.87)+pitch*.13;
       bone.rotation.y=.113*Math.sin(phase*.65-i*.74)+yaw*.31;
     }
+    // Meet the visor on a slope. Share the bend along the neck and
+    // release it before the forefeet leave the stone.
+    const meet=planted*(.025-.31*floor);
     neck.rotation.y=bank*.59+.064*Math.sin(phase*.7)+.06*beside;
-    neck.rotation.x=.04*Math.cos(phase-.1)+.085*effort-.24*beside+.045*planted*Math.sin(phase*.63);
-    head.rotation.z=-bank*.68;
-    head.rotation.x=-.057*Math.sin(phase-.99)-flight.pitch*.56-.19*beside-.026*planted*Math.sin(phase*.63-.45);
+    neck.rotation.x=.04*Math.cos(phase-.1)+.085*effort-.24*beside+meet+.045*planted*Math.sin(phase*.63);
+    head.rotation.z=-bank*.68+.095*planted*Math.sin(phase*.56-.8);
+    head.rotation.x=-.057*Math.sin(phase-.99)-flight.pitch*.56-.19*beside+meet*.82-.026*planted*Math.sin(phase*.63-.45);
     jaw.rotation.x=-.024-.05*effort-.057*planted*(.5+.5*Math.sin(phase*1.4));
   }};
 }

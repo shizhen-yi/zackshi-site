@@ -34,6 +34,8 @@ export function createRidingPose(model:THREE.Object3D){
     add(side+'Hand',-s*.12);
   }
 
+  const sight=new THREE.Vector3(), forward=new THREE.Vector3(0,0,1);
+  const glance=new THREE.Quaternion();
   const rest=model.position.clone();
   let applied=false;
   return {
@@ -76,6 +78,20 @@ export function createRidingPose(model:THREE.Object3D){
       head?.rotateY(turn*.54);
       head?.rotateZ(turn*.64);
       applied=true;
+    },
+    // Aim from the visor in head space, after the body has turned.
+    // The next mixer update restores the idle pose, so this never accumulates.
+    greet(ride:ValleyFlight,eyes?:THREE.Object3D){
+      const {smootherstep}=THREE.MathUtils;
+      const weight=smootherstep(ride.approach,.58,.98)*(1-smootherstep(ride.time,0,.3));
+      if(!head||!eyes||!weight)return;
+      eyes.getWorldPosition(sight);
+      sight.y-=.12; // The visor sits above the head pivot.
+      head.worldToLocal(sight).normalize();
+      glance.setFromUnitVectors(forward,sight);
+      // Keep some of the authored head motion and limit the turn on approach.
+      const angle=forward.angleTo(sight);
+      head.quaternion.slerp(glance.premultiply(head.quaternion),weight*Math.min(.8,.48/Math.max(angle,.001)));
     },
     restore(){
       if(!applied)return;
