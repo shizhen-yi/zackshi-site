@@ -26,6 +26,44 @@ test('every wildlife vertex has a matching colour and normal before instanced dr
   });
 });
 
+test('only nearby fish part, then settle back without snapping across a passing foot', () => {
+  const calm = createSpringFish({value: 0}, [], () => -1);
+  const disturbed = createSpringFish({value: 0}, [], () => -1);
+  const [reference, distant] = calm.root.children as THREE.InstancedMesh[];
+  const [pool, other] = disturbed.root.children as THREE.InstancedMesh[];
+  const spring = CANOPY_SPRINGS[0];
+  const visitor = pool.position.clone();
+  visitor.y+=80;
+  calm.update(.01);
+  disturbed.update(.01,visitor);
+  expect(pool.instanceMatrix.array).toEqual(reference.instanceMatrix.array);
+  let previous = pose(pool, 0);
+  for (let frame=1;frame<=60;frame++) {
+    const time=frame/60;
+    calm.update(time);
+    const target=pose(reference,0);
+    visitor.copy(target).add(pool.position);
+    visitor.x+=1.5-frame*.05;
+    disturbed.update(time,visitor);
+    const fish=pose(pool,0);
+    if (frame===20) {
+      expect(fish.x).toBeLessThan(target.x-.1);
+      expect(fish.y).toBeLessThan(target.y);
+      expect(pose(pool,9)).toEqual(pose(reference,9));
+    }
+    expect(fish.distanceTo(previous)).toBeLessThan(.065);
+    expect(Math.hypot(fish.x/spring.rx,fish.z/spring.rz)).toBeLessThanOrEqual(.641);
+    previous=fish;
+  }
+  expect(other.instanceMatrix.array).toEqual(distant.instanceMatrix.array);
+  const frozen=pool.instanceMatrix.array.slice();
+  disturbed.update(1,visitor);
+  expect(pool.instanceMatrix.array).toEqual(frozen);
+  for(let i=61;i<=120;i++)disturbed.update(i/60);
+  calm.update(2);
+  expect(pose(pool,0).distanceTo(pose(reference,0))).toBeLessThan(.001);
+});
+
 test('a close walker changes only the local low flock, after the landing', () => {
   const group = new THREE.Group(), reference = new THREE.Group();
   const update = buildRiverSwifts(group, {value: 0});

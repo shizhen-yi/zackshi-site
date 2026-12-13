@@ -111,6 +111,7 @@ export function createSpringFish(
   const pose = new THREE.Object3D();
   const pale = new THREE.Color('#dfebbd'), red = new THREE.Color('#eb9671');
   const count = 12;
+  const avoidanceRadius=2.45, softRadius=.32;
   const schools = CANOPY_SPRINGS.map(spring => {
     const school = new THREE.InstancedMesh(geometry,material,count);
     school.position.set(spring.x,spring.level,spring.z);
@@ -120,41 +121,41 @@ export function createSpringFish(
     shoals.add(school);
     return school;
   });
-  const headings = CANOPY_SPRINGS.map(()=>Array.from({length:count},()=>({x:0,z:0,yaw:0})));
-  let lastTime = 0;
+  const headings = CANOPY_SPRINGS.map(()=>Array.from({length:count},()=>({x:0,z:0,yaw:0,avoidX:0,avoidZ:0})));
+  let lastTime: number|undefined;
   function update(time: number, player?: THREE.Vector3) {
-    const turnBlend = 1-Math.exp(-13*Math.min(.08,Math.max(0,time-lastTime)));
+    const initial=lastTime===undefined;
+    const dt=THREE.MathUtils.clamp(time-(lastTime??time),0,.08);
+    const turnBlend = 1-Math.exp(-13*dt);
     lastTime = time;
     for(const [index,school] of schools.entries()){
       const spring = CANOPY_SPRINGS[index];
-      const distance = player?Math.hypot(player.x-spring.x,player.z-spring.z):Infinity;
-      const evade = 1-THREE.MathUtils.smoothstep(distance,1.1,3.2);
+      const near=player && Math.hypot(player.x-spring.x,player.z-spring.z)<Math.max(spring.rx,spring.rz)+avoidanceRadius;
       for(let i=0;i<count;i++){
         const phase = time*(.60+index*.052)+i*.34+index*2.2+.07*Math.sin(time*.96+i*1.6);
         const r = .28+.18*i/(count-1)+.043*Math.sin(time*.87+i*1.7);
         let x = Math.cos(phase)*spring.rx*r, z = Math.sin(phase)*spring.rz*r;
-        // The shoal subtly parts around an approaching explorer before the
-        // stronger depth response below. Keeping this in the same ellipse
-        // prevents fish from crossing the rendered bank shelves.
-        if (player && distance < 4.8) {
-          const awayX=x+spring.x-player.x, awayZ=z+spring.z-player.z;
-          const away=Math.hypot(awayX,awayZ);
-          if (away>.001) {
-            const parting=(1-THREE.MathUtils.smoothstep(distance,1.1,4.8))*.24;
-            x+=awayX/away*parting;
-            z+=awayZ/away*parting;
-          }
-        }
+        // Ease each fish away from the visitor. Soften the direction under
+        // a foot so crossing the centre of a fish cannot flip its offset.
+        const heading=headings[index][i];
+        const awayX=near?x+spring.x-player.x:0,awayZ=near?z+spring.z-player.z:0;
+        const range=near?Math.hypot(awayX,awayZ,player.y-spring.level):Infinity;
+        const evade=1-THREE.MathUtils.smoothstep(range,.55,2.15);
+        const part=.24*(1-THREE.MathUtils.smoothstep(range,.45,avoidanceRadius))/Math.max(range,softRadius);
+        heading.avoidX+=(awayX*part-heading.avoidX)*turnBlend;
+        heading.avoidZ+=(awayZ*part-heading.avoidZ)*turnBlend;
+        x+=heading.avoidX;z+=heading.avoidZ;
         let pushX = 0, pushZ = 0, alarm = 0;
         for(const ripple of ripples){
           if(ripple.w<=0 || time-ripple.z>2.6)continue;
           const dx=x+spring.x-ripple.x,dz=z+spring.z-ripple.y;
           const distance=Math.hypot(dx,dz);
-          if(distance>2.85 || distance<.02)continue;
+          if(distance>2.85)continue;
           const since=time-ripple.z-distance*.115;
           const response=ripple.w*THREE.MathUtils.smoothstep(since,0,.23)*
             (1-THREE.MathUtils.smoothstep(since,.62,2.14))*(1-THREE.MathUtils.smoothstep(distance,1.5,2.85));
-          pushX+=dx/distance*response;pushZ+=dz/distance*response;
+          const push=response/Math.max(distance,softRadius);
+          pushX+=dx*push;pushZ+=dz*push;
           alarm=Math.max(alarm,response);
         }
         if(livingSignal?.active.value){
@@ -162,9 +163,9 @@ export function createSpringFish(
             if(pulse.z<0)continue;
             const dx=x+spring.x-pulse.x,dz=z+spring.z-pulse.y;
             const distance=Math.hypot(dx,dz);
-            if(distance<.02)continue;
             const response=livingCrest(distance,pulse.z,.085)*.57;
-            pushX+=dx/distance*response;pushZ+=dz/distance*response;
+            const push=response/Math.max(distance,softRadius);
+            pushX+=dx*push;pushZ+=dz*push;
             alarm=Math.max(alarm,response);
           }
         }
@@ -180,9 +181,8 @@ export function createSpringFish(
           bed=spring.level-groundHeight(spring.x+x,spring.z+z);
         }
         const depth=Math.max(.071,Math.min(.091+.010*Math.sin(phase*2+i)+evade*.025+alarm*.032,bed-.059));
-        const heading=headings[index][i];
         const dx=x-heading.x,dz=z-heading.z;
-        if(!turnBlend)heading.yaw=Math.atan2(-spring.rx*Math.sin(phase),spring.rz*Math.cos(phase));
+        if(initial)heading.yaw=Math.atan2(-spring.rx*Math.sin(phase),spring.rz*Math.cos(phase));
         else if(dx*dx+dz*dz>1e-7){
           const error=Math.atan2(dx,dz)-heading.yaw;
           heading.yaw+=Math.atan2(Math.sin(error),Math.cos(error))*turnBlend;
