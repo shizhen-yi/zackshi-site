@@ -783,7 +783,7 @@ export function buildEnvironment(scene: THREE.Scene,onProgress?:(value:number)=>
     const installedBiome = biome;
     if (!installedBiome) return;
     await runDetailStages([
-      () => { dressing = buildFieldDressing(root, {grass}, dressingRoot); },
+      () => { dressing = buildFieldDressing(root, {grass,surfaceHeight}, dressingRoot); },
       ...installedBiome.stages,
       () => { colliders.push(...installedBiome.colliders); },
       () => { makePathLights(root); makeRuins(root); },

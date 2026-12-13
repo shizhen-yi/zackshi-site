@@ -48,3 +48,21 @@ describe('field dressing LOD integration', () => {
     expect(parent.children).toHaveLength(0);
   });
 });
+
+it('beds trail chips against the rendered slope, including steep banks', () => {
+  const root = new THREE.Group();
+  const surfaceHeight = (x:number,z:number) => 1.3*x-.6*z;
+  const field = buildFieldDressing(new THREE.Group(), {surfaceHeight,bladeCount:80,seedheadCount:1}, root);
+  const chips = root.children.find(mesh => mesh instanceof THREE.InstancedMesh &&
+    mesh.geometry.type === 'IcosahedronGeometry') as THREE.InstancedMesh;
+  expect(chips.count).toBeGreaterThan(0);
+  const matrix=new THREE.Matrix4(),center=new THREE.Vector3(),axis=new THREE.Vector3();
+  const normal=new THREE.Vector3(-1.3,1,.6).normalize();
+  for(let i=0;i<chips.count;i++){
+    chips.getMatrixAt(i,matrix);
+    center.setFromMatrixPosition(matrix);
+    expect(surfaceHeight(center.x,center.z)-center.y).toBeCloseTo(.004,4);
+    expect(axis.setFromMatrixColumn(matrix,1).normalize().dot(normal)).toBeGreaterThan(.95);
+  }
+  field.dispose();
+});

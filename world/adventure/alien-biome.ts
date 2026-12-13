@@ -986,7 +986,7 @@ export function buildAlienBiome(
     () => root.add(ferns.root),
     ...ferns.stages,
     () => root.add(buildForestLight(height,clock)),
-    () => root.add(buildSpringCascade(height,clock,forest)),
+    () => root.add(buildSpringCascade(height,clock,forest,parent.userData.stoneMap)),
     () => {
       const fungi = buildVeilFungi(height,clock,livingSignal);
       biomeColliders.push(...fungi.colliders);

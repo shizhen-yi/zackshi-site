@@ -9,15 +9,20 @@ const source = [
 
 type HeightAt = (x: number, z: number) => number;
 
-export function buildSpringCascade(height: HeightAt, clock: {value: number}, forest: RainforestSurfaces) {
+export function buildSpringCascade(height: HeightAt, clock: {value: number}, forest: RainforestSurfaces, stoneMap?: THREE.Texture) {
   const root = new THREE.Group();
   root.name = 'ArrivalSpringCascade';
   const course = new THREE.CatmullRomCurve3(source.map(([x,z]) => new THREE.Vector3(x,0,z)));
   const length = course.getLength();
   const rows = 56, columns = 8;
   const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
-  const rockMaterial = weatherForestRock(new THREE.MeshStandardMaterial({roughness:.92}),forest);
+  const rockMaterial = weatherForestRock(new THREE.MeshStandardMaterial({roughness:.92,map:stoneMap??null}),forest);
   const rock = new THREE.IcosahedronGeometry(1,2);
+  // Share the basin's scan. Its repeat spans the entire terrain.
+  if(stoneMap){
+    const uv=rock.getAttribute('uv');
+    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/stoneMap.repeat.x,uv.getY(i)/stoneMap.repeat.y);
+  }
   const shape = rock.getAttribute('position');
   for (let i=0;i<shape.count;i++) {
     const x=shape.getX(i), y=shape.getY(i), z=shape.getZ(i);
@@ -25,12 +30,18 @@ export function buildSpringCascade(height: HeightAt, clock: {value: number}, for
     shape.setXYZ(i,x*fault,y*fault,z*fault);
   }
   rock.computeVertexNormals();
+  // Soften the facets on the water-worn stones without adding triangles.
+  const normals=rock.getAttribute('normal'), n=new THREE.Vector3(), radial=new THREE.Vector3();
+  for(let i=0;i<shape.count;i++){
+    n.fromBufferAttribute(normals,i).lerp(radial.fromBufferAttribute(shape,i).normalize(),.76).normalize();
+    normals.setXYZ(i,n.x,n.y,n.z);
+  }
   const banks = new THREE.InstancedMesh(rock,rockMaterial,22);
   banks.name = 'MossyCascadeBanks';
   banks.receiveShadow = banks.castShadow = true;
   const pose = new THREE.Object3D();
   const stone = new THREE.Color();
-  const dark = new THREE.Color('#5f7562'), light = new THREE.Color('#aaa08b');
+  const dark = new THREE.Color('#8c9d95'), light = new THREE.Color('#c1bda9');
 
   function width(t: number) {
     return .42+.26*t+.11*Math.sin(t*22)+.16*THREE.MathUtils.smoothstep(t,.72,1);
@@ -86,17 +97,33 @@ export function buildSpringCascade(height: HeightAt, clock: {value: number}, for
         varying vec2 vCascade;
         uniform float uCascadeTime;
         uniform float uCascadeLength;
+        float streamGrain(vec2 p){
+          vec2 cell=floor(p), f=fract(p);
+          f=f*f*(3.-2.*f);
+          vec4 h=fract((cell.x+cell.y*113.+vec4(0.,1.,113.,114.))*.1031);
+          h*=h+33.33;
+          h=fract(h*(h+h));
+          return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
+        }
       `).replace('#include <color_fragment>',`#include <color_fragment>
         float t=vCascade.y, across=vCascade.x*2.-1.;
         float lip=smoothstep(.0,.09,t)*(1.-smoothstep(.88,1.,t));
-        float flow=t*uCascadeLength-uCascadeTime*2.4;
-        float jets=.5+.5*sin(across*23.+sin(flow*2.6+across*10.)*.62);
-        float folds=pow(.5+.5*sin(flow*11.+sin(across*13.)*1.9),2.);
-        float flecks=pow(.5+.5*cos(flow*25.+across*71.),8.);
-        float foam=smoothstep(.26,.95,jets*(.43+.46*folds)+flecks*.23);
-        float shore=1.-smoothstep(.57,.95,abs(across+.10*sin(t*65.)));
-        diffuseColor.rgb=mix(vec3(.063,.33,.287),vec3(1.08,1.37,1.25),foam);
-        diffuseColor.a=lip*shore*(.55+.38*foam);
+        // Stretch the current on the slope, then break it into slower,
+        // wider eddies where the channel meets the level spring.
+        float pool=smoothstep(.68,.86,t);
+        float shift=uCascadeTime*1.85;
+        float along=t*uCascadeLength+.85*pool;
+        vec2 p=vec2(across*3.8,along-shift);
+        float bend=streamGrain(p+vec2(0.,shift*.41))-.5;
+        vec2 lane=vec2(across+bend*.24,along-shift);
+        float streak=streamGrain(lane*vec2(10.,1.9));
+        float spray=streamGrain(vec2(lane.x*32.,(along-shift*.72)*8.));
+        float impact=pool*(1.-smoothstep(.82,.98,t));
+        float foam=smoothstep(.53,.89,mix(streak,spray,.42+.26*pool)+.14*impact);
+        float shore=1.-smoothstep(.52,.98,abs(across+.17*bend));
+        vec3 current=mix(vec3(.022,.133,.121),vec3(.18,.45,.38),streak);
+        diffuseColor.rgb=mix(current,vec3(.80,.99,.92),foam);
+        diffuseColor.a=lip*shore*(.53+.41*foam-.19*pool);
       `);
   };
   liquid.customProgramCacheKey = () => 'spring-cascade-flow';

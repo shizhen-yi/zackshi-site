@@ -15,6 +15,7 @@ type Options = {
   seed?: number;
   bladeCount?: number;
   seedheadCount?: number;
+  surfaceHeight?: (x:number,z:number)=>number;
   grass?: PreparedGrass;
 };
 
@@ -431,9 +432,11 @@ export function buildFieldDressing(parent: THREE.Object3D, options: Options = {}
     chipPositions.setXYZ(i,x*fracture,y*(.72+.2*Math.sin(z*58)),z*fracture);
   }
   pebbleGeometry.computeVertexNormals();
-  const pebbleMaterial = new THREE.MeshStandardMaterial({color: '#68716e', roughness: 1, metalness: 0,envMapIntensity:.3});
+  const pebbleMaterial = new THREE.MeshStandardMaterial({color: '#919784', roughness: 1, metalness: 0,envMapIntensity:.3});
   const pebbles = new THREE.InstancedMesh(pebbleGeometry, pebbleMaterial, 420);
   const chipColor=new THREE.Color();
+  const sample=options.surfaceHeight??terrainHeight;
+  const up=new THREE.Vector3(0,1,0), normal=new THREE.Vector3(), tilt=new THREE.Quaternion();
   let pebbleIndex = 0;
   let authoredAnchorIndex = 0, authoredAnchorPlaced = 0, authoredAnchorAttempts = 0;
   const chipsPerAnchor = 8, maxAttemptsPerAnchor = 20;
@@ -461,8 +464,12 @@ export function buildFieldDressing(parent: THREE.Object3D, options: Options = {}
     // Chips live beside the walkable core, not in a second regimented line
     // down its centre or across the whole field.
     if (nearLandmark(x, z) || structureWeight <= 0 || (structureWeight < 1 && debrisRandom() > structureWeight) || edgeDistance < .72 || edgeDistance > 2.6 || Math.hypot(x, z) > 42) continue;
-    dummy.position.set(x, ground(x, z) + .015, z);
-    dummy.rotation.set(random() * 1.4, random() * Math.PI * 2, random() * 1.4);
+    // Set the broad face against the bank, with the lower half in the soil.
+    const y=sample(x,z);
+    normal.set(y-sample(x+.1,z),.1,y-sample(x,z+.1)).normalize();
+    dummy.position.set(x,y-.004,z);
+    dummy.rotation.set((random()-.5)*.42, random()*Math.PI*2, (random()-.5)*.42, 'YXZ');
+    dummy.quaternion.premultiply(tilt.setFromUnitVectors(up,normal));
     const size = pebbleIndex % 5 === 0 ? .72 + random() * 1.1 : .2 + random() * .62;
     dummy.scale.set(size * (.8 + random() * .9), size * (.25 + random() * .45), size*(.5+random()*.7));
     dummy.updateMatrix();
