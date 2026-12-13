@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {skyGardenDawnStart} from './sky-garden-dawn';
 
 type Crag = {
+  flowering?: boolean;
   x: number; y: number; z: number; width: number; depth: number; drop: number; seed: number; spring?: 1 | 2 | 4;
 };
 export const crags: readonly Crag[] = [
@@ -18,7 +19,7 @@ export const crags: readonly Crag[] = [
   {x:65,y:50,z:-96,width:12.1,depth:8.6,drop:30.6,seed:15.8},
   {x:-78,y:71,z:-194,width:18.2,depth:13.2,drop:32.4,seed:17.3,spring:1},
   {x:-11,y:94,z:-221,width:12.5,depth:10.8,drop:28.7,seed:18.8,spring:1},
-  {x:34,y:98,z:-249,width:16.8,depth:10.3,drop:35.1,seed:20.3},
+  {x:34,y:98,z:-249,width:16.8,depth:10.3,drop:35.1,seed:20.3,flowering:true},
   {x:105,y:81,z:-209,width:15.6,depth:10.1,drop:30.6,seed:22.4,spring:1},
 ];
 export function dawnOnShelf(x: number, z: number) {
@@ -110,6 +111,7 @@ function addCrag(surface: Surface, water: Surface, crag: Crag, index: number, ro
   // Keep the cliff face clear below each spring.
   const rim=start+rimLayer*stride+divisions/4, outlet=index<2 ? 3 : 2;
   if(roots){
+    if(crag.flowering)addFlowerTree(roots,crag);
     for(let offset=-divisions/4;offset<=divisions/4;offset++){
       if((crag.spring && Math.abs(offset+outlet)<=crag.spring/2) ||
          (index<2 && Math.abs(offset-3)<=1))continue;
@@ -243,7 +245,7 @@ export function plantSkyGrove(cliffs:THREE.BufferGeometry, trees:THREE.Instanced
       const size=hero
         ? Math.min(crag.width*.58,5.6+1.84*Math.sin(i*7.9+crag.seed))
         : Math.min(crag.width*.28,(fringe ? 2.24 : 3.27)+1.10*Math.sin(a*3.7));
-      plant(base,size,a,hero);
+      plant(base,crag.flowering&&hero?size*.48:size,a,hero);
     }
     start+=stride*strata.length;
   }
@@ -286,6 +288,70 @@ function addRoot(roots: Surface, rock: Surface, at: number, length: number, phas
     roots.push(u+dir,v-.96*span,w+.46*span,color,phase,t+.12,rock.dawn[at]);
     const a=base+(row%2?1:2), b=base+(row%2?2:1);
     roots.indices.push(base,a,b,b,a,base+3);
+  }
+}
+
+// A single wind-trained crown on the last shelf. Bark stays rigid, while
+// the blossom tips inherit the existing hanging roots' breeze and draw call.
+function addFlowerTree(batch:Surface, shelf:Crag) {
+  const base=new THREE.Vector3(shelf.x,shelf.y+.2*shelf.drop,shelf.z);
+  const dawn=dawnOnShelf(base.x,base.z), tint=new THREE.Color();
+  const bark=new THREE.Color('#49303c'), heart=new THREE.Color('#a45739');
+  const copper=new THREE.Color('#db421e'), gold=new THREE.Color('#ffb84b');
+  const point=new THREE.Vector3();
+  function branch(path:number[][],width:number) {
+    const curve=new THREE.CatmullRomCurve3(path.map(([x,y,z])=>new THREE.Vector3(x,y,z).add(base)));
+    const steps=path.length*2, frames=curve.computeFrenetFrames(steps,false);
+    const start=batch.positions.length/3;
+    for(let i=0;i<=steps;i++){
+      const t=i/steps, centre=curve.getPointAt(t);
+      for(let j=0;j<=7;j++){
+        const a=j*Math.PI*2/7+t, grain=Math.cos(3*a-t);
+        const r=width*(1-.94*t**.7)*(1+.19*grain);
+        point.copy(centre).addScaledVector(frames.normals[i],r*Math.cos(a)).addScaledVector(frames.binormals[i],r*Math.sin(a));
+        batch.push(point.x,point.y,point.z,tint.copy(bark).lerp(heart,.46+.4*grain),0,0,dawn);
+      }
+      if(i)batch.connect(start+8*(i-1),start+8*i,8);
+    }
+  }
+  branch([[0,-2,0],[-1,3,0],[2,7,1],[3,11,0],[10,16,-1],[14,20,0]],3.2);
+  for(const [n,[x,y,z,size]] of [
+    [-10,10,1,6],[-5,14,-2,7],[2,17,2,6],[10,20,-1,8],[19,18,0,6],[14,13,3,7],[7,10,5,4],
+  ].entries()){
+    const high=y>15;
+    branch([high?[3,10,0]:[1,6,.7],[x*.62,y-5,z*.6],[x-1,y-2,z],[x,y,z]],high?1.1:.92);
+    // Layer broken fans of blossom along the limbs, with long trailing edges.
+    const radii=[.01,.34,.55,.08];
+    for(let k=0;k<9;k++){
+      const phase=n*9+k, a=k*2.4, reach=size*Math.sqrt(k/9);
+      const cx=base.x+x+Math.cos(a)*reach, cz=base.z+z+Math.sin(a)*reach;
+      const cy=base.y+y+.86*Math.sin(phase*4)-k*.24;
+      const start=batch.positions.length/3;
+      for(let row=0;row<4;row++){
+        for(let j=0;j<=12;j++){
+          const angle=j*Math.PI/6+phase, fray=.5+.5*Math.cos(5*angle+phase);
+          const r=size*radii[row]*(.73+.46*fray);
+          const trail=row===2&&fray>.82?.5+.5*Math.sin(a+angle):0;
+          tint.copy(copper).lerp(gold,(.28+.67*fray)*(1-row*.32)).multiplyScalar(1.48-.34*row);
+          batch.push(cx+Math.cos(angle)*r,cy+size*(.22-.13*row)-trail,cz+Math.sin(angle)*r,tint,phase,.17+trail*.29,dawn);
+        }
+        if(row)batch.connect(start+(row-1)*13,start+row*13,13);
+      }
+      // Grow narrow tassels from the actual rim, sharing its wind phase
+      // at the stem. A few longer strands break up the underside.
+      for(let j=0;j<12;j++){
+        const rim=start+26+j, angle=j*Math.PI/6+phase;
+        const length=.68+.54*Math.cos(angle*7)+3.9*Math.max(0,Math.sin(angle*3+phase))**12;
+        const sway=batch.uv[2*rim+1], tip=batch.positions.length/3;
+        point.fromArray(batch.positions,3*rim);
+        for(const side of [-1,1]){
+          tint.copy(copper).lerp(gold,.44+.4*Math.cos(angle*4+side)).multiplyScalar(1.75);
+          batch.push(point.x+.47*Math.cos(angle)+side*.24,point.y-.28*length,point.z+.48*Math.sin(angle)-side*.17,tint,phase,sway+.08,dawn);
+        }
+        batch.push(point.x+.85*Math.cos(angle)+.43,point.y-length,point.z+.86*Math.sin(angle),gold,phase,sway+.14*length,dawn);
+        batch.indices.push(rim,tip,tip+1,tip+1,tip,tip+2);
+      }
+    }
   }
 }
 
