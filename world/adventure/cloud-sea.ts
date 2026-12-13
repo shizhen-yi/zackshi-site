@@ -96,13 +96,20 @@ export function createCloudSea(mountainHeight?:(x:number,z:number)=>number){
         vec3 light=mix(vec3(.87,.97,1.04),vec3(1.4,1.07,.73),west);
         vec3 color=mix(low,light,.16*h+.76*crest);
         color=mix(color,vec3(.028,.083,.145)+color*vec3(.095,.26,.42),shadow);
-        color=mix(color,vec3(.3,.63,.86),smoothstep(205.,560.,radius)*.85);
+
         float dusk=smoothstep(54.,68.,cameraPosition.y);
-        vec3 view=normalize(point-cameraPosition);
-        float rim=smoothstep(-.56,.88,view.z);
+        // The rider can cross the inner rim. Measure air from the eye,
+        // so distant folds lose contrast from either side of the lookout.
+        vec3 ray=point-cameraPosition;
+        vec3 view=normalize(ray);
+        float haze=smoothstep(62.,395.,length(ray));
+        float sunward=smoothstep(-.16,.75,dot(view.xz,normalize(sun.xz)));
+        float rim=max(smoothstep(-.56,.88,view.z),.82*sunward);
         vec3 shadeColor=vec3(.26,.35,.59);
         vec3 edgeLight=mix(vec3(.62,.74,.98),vec3(1.36,.82,.49),rim);
         color*=mix(vec3(1.),mix(shadeColor,edgeLight,.14+.86*crest),dusk);
+        vec3 horizon=mix(vec3(.36,.54,.82),vec3(1.14,.71,.51),rim);
+        color=mix(color,horizon,haze*(.52+.12*dusk));
         gl_FragColor=vec4(color,cover*air*(1.-smoothstep(490.,622.,radius)));
       }`
   });
