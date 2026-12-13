@@ -67,6 +67,8 @@ export class ValleyFlight {
   yaw:number;
   orbit=0;
   tilt=0;
+  zoom=0;
+  chase=0;
   turning=false;
   private overlook?:Vector3;
   get fromLookout(){return !!this.home;}
@@ -95,6 +97,7 @@ export class ValleyFlight {
   mount(guided=false) {
     if(!this.waiting||this.approach<1)return false;
     this.guide=guided?(this.home?'station':'lookout'):undefined;
+    this.zoom=0;
     this.waiting=false;
     return true;
   }
@@ -232,6 +235,10 @@ export class ValleyFlight {
     const target=this.touchdown;
     if(this.recall&&!this.returning&&t>=lift)this.returning=this.planReturn(target);
     const home=this.returning;
+    // Frame the dial before the landing prompt. Restore the chosen zoom
+    // on the far side and pull back for every approach to the ground.
+    const zoom=t<lift||home||!this.zoom?0:this.zoom*smootherstep(this.bridgeDistance,LOOKOUT.range,LOOKOUT.range*2.2);
+    this.chase=damp(this.chase,zoom,4.8,dt);
     let turn=0, climb=0, boost=false;
     if(home){
       const age=t-home.time-home.bend;

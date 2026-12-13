@@ -767,6 +767,8 @@ test("Starwing summon can be cancelled before mounting and the next flight opens
   await expect(summon).toContainText("Mount and fly", {timeout: 30_000});
   await inspectPerchedStarwing(page);
   await page.keyboard.press("f");
+  await expect(canvas).toHaveAccessibleDescription(/Scroll Zoom/);
+  await expect(canvas).not.toHaveAccessibleDescription(/Q scan/i);
   const course=panel.locator(".adv-compass");
   await expect(course).toContainText("THE DUALITY STATION",{timeout:25_000});
   await course.click();
@@ -777,6 +779,14 @@ test("Starwing summon can be cancelled before mounting and the next flight opens
   await expect(canvas).toHaveAttribute("data-paused","false");
   await expect(panel).toHaveAttribute("data-phase","flying",{timeout:15_000});
   await expect.poll(async()=>Number(await canvas.getAttribute("data-camera-fov"))).toBeGreaterThan(58);
+  const distance=async()=>Number(await canvas.getAttribute('data-camera-distance'));
+  await expect.poll(distance).toBeGreaterThan(9);
+  await canvas.hover({position:{x:100,y:150}});
+  await page.mouse.wheel(0,-900);
+  await expect.poll(distance).toBeLessThan(4.5);
+  await expect(canvas).toHaveAttribute('data-avatar-visibility','1.000');
+  await page.mouse.wheel(0,900);
+  await expect.poll(distance).toBeGreaterThan(9);
 });
 
 test("Starwing loads on request, pauses in flight, and lands without discovering a station", async ({page}) => {

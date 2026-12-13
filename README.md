@@ -33,6 +33,8 @@
 - **Q 飞往双瀑**　星翎会自行转向、爬升，带你飞越林冠。途中拖动鼠标可以环顾。按任一方向键或 W、A、S、D 可随时改为自由飞行。到达观景台上方后由你接手，按 **E** 降落，也可以继续飞。飞过观景台后，如果剩余时间超过 10 秒，可按 **Q** 或点击「飞回双瀑」折返，再按 **E** 降落。折返沿用本次飞行的剩余时间。
 - **F 自由起飞**　沿当前朝向出发。用 **A / D** 转向、**W / S** 升降、**Shift** 加速。若从初始位置面向北方起飞，按住 **W + Shift** 即可飞到双瀑。
 
+离地后，滚轮向前推到骑手肩后，向后拉回全景。拖动环顾时，镜头会让开龙翼。靠近双瀑观景台，镜头自动拉远，方便你看清落点。飞过观景台后会恢复原来的距离。
+
 飞行中按 **F** 可以提前返航。星翎会侧倾转向，沿弧线接入返程航线，再滑翔到出发点。靠近谷边时转弯半径会缩小。
 
 按 **Esc** 可以暂停飞行和计时。暂停时可按 **M** 打开地图、试用作品或查看联系方式。按 **Esc** 逐层返回，回到暂停菜单后再按一次继续飞行。选定「飞往」后会直接恢复飞行。
@@ -99,6 +101,8 @@ In any exhibit, select **Copy link** or the chain icon to share the current proj
 Choose **Continue** in the same desktop browser to return to your last foothold and camera angle on the valley floor. If you leave during a flight, jump, map crossing or visit to the Twin Falls lookout, you’ll resume on the valley floor. Switching languages from the pause menu uses the same spot. Replaying the prologue alone keeps your save. Confirming **Restart** clears it.
 
 This development branch of Zack Shi’s bilingual 3D portfolio lets you browse projects from the title screen or explore the rainforest. On foot, press **Q** to scan. The ring on your pack fades as the scan recharges. Each discovery lights one of its three gold inlays. Press **F** to ride Starwing or return home, **M** for the map and **H** to toggle the interface. After calling Starwing with **F**, wait for the dragon to settle. Scroll to zoom in and drag to orbit the pair. The flight clock starts when you mount. Press **Q** to fly to Twin Falls and **E** to land. If you fly past it to the north with more than ten seconds left, press **Q** or click **Back to Twin Falls** for another pass. Press **E** to land. The flight clock keeps running. From the lookout, call Starwing again and press **Q** to follow the gold needle to the next undiscovered project or the beacon. On the map, use the arrow keys to select a stop and **Enter** to travel. The highlighted entry follows the needle. Use **WASD** to take over in flight. You can land at any station with **E**, then press **E** again to interact. A discovery counts on touchdown. Flights last up to 42 seconds before automatic recall. Starwing banks toward home and glides back to the launch point. The turn tightens near the edge of the valley. Press **Esc** to pause the clock. You can still open the map with **M** and try the projects. Press **Esc** to step back through the menus, or choose a destination to resume flight.
+
+In flight, scroll in for a view over the rider’s shoulder or back out for a panorama. The camera clears the wings as you orbit and pulls back to reveal the landing terrace at Twin Falls. Fly past it to return to your chosen distance.
 
 After visiting all three exhibits, press **E** at the north-shore beacon to receive the letter. Back on foot, click **Read the beacon letter** or the beacon illustration on the map to read it again. Press **E** at the beacon to replay the finale.
 

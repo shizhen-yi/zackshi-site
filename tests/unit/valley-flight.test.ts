@@ -39,6 +39,27 @@ describe('ValleyFlight', () => {
       expect(ride.touchdown.toArray()).toEqual([LOOKOUT.x,LOOKOUT.y,LOOKOUT.z]);
     });
 
+  it('opens the chase view over the dial and restores the chosen distance after passing it',()=>{
+    const ride=new ValleyFlight(new Vector3(0,0,20),0);
+    ride.summon();
+    advance(ride,2);
+    ride.zoom=1;
+    ride.mount(true);
+    advance(ride,4);
+    expect(ride.chase).toBe(0);
+    ride.zoom=1;
+    advance(ride,3);
+    expect(ride.chase).toBeGreaterThan(.99);
+    for(let i=0;i<300&&!ride.canLandOnBridge;i++)ride.step(1/30,empty,false);
+    expect(ride.canLandOnBridge).toBe(true);
+    expect(ride.chase).toBeLessThan(.07);
+    advance(ride,9);
+    expect(ride.chase).toBeGreaterThan(.95);
+    ride.returnHome();
+    advance(ride,1);
+    expect(ride.chase).toBeLessThan(.02);
+  });
+
   it('lets a rider leave the guided course without resetting time or the return point', () => {
     const start=new Vector3(0,0,20);
     const ride=new ValleyFlight(start,0);

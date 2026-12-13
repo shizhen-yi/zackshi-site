@@ -59,7 +59,8 @@ function awaitingRider(flight:FlightStatus){
   return flight && flight!=="loading" && (flight.phase==="calling" || flight.phase==="perched");
 }
 
-function TravelControls({flight, station, atLookout, launchHint, returnLabel, guidedLabel, t}: {
+function TravelControls({flight, station, atLookout, launchHint, returnLabel, guidedLabel, t, describe}: {
+  describe?: boolean;
   atLookout: boolean; launchHint: string; returnLabel: string; guidedLabel: string;
   flight: FlightStatus; station: string | undefined; t: (zh:string, en:string)=>string;
 }) {
@@ -72,11 +73,11 @@ function TravelControls({flight, station, atLookout, launchHint, returnLabel, gu
     ...ride?.phase==="perched" ? [["Q", guidedLabel]] : [],
     ["W A S D", t("走开","Walk away")],
   ] : ride?.guided && !ride.canLandOnBridge ? [
-    ["W A S D",t("接手飞行","Take control")], [t("拖动","Drag"),t("环顾","Look around")],
+    ["W A S D",t("接手飞行","Take control")],
     ["F", returnLabel],
   ] : ride ? [
     ["A D", t("转向","Steer")], ["W S", t("爬升 / 俯冲","Climb / dive")],
-    ["Shift", t("加速","Boost")], [t("拖动","Drag"), t("环顾","Look around")],
+    ["Shift", t("加速","Boost")],
     ride.canRejoin ? ["Q", guidedLabel] : ["E", t("降落","Land")], ["F", returnLabel],
   ] : [
     ["W A S D", t("移动","Move")], ["Shift", t("奔跑","Run")],
@@ -95,12 +96,17 @@ function TravelControls({flight, station, atLookout, launchHint, returnLabel, gu
     : ride.guided ? t("星翎会带你飞到双瀑观景台上方。看到观景台提示后，按 E 降落。","Starwing leads you over Twin Falls. Press E when the lookout appears to land.")
     : station ? t(`按 E 降落在${station}，落地后再按 E 交互。`,`Press E to land at ${station}, then E again to interact.`)
     : t(`按 M 选站领航，或在站点 ${FLIGHT.landingRange} 米内按 E 降落。时间耗尽自动返航。`,`Press M to set a course or E within ${FLIGHT.landingRange} m to land. Starwing returns when time runs out.`);
+  if(ride&&!descending&&ride.phase!=="calling"){
+    keys.push([t("拖动","Drag"),t("环顾","Look around")],[t("滚轮","Scroll"),t("缩放视角","Zoom")]);
+  }
+  keys.push(["H", t("界面开关","Toggle UI")]);
+  if(describe)return <>{keys.map(pair=>pair.join(" ")).join(" · ")} · {t("M 打开地图。","M opens the map. ")}{tip}</>;
   return <div className="adv-help">
     <div className="adv-help__heading">
       <strong>{ride ? <><StarwingMark/>{t("星翎","STARWING")}</> : t("徒步操作","ON FOOT")}</strong>
       {ride && !descending && !waiting && <span>{t("高度","Alt.")} {ride.altitude} m　·　{t("剩余","Time left")} {ride.seconds} s</span>}
     </div>
-    <ul>{[...keys, ["H", t("界面开关","Toggle UI")]].map(([key,label]) =>
+    <ul>{keys.map(([key,label]) =>
       <li key={key}><kbd>{key}</kbd>{label}</li>
     )}</ul>
     <p>{tip}</p>
@@ -749,6 +755,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     :`${t("高度","Alt.")} ${ride.altitude} m`);
   const bridgeLanding=ride?.canLandOnBridge||ride?.phase==="landing"&&!below;
   const region=bridgeLanding?lookoutName:below?(isZh?below.label:below.en):t("翡翠星谷","Emerald Star Valley");
+  const travel={flight,station:below?region:undefined,atLookout,launchHint,returnLabel,guidedLabel,t};
   const localWork=projects.find(work=>work.id===(ride?below:nearest)?.id);
   const radio = fieldCall(locale);
   const signalLine=!found.length&&!canInteract&&(firstSignalHeard||inFirstSignalRange(frame));
@@ -771,7 +778,14 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     if (link?.dataset.visitProject) recordVisit(visitProjectAction("link",link.dataset.visitProject));
     if (link?.hasAttribute("data-visit-text")) recordVisit("text-edition-open");
     const control=target?.closest("button,a,[role=button],[role=radio],input[type=radio]") as HTMLButtonElement|HTMLAnchorElement|HTMLInputElement|null;if(control&&!control.hasAttribute("disabled")&&!(control instanceof HTMLInputElement&&control.disabled)&&control.getAttribute("aria-disabled")!=="true"&&!target?.closest(".adv-touch__buttons button:nth-child(3),.adv-ritual__gate"))controls.current?.atlasTick(control.closest(".adv-ritual") ? "entry" : undefined);}}>
-    <div className="adventure-canvas" ref={canvas} role="group" aria-label={t("三维世界","Three-dimensional world")} aria-describedby="adv-world-instructions" aria-hidden={mode!=="prologue"&&mode!=="explore"}/><p id="adv-world-instructions" className="adv-sr-only" hidden={mode==="text"}>{t("三维世界：使用 W A S D 移动，Shift 奔跑，空格跳跃，Q 扫描，E 交互，M 打开地图。移动鼠标照亮地形，按住拖动环顾。","Three-dimensional world: use W A S D to move, Shift to run, Space jump, Q scan, E interact, and M open the map. Move the pointer to illuminate the terrain; hold and drag to look around.")}{desktopLive&&t("按 F 呼唤星翎，等它落地再按 F 上鞍，飞行中按 F 返航。A D 转向，W S 升降，飞近站点按 E 降落。H 隐藏或显示界面。","Press F to call Starwing, again to mount after landing and once in the air to return. A D to steer, W S to climb and dive, E to land near a station. H toggles the interface.")}</p><div className="adv-vignette" />
+    <div className="adventure-canvas" ref={canvas} role="group" aria-label={t("三维世界","Three-dimensional world")} aria-describedby="adv-world-instructions" aria-hidden={mode!=="prologue"&&mode!=="explore"}/>
+    <p id="adv-world-instructions" className="adv-sr-only" hidden={mode==="text"}>
+      {desktopLive&&flight?<TravelControls {...travel} describe/>:<>
+        {t("三维世界：使用 W A S D 移动，Shift 奔跑，空格跳跃，Q 扫描，E 交互，M 打开地图。移动鼠标照亮地形，按住拖动环顾。","Three-dimensional world: use W A S D to move, Shift to run, Space jump, Q scan, E interact, and M open the map. Move the pointer to illuminate the terrain; hold and drag to look around.")}
+        {desktopLive&&t("按 F 呼唤星翎，等它落地再按 F 上鞍，飞行中按 F 返航。A D 转向，W S 升降，飞近站点按 E 降落。H 隐藏或显示界面。","Press F to call Starwing, again to mount after landing and once in the air to return. A D to steer, W S to climb and dive, E to land near a station. H toggles the interface.")}
+      </>}
+    </p>
+    <div className="adv-vignette" />
     {mode==="prologue"&&<section className="adv-gravity" aria-label={t("引力序章","Gravity prologue")} data-phase={prologuePhase}>
       <div className="adv-gravity__top"><span>{t("起源 / 01","GENESIS / 01")}</span><div><button className="adv-intro-sound" aria-label={muted?t("开启声音","Enable sound"):t("关闭声音","Mute sound")} onClick={toggleMute}><AdventureIcon name={muted?"sound-off":"sound-on"}/><span>{muted?t("开启声音","SOUND ON"):t("关闭声音","SOUND OFF")}</span></button><button disabled={pendingEntry==="land"} onClick={closePrologue}>{pendingEntry==="land"?t("山谷载入中","LOADING THE LAND"):t("直接探索","SKIP TO THE LAND")} <AdventureIcon name="external"/></button></div></div>
       <div className="adv-gravity__caption" aria-live="polite">
@@ -879,7 +893,10 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
           <span><kbd>A D</kbd> {t("转向","Steer")}</span><span><kbd>W S</kbd> {t("升降","Rise / dive")}</span>
           <span><kbd>Shift</kbd> {t("加速","Boost")}</span>
         </>}
-        <span>{ride.toStation?t("抵达后自动降落","Auto-land on arrival"):t("拖动环顾","Drag to look")}</span>
+        {ride.toStation?<span>{t("抵达后自动降落","Auto-land on arrival")}</span>:<>
+          <span className="adv-look">{t("拖动环顾","Drag to look")}</span>
+          <span>{t("滚轮缩放","Scroll to zoom")}</span>
+        </>}
         <span><kbd>H</kbd> {t("隐藏界面","Hide UI")}</span>
       </div>):<>
         {nearest&&canInteract ? <button className="adv-nearby" aria-keyshortcuts="E" onClick={()=>controls.current?.interact()}>
@@ -949,8 +966,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
           </div>}
         </div>
         {!restartConfirm&&<div className="adv-settings">
-          {desktopLive ? pauseOpen && <TravelControls flight={flight} station={below ? region : undefined}
-            atLookout={atLookout} launchHint={launchHint} returnLabel={returnLabel} guidedLabel={guidedLabel} t={t}/> : <div className="adv-help">
+          {desktopLive ? pauseOpen && <TravelControls {...travel}/> : <div className="adv-help">
             <strong>{t("操作说明","CONTROLS")}</strong>
             <p><kbd>W A S D</kbd> {t("移动","move")} · <kbd>SHIFT</kbd> {t("奔跑","run")} · <kbd>SPACE</kbd> {t("跳跃","jump")} · <kbd>Q</kbd> {t("扫描","scan")} · <kbd>E</kbd> {t("交互","interact")} · <kbd>M</kbd> {t("地图","map")}</p>
             <p>{t("移动鼠标照亮地形与装置，单击落点扫描。拖动环顾，滚轮调整镜头距离。","Point to illuminate terrain and instruments. Click to scan that spot, drag to look around, and scroll to adjust camera distance.")}</p>

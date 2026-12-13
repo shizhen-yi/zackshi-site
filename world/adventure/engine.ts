@@ -721,7 +721,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  let summoning=false, summonId=0;
  let overlook:ReturnType<typeof import('./sky-lookout').createSkyLookout>|undefined;
  const reducedFlight=matchMedia('(prefers-reduced-motion: reduce)');
- let lookoutPan=0,greetingZoom=0;
+ let lookoutPan=0;
  let valley:{point:THREE.Vector3;eye:THREE.Vector3;aim:THREE.Vector3;yaw:number;pitch:number}|undefined;
  const stationPitch=-.16,overlookPitch=.42;
  const landingEye=new THREE.Vector3(),landingAim=new THREE.Vector3();
@@ -1075,7 +1075,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    }else if(landed||!flight.landingAt){camera.position.copy(landingEye);smoothLook.copy(landingAim);}
    ridingPose?.restore();
    if(model)model.rotation.y=avatarYaw;
-   flight=undefined;lookoutPan=greetingZoom=0;contact.visible=true;clearInput();updateNearest();
+   flight=undefined;lookoutPan=0;contact.visible=true;clearInput();updateNearest();
   }
   options.onFlight?.(null);
   if(arrival)announceArrival(arrival);
@@ -1178,25 +1178,31 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   // Ease over one shoulder so the rider and the landing terrace read separately.
   const pan=ride.guide==='lookout'&&!reducedFlight.matches?THREE.MathUtils.smootherstep(-p.z,32,94):0;
   if(activePointer===null)lookoutPan=THREE.MathUtils.damp(lookoutPan,pan,pan?3:1.18,dt);
-  const azimuth=1.09*(1-reveal)*(1-greeting)+lookoutPan*.78;
+  // Move past the rider's shoulder. Give the outer wing its full span
+  // again as the player swings around the dragon or looks underneath it.
+  const {smootherstep,lerp}=THREE.MathUtils;
+  const offAxis=Math.max(Math.abs(Math.sin(orbit*.5))/.55,Math.abs(tilt)/6);
+  const close=ride.chase*(1-smootherstep(offAxis,0,1));
+  const azimuth=lerp(1.09*(1-reveal)*(1-greeting)+lookoutPan*.78,.43,close);
   const rising=ride.time<FLIGHT.lift;
   const view=ride.viewYaw+azimuth+(rising?0:orbit);
   // Uncover the ringed planet past the dial. On the way back keep the terrace in sight.
   const north=THREE.MathUtils.smootherstep(LOOKOUT.z-p.z,-2,38);
   const horizon=north*(.68+.32*Math.cos(view));
-  const back=Math.max(11.28,15.2/camera.aspect)-1.35*(1-reveal)+Math.max(0,ride.pitch)*3.2+1.6*(high+reveal);
+  const wide=Math.max(11.28,15.2/camera.aspect)-1.35*(1-reveal)+Math.max(0,ride.pitch)*3.2+1.6*(high+reveal);
+  const back=lerp(wide,Math.max(3.35,4/camera.aspect),close);
   const shoulderLift=Math.sin(azimuth+orbit)**2*2.25+Math.sin(orbit)**2*5.8*greeting;
-  desiredCamera.set(Math.sin(view)*back,2.52+reveal*2.46+tilt+shoulderLift+high*6-horizon*8,Math.cos(view)*back);
+  const elevation=lerp(2.52+reveal*2.46+shoulderLift+high*6-horizon*8,2.68-.45*ride.pitch,close);
+  desiredCamera.set(Math.sin(view)*back,elevation+tilt*(1-close*.68),Math.cos(view)*back);
   const base=rising?ride.origin:ride.touchdown;
   const home=!rising&&!ride.landingAt&&!ride.landingOnBridge?valley:undefined;
   walkAim.subVectors(home?.eye??landingEye,base);
   camera.position.lerpVectors(walkAim,desiredCamera,boom).add(p);
   lookTarget.copy(p);lookTarget.y+=1.23+.41*(1-reveal)+horizon*2.2;
-  if(lookoutPan>.001){
-   lookTarget.x+=lookoutPan*3.2*Math.cos(view);
-   lookTarget.z-=lookoutPan*3.2*Math.sin(view);
-   lookTarget.y+=lookoutPan*1.4;
-  }
+  const offset=lerp(lookoutPan*3.2,.82,close);
+  lookTarget.x+=offset*Math.cos(view);
+  lookTarget.z-=offset*Math.sin(view);
+  lookTarget.y=lerp(lookTarget.y+lookoutPan*1.4,p.y+2.08+ride.pitch*1.45,close);
   const lead=greeting*mount!.perch.x*.66;
   lookTarget.x+=lead*Math.cos(ride.yaw);lookTarget.z-=lead*Math.sin(ride.yaw);
   walkAim.subVectors(home?.aim??landingAim,base).add(p);
@@ -1204,7 +1210,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   // Frame the space between the visor and the lowered snout. Keep the camera
   // outside the folded wing, even when orbiting a perch on the far side.
   const lens=clamp(20/camera.aspect,13,40);
-  const fov=60+ride.speed*.48-(ride.waiting?greetingZoom*(60-lens):0);
+  const fov=60+ride.speed*.48-(ride.waiting?ride.zoom*(60-lens):0);
   camera.fov=THREE.MathUtils.damp(camera.fov,fov,ride.waiting?7:4,dt);
   camera.updateProjectionMatrix();
   if(camera.fov<59.99){
@@ -1858,10 +1864,10 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  }
  function wheel(e:WheelEvent){
   if(mode!=='explore'||paused||journey||e.ctrlKey||e.metaKey)return;
-  if(flight&&(!flight.waiting||flight.approach<1))return;
+  if(flight&&flight.approach<1)return;
   e.preventDefault();
   const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
-  if(flight)greetingZoom=clamp(greetingZoom-delta/820,0,1);
+  if(flight)flight.zoom=clamp(flight.zoom-delta/820,0,1);
   else zoom=clamp(zoom+delta*.004,3.4,11);
  }
  function clearInput(){clearSurvey();recordInput('clear');keys.clear();stick.x=stick.y=0;driveSpeed=0;firstArrivalStrideUntil=0;firstArrivalContact=false;sprint=false;jumpRequested=false;activePointer=null;exploreGesture=null;if(mode==='prologue'&&!previewing){prologue?.leavePointer();prologue?.cancelCharge();}}

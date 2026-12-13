@@ -110,7 +110,7 @@
   .adv-hud__mission {--dial:58px}
   .adv-call-trigger .adv-kicker {letter-spacing:.04em}
   .adv-controls {gap:10px;font-size:14px}
-  .adv-controls:not(.adv-flight-keys) span:nth-last-child(2),.adv-flight-keys span:last-child {display:none}
+  .adv-controls:not(.adv-flight-keys) span:nth-last-child(2),.adv-flight-keys :is(.adv-look,span:last-child) {display:none}
   .adv-hud__tools {gap:5px}
 }
 @media(max-width:800px),(pointer:coarse) {
