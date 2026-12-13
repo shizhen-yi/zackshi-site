@@ -4,7 +4,7 @@ import {skyGardenDawnStart} from './sky-garden-dawn';
 type Crag = {
   x: number; y: number; z: number; width: number; depth: number; drop: number; seed: number; spring?: 1 | 2 | 4;
 };
-const crags: readonly Crag[] = [
+export const crags: readonly Crag[] = [
   {x:-19,y:55,z:-122,width:16.4,depth:11.2,drop:25.5,seed:1.8,spring:2},
   {x:22,y:59,z:-127,width:17.8,depth:11.9,drop:29.6,seed:3.1,spring:4},
   {x:-64,y:61,z:-152,width:13.7,depth:8.8,drop:24.4,seed:3.8,spring:1},

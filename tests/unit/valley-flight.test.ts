@@ -1,5 +1,7 @@
 import {describe, expect, it} from 'vitest';
-import {Vector3} from 'three';
+import {DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3, type Vector4} from 'three';
+import {buildSkyGardenSurfaces, crags} from '../../world/adventure/sky-gardens';
+import {VALLEY_SUN_POSITION} from '../../world/adventure/prologue-sky';
 import {flightBoundaryAt, FLIGHT, STATION_HEADING, TAKEOFF, ValleyFlight} from '../../world/adventure/flight';
 import {LOOKOUT} from '../../world/adventure/navigation';
 import {createSkyLookout} from '../../world/adventure/sky-lookout';
@@ -18,6 +20,26 @@ function advance(flight: ValleyFlight, seconds: number, keys: ReadonlySet<string
 }
 
 describe('ValleyFlight', () => {
+  it('keeps the core of each cloud shadow under real rock along the valley sunlight',()=>{
+    const {group,clouds}=createSkyLookout();
+    group.updateMatrixWorld();
+    expect(clouds.getWorldPosition(new Vector3()).length()).toBeCloseTo(0);
+    const islands:Vector4[]=clouds.material.uniforms.islands.value;
+    expect(islands).toHaveLength(crags.length);
+    const rock=new Mesh(buildSkyGardenSurfaces().cliffs,new MeshBasicMaterial({side:DoubleSide}));
+    const sun=new Vector3(...VALLEY_SUN_POSITION).normalize();
+    const side=new Vector3(-sun.z,0,sun.x).normalize();
+    const ray=new Raycaster();
+    for(const {x,y,z,w} of islands)for(const height of [23,33,43]){
+      if(height>=y)continue;
+      const centre=new Vector3(x,y,z).addScaledVector(sun,(height-y)/sun.y);
+      for(const offset of [-.42,0,.42]){
+        ray.set(centre.clone().addScaledVector(side,offset*w),sun);
+        expect(ray.intersectObject(rock).length).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it.each([[0,20,0],[0,-42,0],[0,42,Math.PI],[42,0,-Math.PI/2],[-42,0,Math.PI/2]])(
     'guides a launch at (%i, %i) to the lookout from yaw %f without landing for the rider', (x,z,yaw) => {
       const ride=new ValleyFlight(new Vector3(x,terrainHeight(x,z),z),yaw);

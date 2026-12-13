@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {VALLEY_SUN_DIRECTION_GLSL} from './prologue-sky';
+import {crags} from './sky-gardens';
 
 /** A broken cloud layer below the outer islands. Keep the basin and the
  * mountains above the cloud tops clear for navigation. */
@@ -27,11 +28,16 @@ export function createCloudSea(mountainHeight?:(x:number,z:number)=>number){
   field.minFilter=THREE.LinearMipmapLinearFilter;
   field.generateMipmaps=true;
   field.needsUpdate=true;
+  // Most of the rock is under the lip, above the tapering keel. Fit a
+  // soft occluder to that mass, sharing the actual island layout.
+  const islands=crags.map(({x,y,z,width,depth,drop})=>
+    new THREE.Vector4(x,y-.26*drop,z,Math.sqrt(width*depth)));
   const shape=`
     uniform sampler2D field;
     uniform float time;
     varying vec3 point;
     varying float clearance;
+    varying float shade;
     float wind(vec2 p){
       vec2 f=fract(p);
       return texture2D(field,(floor(p)+f*f*(3.-2.*f)+.5)/${size.toFixed(1)}).r;
@@ -45,14 +51,29 @@ export function createCloudSea(mountainHeight?:(x:number,z:number)=>number){
   `;
   const material=new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,
-    uniforms:{field:{value:field},time:{value:0},air:{value:0}},
+    uniforms:{field:{value:field},time:{value:0},air:{value:0},islands:{value:islands}},
     vertexShader:shape+`
+      uniform vec4 islands[${islands.length}];
       void main(){
         vec2 p=position.xz;
         // Only broad folds move the surface. Small wisps change its lighting.
         float h=bank(drift(p));
         point=vec3(p.x,20.+34.*h+32.*smoothstep(280.,610.,length(p)),p.y);
         clearance=point.y-position.y;
+        // Sun rays start at the moving cloud tops. Sample only on the
+        // northern vertices and let the penumbra widen with separation.
+        shade=0.;
+        if(p.y<-40. && length(p)<360.){
+          vec3 sun=${VALLEY_SUN_DIRECTION_GLSL};
+          for(int i=0;i<${islands.length};i++){
+            vec3 delta=islands[i].xyz-point;
+            float along=dot(delta,sun), r=islands[i].w;
+            float miss=length(delta-along*sun);
+            float shadow=1.-smoothstep(.42*r,1.25*r+.13*max(0.,along),miss);
+            float ambient=1.-smoothstep(.7*r,2.45*r,length(delta));
+            shade=max(shade,max(.78*ambient,shadow*smoothstep(-r,r,along)));
+          }
+        }
         gl_Position=projectionMatrix*modelViewMatrix*vec4(point,1.);
       }`,
     fragmentShader:shape+`
@@ -65,13 +86,16 @@ export function createCloudSea(mountainHeight?:(x:number,z:number)=>number){
         float lift=cloud(p+sun.xz*6.);
         vec2 wisps=(p-vec2(.6,.16)*time)*vec2(.37,.68);
         float detail=wind(wisps)*.66+wind(wisps*2.13)*.34;
-        float crest=smoothstep(.17,.79,h+(h-lift)*1.35+.15*(detail-.5));
+        // Break the penumbra across the lit edges of the smaller folds.
+        float crest=smoothstep(.18,.80,h+(h-lift)*1.62+.21*(detail-.5));
+        float shadow=smoothstep(.03,.97,shade+.22*(.5-detail));
         float cover=smoothstep(110.,200.,radius+(h-.55)*78.+(detail-.5)*9.);
         cover*=smoothstep(0.,17.,clearance);
         float west=smoothstep(-.4,.85,dot(normalize(p),sun.xz));
-        vec3 low=vec3(.10,.25,.39);
+        vec3 low=vec3(.06,.18,.32);
         vec3 light=mix(vec3(.87,.97,1.04),vec3(1.4,1.07,.73),west);
         vec3 color=mix(low,light,.16*h+.76*crest);
+        color=mix(color,vec3(.028,.083,.145)+color*vec3(.095,.26,.42),shadow);
         color=mix(color,vec3(.3,.63,.86),smoothstep(205.,560.,radius)*.85);
         gl_FragColor=vec4(color,cover*air*(1.-smoothstep(490.,622.,radius)));
       }`
