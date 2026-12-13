@@ -981,12 +981,11 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    firstArrivalStrideUntil=0;
    firstArrivalContact=true;
   }
-  const blend=firstArrivalStride ? .065 : gait ? .15 : .21;
+  const blend=firstArrivalStride ? .065 : gait ? .15 : .29;
   if(!characterBlend.has(next)){
    next.reset().setEffectiveTimeScale(1);
    if(gait)next.time=transferGaitPhase(name,previousGait,previous?previous.time/previous.getClip().duration:0)*next.getClip().duration;
   }
-  if(!gait)previous?.setEffectiveTimeScale(.29);
   characterBlend.play(next,blend);currentAction=name;
  }
  let inspection:ReturnType<typeof createStationInspection>|undefined;

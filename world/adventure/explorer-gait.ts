@@ -70,8 +70,15 @@ export function createExplorerAnimationBlend() {
       if (!blend) return;
       blend.elapsed += dt;
       const fraction = Math.min(1, blend.elapsed / blend.duration);
+      // Carry the current stride through the first moments of a stop.
+      // Both hands settle before the idle clip takes full weight.
+      const stopping = blend.target.getClip().name === 'Idle';
+      const mix = stopping ? THREE.MathUtils.smoothstep(fraction, 0, 1) : fraction;
       for (const {action, weight} of blend.from) {
-        action.setEffectiveWeight(THREE.MathUtils.lerp(weight, action === blend.target ? 1 : 0, fraction));
+        if (stopping && isGait(action.getClip().name)) {
+          action.setEffectiveTimeScale(THREE.MathUtils.damp(action.getEffectiveTimeScale(), 0, 16, dt));
+        }
+        action.setEffectiveWeight(THREE.MathUtils.lerp(weight, action === blend.target ? 1 : 0, mix));
       }
       if (fraction < 1) return;
       for (const {action} of blend.from) {
@@ -118,7 +125,7 @@ export function createExplorerFooting(model: THREE.Object3D) {
   const delta = new THREE.Quaternion(), parentRotation = new THREE.Quaternion();
   const parentInverse = new THREE.Quaternion(), originalAnkle = new THREE.Quaternion();
   let lastGait: Gait | undefined;
-  let stopTime = 0;
+  let stopTime = Infinity;
 
   function aimJoint(joint: THREE.Object3D, start: THREE.Vector3, before: THREE.Vector3, after: THREE.Vector3) {
     initialDirection.subVectors(before, start).normalize();
@@ -172,7 +179,7 @@ export function createExplorerFooting(model: THREE.Object3D) {
     update(gait: Gait | undefined, phase: number, ground: (x: number, z: number) => number, groundedStopDt?: number, firstArrivalStrike?: 0 | 1) {
       const profile = gait ? gaitProfiles[gait] : undefined;
       const stopping = !profile && groundedStopDt !== undefined;
-      stopTime = stopping ? stopTime + groundedStopDt : 0;
+      stopTime = gait ? 0 : stopping ? stopTime + groundedStopDt : Infinity;
       // Carry the last firm plant into the idle blend, then release it.
       const settle = stopping ? THREE.MathUtils.smoothstep(stopTime, .11, .36) : 1;
       const stopGrip = 1 - settle;
@@ -182,9 +189,9 @@ export function createExplorerFooting(model: THREE.Object3D) {
         if (profile && !lastGait) foot.planted = false;
         const stance = profile ? THREE.MathUtils.euclideanModulo(phase - profile.strikes[index], 1) : 1;
         const duration = profile?.support[index] ?? 0;
-        if (profile ? stance >= duration : !foot.planted || stopGrip <= 0) { foot.planted = false; continue; }
+        if (profile ? stance >= duration : stopGrip <= 0) { foot.planted = false; continue; }
         foot.toe.getWorldPosition(toeWorld);
-        if (!foot.planted) {
+        if (profile && !foot.planted) {
           foot.anchor.copy(toeWorld);
           const floor = ground(toeWorld.x, toeWorld.z);
           // Keep the first landing contact close to the actual surface. The
@@ -198,16 +205,24 @@ export function createExplorerFooting(model: THREE.Object3D) {
           foot.grip = THREE.MathUtils.smoothstep(stance, 0, foot.gripIn)
             * (1 - THREE.MathUtils.smoothstep(stance, duration - .064, duration));
         }
-        const grip = foot.grip * (profile ? 1 : stopGrip);
-        correction.subVectors(foot.anchor, toeWorld);
-        // A sharp turn or a collision can take the planted point beyond reach.
-        // Release it into the authored pose instead of stretching the limb.
-        const reach = correction.length();
-        if (reach >= .31) { foot.planted = false; continue; }
-        if (grip <= 0 || reach < .002) continue;
-        correction.multiplyScalar(grip);
-        correction.y += stopLift * foot.grip;
-        correction.multiplyScalar(1 - THREE.MathUtils.smoothstep(reach, .16, .31));
+        correction.set(0, 0, 0);
+        if (foot.planted) {
+          // Release a point taken beyond reach by a turn or collision.
+          correction.subVectors(foot.anchor, toeWorld);
+          const reach = correction.length();
+          if (reach >= .31) foot.planted = false;
+          const grip = foot.grip * (1 - THREE.MathUtils.smoothstep(reach, .16, .31));
+          correction.multiplyScalar(grip * (profile ? 1 : stopGrip));
+          correction.y += stopLift * grip;
+        }
+        if (stopping) {
+          // Blending bent knees into a wide idle stance can sweep the free
+          // boot below the floor even after the last anchor is out of reach.
+          const floor = ground(toeWorld.x + correction.x, toeWorld.z + correction.z);
+          const lift = THREE.MathUtils.clamp(floor + .012 - toeWorld.y - correction.y, 0, .12);
+          correction.y += lift * (1 - THREE.MathUtils.smoothstep(stopTime, .24, .36));
+        }
+        if (correction.lengthSq() < .000004) continue;
         solve(foot);
       }
       lastGait = gait;

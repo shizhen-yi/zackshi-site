@@ -88,6 +88,15 @@ describe('explorer footing', () => {
     restoreIdle();
     body.position.z = 0;
     footing.update('Walk', .41, () => 0);
+    // A free toe can sweep beneath the surface as the knees straighten.
+    footing.update('Walk', .81, () => 0);
+    restoreIdle();
+    body.position.y = -.08;
+    footing.update(undefined, 0, () => 0, .12);
+    expect(footing.toe(0, new THREE.Vector3())!.y).toBeCloseTo(.012, 3);
+    restoreIdle();
+    body.position.y = 0;
+    footing.update('Walk', .41, () => 0);
     // Crossing the reach limit during a pivot must not snap the toe
     // from the old anchor to the far side of the body in one frame.
     restoreIdle();
@@ -126,6 +135,26 @@ describe('explorer footing', () => {
 });
 
 describe('explorer pose blending', () => {
+  it('brakes from the visible stride rate without advancing during pause', () => {
+    const mixer = new THREE.AnimationMixer(new THREE.Group());
+    const run = mixer.clipAction(new THREE.AnimationClip('Run', 1, [])).setEffectiveTimeScale(1.2);
+    const idle = mixer.clipAction(new THREE.AnimationClip('Idle', 1, []));
+    const blend = createExplorerAnimationBlend();
+    blend.play(run, .15);
+    blend.play(idle, .29);
+    blend.advance(1 / 60);
+    const rate = run.getEffectiveTimeScale();
+    expect(rate).toBeGreaterThan(.85);
+    expect(rate).toBeLessThan(1.2);
+    expect(idle.getEffectiveWeight()).toBeLessThan(.02);
+    blend.advance(0);
+    expect(run.getEffectiveTimeScale()).toBe(rate);
+    blend.advance(.14);
+    expect(run.getEffectiveTimeScale()).toBeLessThan(.15);
+    blend.advance(.14);
+    expect(run.isScheduled()).toBe(false);
+  });
+
   it('continues from the visible pose when sprint is pressed or released mid-blend', () => {
     const body = new THREE.Object3D();
     const mixer = new THREE.AnimationMixer(body);
