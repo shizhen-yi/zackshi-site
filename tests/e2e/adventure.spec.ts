@@ -1025,6 +1025,31 @@ test("Starwing guides the rider from a different heading to Twin Falls and on to
   await expect(page.locator(".adv-inspection__stage")).toBeVisible();
 });
 
+test("desktop shortcuts leave the explorer still and modified releases end a stride", async ({page}) => {
+  await beginAdventure(page);
+  const canvas = page.locator(".adventure-canvas canvas");
+  const held = () => canvas.evaluate(c => JSON.parse((c as HTMLElement).dataset.input || "{}").keys);
+  await expect.poll(held).toEqual([]);
+  const start = await canvas.getAttribute("data-position");
+  // Dispatch the DOM events without asking the browser to bookmark or navigate.
+  const accepted = await canvas.evaluate(c => [
+    {code:"KeyD",metaKey:true}, {code:"KeyS",ctrlKey:true}, {code:"ArrowLeft",altKey:true},
+    {code:"Space",isComposing:true}
+  ].map(init => c.dispatchEvent(new KeyboardEvent("keydown",{bubbles:true,cancelable:true,...init}))));
+  expect(accepted).toEqual([true,true,true,true]);
+  await page.keyboard.down("w");
+  try {
+    await expect.poll(held).toEqual(["KeyW"]);
+    await expect(canvas).not.toHaveAttribute("data-position",start!);
+    await page.keyboard.down("Control");
+    await page.keyboard.up("w");
+    await expect.poll(held).toEqual([]);
+  } finally {
+    await page.keyboard.up("Control");
+    await page.keyboard.up("w");
+  }
+});
+
 test("a single steering tap takes over Starwing's guided flight after a pause", async ({page}) => {
   await page.setViewportSize({width:801,height:600});
   await beginAdventure(page,"en");
@@ -1037,6 +1062,8 @@ test("a single steering tap takes over Starwing's guided flight after a pause", 
   await page.keyboard.press("ArrowRight");
   await expect(air).toHaveAttribute("data-guided");
   await page.keyboard.press("Escape");
+  await page.keyboard.press("Meta+ArrowRight");
+  await expect(air).toHaveAttribute("data-guided");
   await page.keyboard.press("ArrowRight");
   await expect(air).not.toHaveAttribute("data-guided");
   await expect(air.locator(".adv-compass")).toContainText("THE DUALITY STATION");

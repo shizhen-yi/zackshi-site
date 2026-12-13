@@ -524,7 +524,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
   useEffect(() => {
     const targetIsNativeControl = (target: EventTarget | null) => target instanceof Element && target.closest("input,textarea,select,[contenteditable=true],iframe,a,button:not(.adv-ritual__orb),[role=button]");
     const down = (event: KeyboardEvent) => {
-      if (event.code !== "Space" || event.repeat || entryRequest.current !== "name" || targetIsNativeControl(event.target)) return;
+      if (event.code !== "Space" || event.repeat || event.altKey || event.metaKey || event.ctrlKey || event.isComposing || entryRequest.current !== "name" || targetIsNativeControl(event.target)) return;
       pendingSpaceHold.current = true;
       event.preventDefault();
     };
@@ -640,12 +640,13 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
       if(pauseOpen){e.preventDefault();leavePause();return;}
       if(mode==="explore"){e.preventDefault();openDialog("pause");return;}
     }
+    if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
     const hudButton=target?.closest(".adv-hud button,.adv-nearby,.adv-mount button");
     if(mode!=="finale"&&!hudButton&&target?.closest("input,textarea,select,[contenteditable=true],iframe,a,button"))return;
     if(mode==="title"&&!entryRequest.current&&!projectOpen&&!aboutOpen&&!mapOpen&&!e.repeat&&(e.code==="Enter"||e.code==="Space")){
       if(openingReady){e.preventDefault();openThroughGate(muted);return;}
     }
-    if((mode==="explore"||mode==="finale")&&!mapOpen&&!aboutOpen&&!projectOpen&&!pauseOpen&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+    if((mode==="explore"||mode==="finale")&&!mapOpen&&!aboutOpen&&!projectOpen&&!pauseOpen){
       // After a dialog, Space activates its opener until movement resumes.
       if(hudButton&&!e.repeat&&/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)){
         canvas.current?.querySelector("canvas")?.focus({preventScroll:true});

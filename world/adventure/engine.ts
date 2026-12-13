@@ -1752,7 +1752,10 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   ensurePrologue().beginFinale(new THREE.Vector3(FINALE_ANCHOR.x,FINALE_ANCHOR.y,FINALE_ANCHOR.z));
  }
  function onKey(e:KeyboardEvent){
-  if(development&&e.type==='keydown'&&e.code==='Backquote'&&!e.repeat&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&
+  // Let the OS, browser and input method own their shortcuts. Always
+  // accept keyup: a modifier can be pressed after movement starts.
+  if(e.type==='keydown'&&(e.metaKey||e.ctrlKey||e.altKey||e.isComposing))return;
+  if(development&&e.type==='keydown'&&e.code==='Backquote'&&!e.repeat&&
      (mode==='title'||mode==='prologue')&&!mobile&&!(e.target instanceof Element&&e.target.closest('textarea,[contenteditable=true],dialog,input:not([type=range])'))){
    e.preventDefault();
    if(introPreview)introPreview.togglePanel();
@@ -1770,7 +1773,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    if(e.code==='Space'){
     e.preventDefault();
     if(!e.repeat){void audio.unlock();prologue?.beginCharge(0,0);}
-   }else if(movementCodes.has(e.code)&&!e.altKey&&!e.metaKey&&!e.ctrlKey){
+   }else if(movementCodes.has(e.code)){
     // Remember physical holds throughout the prologue. Locomotion still
     // begins in explore; an earlier keyup or blur clears the hold.
     if(transitionPhase==='transit')e.preventDefault();
@@ -1779,7 +1782,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    return;
   }
   if(mode!=='explore')return;
-  if((e.code==='KeyF'||(e.code==='KeyQ'&&flight))&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.repeat){
+  if((e.code==='KeyF'||(e.code==='KeyQ'&&flight))&&!e.repeat){
    void toggleFlight(e.code==='KeyQ');return;
   }
   if(movementCodes.has(e.code)&&!e.code.startsWith('Shift')){
