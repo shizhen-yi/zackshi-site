@@ -5,6 +5,7 @@ import {expect, it, vi} from 'vitest';
 import {LOOKOUT,LOOKOUT_PILLARS} from '../../world/adventure/navigation';
 import {TAKEOFF, ValleyFlight} from '../../world/adventure/flight';
 import {rigStarwing} from '../../world/adventure/starwing';
+import {gaitSpeed} from '../../world/adventure/explorer-gait';
 import {createRidingPose} from '../../world/adventure/riding-pose';
 
 async function loadRig(name:'starwing'|'explorer') {
@@ -205,6 +206,40 @@ it('keeps every planted claw on stone when called from the rim of Twin Falls',as
   }
   expect(radius).toBeGreaterThan(0);
   expect(radius).toBeLessThan(1);
+});
+
+it('keeps the departing snout and wings clear of a sprint and banks from the current approach',async()=>{
+  const root=await loadDragon(),rig=rigStarwing(root,new Mesh(new PlaneGeometry(),new MeshBasicMaterial()));
+  const ride=new ValleyFlight(new Vector3(),0),point=new Vector3();
+  ride.summon();
+  rig.settle(ride,()=>0);
+  for(const approach of [.4,1]){
+    ride.approach=approach;
+    rig.pose(ride,0);
+    const initial=root.quaternion.clone();
+    rig.depart(ride);
+    rig.updateDeparture(1/60);
+    expect(root.quaternion.angleTo(initial)).toBeLessThan(.01);
+  }
+  let speed=0,distance=0,clearance=Infinity;
+  for(let i=0;i<36;i++){
+    speed+=(gaitSpeed('Run')-speed)*(1-Math.exp(-20/60));
+    distance+=speed/60;
+    if(i%2===0){
+      rig.frame.updateMatrixWorld(true);
+      root.traverse(mesh=>{
+        if(!(mesh instanceof SkinnedMesh))return;
+        // Sweep the explorer's upright body across every reachable heading.
+        for(let j=0;j<mesh.geometry.attributes.position.count;j++){
+          mesh.getVertexPosition(j,point).applyMatrix4(mesh.matrixWorld);
+          const lateral=Math.max(0,Math.hypot(point.x,point.z)-distance);
+          clearance=Math.min(clearance,Math.hypot(lateral,Math.max(0,.29-point.y,point.y-1.61)));
+        }
+      });
+    }
+    rig.updateDeparture(1/60);
+  }
+  expect(clearance).toBeGreaterThan(.29);
 });
 
 it('lets Starwing fly off without the rider, clear of the lookout',async()=>{

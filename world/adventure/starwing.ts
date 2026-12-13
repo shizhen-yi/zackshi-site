@@ -43,9 +43,14 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
   const frame=new THREE.Group();
   frame.userData.dynamicShadow=true;
   frame.add(root,shade);
+  const exitTurn=new THREE.Quaternion();
   let leaving:ValleyFlight|undefined, away=0;
   return {root,frame,perch,
-   depart(ride:ValleyFlight){leaving=ride;away=0;},
+   depart(ride:ValleyFlight){
+    leaving=ride;away=0;
+    const side=Math.sign(perch.x);
+    exitTurn.setFromEuler(new THREE.Euler(.52,side*.68,-side*.28,'YXZ'));
+   },
    hide(){leaving=undefined;root.visible=shade.visible=false;},
    updateDeparture(dt:number){
     if(!leaving)return;
@@ -94,7 +99,7 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
    pose(flight:ValleyFlight,dt:number,depart=0){
     const {bank,time,dismount}=flight;
     const {smootherstep}=THREE.MathUtils;
-    const spread=flight.spread+smootherstep(depart,.13,.57);
+    const spread=flight.spread+smootherstep(depart,.19,.69);
     const effort=flight.effort+smootherstep(depart,.11,.33);
     frame.position.copy(flight.position);
     frame.rotation.set(flight.pitch,flight.yaw,bank,'YXZ');
@@ -139,7 +144,9 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
       root.position.x-=flank*6*rise;
       root.position.y+=13*rise;
       root.position.z-=5*rise;
-      root.rotation.set(.52*bankAway,THREE.MathUtils.lerp(root.rotation.y,flank*.68,bankAway),-flank*.28*bankAway,'YXZ');
+      // A cancelled approach still has pitch and roll. Bank from that
+      // pose along the short arc, including across the lookout's yaw seam.
+      root.quaternion.slerp(exitTurn,bankAway);
     }
     phase+=dt*(1.9+effort*3.05);
     // The flight clock stands still on the perch. Close over the fixed
@@ -193,11 +200,13 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     }
     // Meet the visor on a slope. Share the bend along the neck and
     // release it before the forefeet leave the stone.
+    // When the explorer walks away, lift the muzzle before the first stride.
+    const release=smootherstep(depart,0,.17);
     const meet=planted*(.025-.31*floor);
-    neck.rotation.y=bank*.59+.064*Math.sin(phase*.7)+.06*beside;
-    neck.rotation.x=.04*Math.cos(phase-.1)+.085*effort-.24*beside+meet+.045*planted*Math.sin(phase*.63);
+    neck.rotation.y=bank*.59+.064*Math.sin(phase*.7)+.06*beside-.34*release*(1-smootherstep(depart,.2,.62));
+    neck.rotation.x=.04*Math.cos(phase-.1)+.085*effort-.24*beside+.26*release+meet+.045*planted*Math.sin(phase*.63);
     head.rotation.z=-bank*.68+.095*planted*Math.sin(phase*.56-.8);
-    head.rotation.x=-.057*Math.sin(phase-.99)-flight.pitch*.56-.19*beside+meet*.82-.026*planted*Math.sin(phase*.63-.45);
+    head.rotation.x=-.057*Math.sin(phase-.99)-flight.pitch*.56-.19*beside+.19*release+meet*.82-.026*planted*Math.sin(phase*.63-.45);
     jaw.rotation.x=-.024-.05*effort-.057*planted*(.5+.5*Math.sin(phase*1.4));
   }};
 }
