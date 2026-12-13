@@ -532,7 +532,11 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
       openDialog("project",document.querySelector<HTMLButtonElement>(opener)??undefined,id);
       return true;
     };
+    // A native #projects jump creates a history entry with no router state.
+    // Keep it on this route so Back can cancel a pending preview navigation.
+    const journalState=history.state;
     const navigate=()=>{
+      if(!history.state&&journalState)history.replaceState(journalState,"");
       if(!restoreProject(new URLSearchParams(location.search))){
         setAboutOpen(false);
         setProjectOpen(null);
@@ -570,7 +574,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     if(previous===projectOpen)return;
     if(projectOpen)url.searchParams.set("project",projectOpen);
     else url.searchParams.delete("project");
-    if(initialTextEdition&&projectOpen&&!previous)history.pushState({textPreview:true},"",url);
+    if(initialTextEdition&&projectOpen&&!previous)history.pushState({...history.state,textPreview:true},"",url);
     else history.replaceState(history.state,"",url);
   },[hydrated,initialTextEdition,projectOpen,project,homeTitle]);
   useEffect(() => progress.observe(newExpedition => {

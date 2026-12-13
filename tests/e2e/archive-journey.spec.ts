@@ -174,6 +174,14 @@ test("text readers can try each project in place and return from the rainforest"
     await expect(page).toHaveURL(/text=1#projects$/);
     expect(await page.evaluate(()=>scrollY)).toBe(before);
   }
+  // The #projects entry came from an anchor. Forward should reopen the last
+  // preview in place, preserving expanded sections and the original trigger.
+  await page.goForward();
+  await expect(dialog.getByRole("heading",{name:"VirtualPad"})).toBeVisible();
+  await expect(page).toHaveTitle("VirtualPad · Zack Shi");
+  await page.goBack();
+  await expect(page).toHaveURL(/text=1#projects$/);
+  await expect(works.last().getByRole("button",{name:/体验作品/})).toBeFocused();
   await expect(first.locator("p")).toBeVisible();
   expect(worldAssets).toEqual([]);
   await page.getByRole("link",{name:"直接进入雨林"}).click();
