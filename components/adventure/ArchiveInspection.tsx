@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import Image from "next/image";
-import {projectPath} from "@/world/adventure/project-link";
+import {projectLink} from "@/world/adventure/project-link";
 import type {AdventureControls} from "@/world/adventure/types";
 import {AdventureIcon, StarwingMark} from "./AdventureIcons";
 import {ProjectSample} from "./ProjectSample";
@@ -50,7 +50,7 @@ function ProjectLink({id,locale}:{id:string;locale:string}) {
 
   async function copy() {
     const text=new URLSearchParams(location.search).has("text");
-    const url=location.origin+projectPath(locale,id,text)+(text?"#projects":"");
+    const url=location.origin+projectLink(locale,id,text);
     try {
       await navigator.clipboard.writeText(url);
       setResult({});

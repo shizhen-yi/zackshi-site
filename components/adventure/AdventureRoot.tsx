@@ -10,7 +10,7 @@ import {atlasMarkerIcon,FieldAtlas} from "./FieldAtlas";
 import {prepareWordmark} from "@/world/adventure/prepare-wordmark";
 import {prepareOpeningTypeface} from "@/world/adventure/intro-typeface";
 import {prepareLandscape} from "@/world/adventure/prepare-landscape";
-import {projectTitle} from "@/world/adventure/project-link";
+import {projectLink,projectTitle} from "@/world/adventure/project-link";
 import {ContactLinks} from "@/components/world/ContactLinks";
 import {createProgress} from "@/world/state/progress";
 import {visitProjectAction} from "@/world/state/visit-events";
@@ -225,6 +225,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     try { localStorage.setItem("zackshi.quality", value); } catch { /* Session choice stays available. */ }
   };
   const isZh=locale!=="en";
+  const alternate=isZh?"en":"zh";
   const worldName=useTranslations("world")("title");
   const homeTitle=useTranslations("meta")("title");
   const worldHeading=isZh?worldName:worldName.toUpperCase();
@@ -1112,6 +1113,10 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
                 onClick={event=>{if(work.id!==project.id)openDialog("project",event.currentTarget,work.id);}}>
                 <small aria-hidden="true">0{i+1}</small>{work.name}
               </button>)}
+              {browsing&&<a href={projectLink(alternate,project.id,textEdition)} hrefLang={alternate} lang={alternate}
+                target="_blank" rel="noreferrer" aria-label={t("English (opens in a new tab)","中文（在新标签页打开）")}>
+                {t("English","中文")} <AdventureIcon name="external"/>
+              </a>}
             </nav>
           }>
             <ProjectRecord onContact={contactAuthor} key={project.id} project={project} place={projectPlace} locale={locale} recovered={found.includes(project.id)} />

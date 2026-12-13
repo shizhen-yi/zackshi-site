@@ -16,6 +16,12 @@
 .adv-inspection__record { display:grid; gap:clamp(18px,2.4vw,38px); grid-template-columns:1.16fr 1fr; }
 .adv-project-info { min-width:0; align-self:center; display:grid; gap:18px; }
 .adv-works { display:flex; gap:clamp(18px,3vw,56px); }
+.adv-works a {
+  display:inline-flex; align-items:center; gap:4px; margin-left:auto; padding:0 12px 12px 0;
+  color:var(--shrine-copy); font:500 14px/1.3 var(--font-ui); text-transform:none; text-decoration:none;
+}
+.adv-works a:hover, .adv-works a:focus-visible { color:var(--shrine-gold); text-decoration:underline; text-underline-offset:4px; }
+@media (max-width:540px) { .adv-works a { display:none; } }
 .adv-works button {
   display:flex; gap:10px; align-items:baseline; padding:3px 0 16px;
   color:var(--shrine-copy); border-bottom:2px solid transparent;

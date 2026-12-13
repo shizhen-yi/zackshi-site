@@ -275,6 +275,37 @@ test("home projects share one history entry and return to the original opening",
   await expect(page.locator(".adv-begin")).toBeVisible({timeout:30_000});
 });
 
+for(const text of [false,true]){
+  test(`the alternate language opens the current project without taking a draft (text=${text})`,async({page})=>{
+    const start=text?"/en?text=1&ref=home&project=zhiji#projects":"/zh?project=zhiji&ref=home";
+    const dest=text?"/zh?text=1&project=painbomber#projects":"/en?project=painbomber";
+    await page.setViewportSize({width:810,height:610});
+    await page.goto(start);
+    const work=page.locator(".adv-dialog--project");
+    await work.getByRole("button",{name:/PainBomber/}).click();
+    const draft=work.getByRole("textbox");
+    await draft.fill("private draft");
+    const alternate=work.getByRole("link",{name:text?/中文/:/English/});
+    await expect(alternate).toHaveAttribute("href",dest);
+    const popup=page.waitForEvent("popup");
+    await alternate.click();
+    const other=await popup;
+    await expect(other).toHaveURL(dest);
+    const preview=other.locator(".adv-dialog--project");
+    await expect(preview.getByRole("button",{name:text?"联系 Zack":"Contact Zack"})).toBeVisible();
+    await expect(preview.getByRole("textbox")).not.toHaveValue("private draft");
+    expect(await other.evaluate(()=>!!window.opener||"__THREE__" in window)).toBe(false);
+    if(text){
+      await other.keyboard.press("Escape");
+      await expect(other).toHaveURL("/zh?text=1#projects");
+      await expect(other.locator("#projects")).toBeInViewport();
+    }
+    await other.close();
+    await expect(draft).toHaveValue("private draft");
+    expect(await page.evaluate(()=>"__THREE__" in window)).toBe(false);
+  });
+}
+
 test("shared works keep the demo and contacts usable before the world loads",async({page})=>{
   await page.addInitScript(()=>{
     Object.defineProperty(navigator,"clipboard",{configurable:true,value:{
