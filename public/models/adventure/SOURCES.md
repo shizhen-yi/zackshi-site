@@ -118,8 +118,11 @@ front/side visual QA remains required. The machine-readable run is recorded at
 Starwing is an original armored dragon for Emerald Star Valley, modeled
 and rigged in Blender 5.1. The projected texture on the scales and wing
 membranes comes from the original ImageGen dragon concept. The deployed
-GLB has 22 joints, two skinned primitives, 15,584 triangles and one
-embedded WebP texture. It has no baked animation clips.
+GLB has 22 joints, two skinned primitives, 17,084 triangles and one
+embedded WebP texture. The eyelids, swept cheek plates and fangs use
+vertex colours on the existing head and jaw rig. Signed 16-bit normals
+(`KHR_mesh_quantization`) keep the model under 540 KiB without reducing
+position precision. It has no baked animation clips.
 
 The first desktop summon loads the model. `world/adventure/starwing.ts`
 samples the ground under each paw once per summon and drives the legs,
