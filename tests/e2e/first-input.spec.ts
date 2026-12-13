@@ -327,6 +327,22 @@ test("a silent visit defers sound until enabled in pause and resumes without mov
   }
 });
 
+test("a rejected waterfall loop retries the WAV without interrupting the spring", async ({page}) => {
+  const sounds: string[] = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (/recorded-(cascades|spring-pool)\./.test(path)) sounds.push(path);
+  });
+  await page.route("**/recorded-cascades.*.ogg", route => route.fulfill({contentType:"audio/ogg", body:"invalid"}));
+  await page.goto("/zh?debug=1", {waitUntil:"domcontentloaded"});
+  await skipMetalOpening(page);
+  await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout:45_000});
+  await expect.poll(() => sounds.filter(path => /cascades.*\.wav$/.test(path))).toHaveLength(1);
+  expect(sounds.filter(path => /cascades.*\.ogg$/.test(path))).toHaveLength(1);
+  expect(sounds.filter(path => /spring-pool.*\.ogg$/.test(path))).toHaveLength(1);
+  await expect(page.locator(".adventure-canvas canvas")).toHaveAttribute("data-audio","running");
+});
+
 test("the sound gate unlocks one mixer reused through holding, landing and pause", async ({page}) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));

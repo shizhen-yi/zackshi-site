@@ -2,6 +2,8 @@
 
 The browser loads the edited recordings from the site's own origin. The source downloads listed here are licensed under CC0 1.0. The game edits the recordings for looping, playback levels, or shorter events.
 
+The waterfall and spring loops use 80 kb/s Ogg Opus on the web. The mono WAV masters serve as a fallback and remain the source for the offline preview.
+
 | Game use | Recording and author | Source |
 | --- | --- | --- |
 | Background air throughout the opening and valley | Open-field wind from **Park ambiences**, Thimras | [OpenGameArt](https://opengameart.org/content/park-ambiences) |

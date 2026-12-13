@@ -125,8 +125,15 @@ export function createAdventureAudio(canvas: HTMLCanvasElement, takeEntryAudio?:
   }
 
   function loadAmbience(output: AudioContext, name: 'forest' | 'falls' | 'pool', add: (buffer: AudioBuffer) => void) {
-    void recordedSound(name).then(bytes => output.decodeAudioData(bytes.slice(0))).then(buffer => {
-      if (!disposed) add(buffer);
+    const decode = (key: Parameters<typeof recordedSound>[0]) =>
+      recordedSound(key).then(bytes => output.decodeAudioData(bytes.slice(0)));
+    // Web Audio support for Ogg/Opus varies. Keep the original seamless
+    // loops available for decoders that reject the smaller files.
+    const loop = name === 'forest' ? decode(name) : decode(`${name}Opus`).catch(() => {
+      if (!disposed) return decode(name);
+    });
+    void loop.then(buffer => {
+      if (buffer && !disposed) add(buffer);
     }).catch(() => {});
   }
 

@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
   turbopack: {
     rules: {
       "*.mp3": { type: "asset" },
+      "*.ogg": { type: "asset" },
       "*.wav": { type: "asset" },
     },
   },
@@ -16,7 +17,7 @@ const nextConfig: NextConfig = {
     const introPreview = /[/\\]docs[/\\]intro-audio[/\\]intro-preview\.wav$/;
     config.module.rules.push({
       include: dev ? [recordings, introPreview] : recordings,
-      test: /\.(?:mp3|wav)$/,
+      test: /\.(?:mp3|ogg|wav)$/,
       type: "asset/resource",
       generator: { filename: "static/media/[name].[contenthash:8][ext]" },
     });
