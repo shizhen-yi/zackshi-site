@@ -70,13 +70,13 @@ function TravelControls({flight, station, atLookout, launchHint, returnLabel, gu
     ["F", ride?.phase==="perched"?t("上鞍起飞","Mount and fly"):t("取消呼唤","Cancel call")],
     ...ride?.phase==="perched" ? [["Q", guidedLabel]] : [],
     ["W A S D", t("走开","Walk away")],
-  ] : ride?.guided ? [
+  ] : ride?.guided && !ride.canLandOnBridge ? [
     ["W A S D",t("接手飞行","Take control")], [t("拖动","Drag"),t("环顾","Look around")],
     ["F", returnLabel],
   ] : ride ? [
     ["A D", t("转向","Steer")], ["W S", t("爬升 / 俯冲","Climb / dive")],
     ["Shift", t("加速","Boost")], [t("拖动","Drag"), t("环顾","Look around")],
-    ["E", t("降落","Land")], ["F", returnLabel],
+    ride.canRejoin ? ["Q", guidedLabel] : ["E", t("降落","Land")], ["F", returnLabel],
   ] : [
     ["W A S D", t("移动","Move")], ["Shift", t("奔跑","Run")],
     ["Space", t("跳跃","Jump")], ["F", flight === "loading" ? t("取消呼唤","Cancel call") : t("呼唤星翎","Call Starwing")],
@@ -89,6 +89,7 @@ function TravelControls({flight, station, atLookout, launchHint, returnLabel, gu
     : !ride && atLookout ? t("按 F 呼唤星翎。按 Q 前往金针所指的站点，或按 F 自由飞行。空中按 F 返回谷底。","Press F to call Starwing. Press Q to follow the gold needle or F to fly freely. Press F in flight to return to the valley.")
     : !ride ? t(`单击扫描，拖动环顾，滚轮缩放。星翎每次可飞 ${FLIGHT.duration} 秒。`,`Click to scan, drag to look and scroll to zoom. Flights last ${FLIGHT.duration} seconds.`)
     : ride.canLandOnBridge ? t("按 E 落在观景台。离开时呼唤星翎，起飞后按 F 返回谷底。","Press E to land on the overlook. Call Starwing to take off and press F in flight to go home.")
+    : ride.canRejoin ? t("按 Q 让星翎绕回双瀑，靠近观景台时按 E 降落。","Press Q to circle back to Twin Falls, then E to land near the lookout.")
     : ride.toStation ? t("抵达后自动降落，超时返航。按方向键接手，按 M 改换目的地。","Land on arrival or return when time runs out. Steer to take control or press M to reroute.")
     : ride.guided ? t("星翎会带你飞到双瀑观景台上方。看到观景台提示后，按 E 降落。","Starwing leads you over Twin Falls. Press E when the lookout appears to land.")
     : station ? t(`按 E 降落在${station}，落地后再按 E 交互。`,`Press E to land at ${station}, then E again to interact.`)
@@ -728,7 +729,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
   const bridgeDistance=Math.round(Math.hypot(frame.x-LOOKOUT.x,frame.z-LOOKOUT.z));
   const atLookout=!ride&&bridgeDistance<=LOOKOUT.rx+1;
   const destination=targetWork?.name??t("归途灯塔","Beacon");
-  const guidedLabel=ride?.fromLookout?t(`飞往${destination}`,`Fly to ${destination}`):t("飞往双瀑","Fly to Twin Falls");
+  const guidedLabel=ride?.canRejoin?t("飞回双瀑","Back to Twin Falls"):ride?.fromLookout?t(`飞往${destination}`,`Fly to ${destination}`):t("飞往双瀑","Fly to Twin Falls");
   const launchHint=ride?.fromLookout ? t("向南飞入山谷 · 空中按 F 返航","Fly south · Press F in flight to return")
     : t("自由飞行，或让星翎带路","Fly freely or let Starwing lead");
   const returnLabel=ride?.fromLookout ? t("返回谷底","Return to valley") : t("返回起点","Return home");
@@ -811,7 +812,10 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
           <span>{atlasMarkerIcon(passage.id)} {passage.number}　{targetWork?.name??t("终章","Finale")}</span>
           <strong><span className="adv-sr-only">{t("前往","Travelling to ")}</span>{isZh?passage.label:passage.en}</strong>
         </div> : ride ? <div className="adv-air" data-phase={ride.phase} data-guided={ride.guided||undefined} data-ending={ride.seconds<=7||undefined}>
-          {waiting?<strong>{t("星翎","STARWING")}</strong>:bridge&&!descending?
+          {waiting?<strong>{t("星翎","STARWING")}</strong>:ride.canRejoin?
+            <strong><button type="button" aria-keyshortcuts="Q" onClick={()=>controls.current?.toggleFlight(true)}>
+              {guidedLabel} · {bridgeDistance} m <kbd>Q</kbd>
+            </button></strong>:bridge&&!descending?
             <strong>{lookoutName} {ride.canLandOnBridge?t("· 已抵达","· Arrived"):`· ${bridgeDistance} m`}</strong>:descending||below?<strong>{localWork?.name??region}</strong>:
             <Wayfinder frame={frame} target={storyTarget} locale={locale} onOpen={openMap}
               mission={isZh?storyTarget.label:storyTarget.en}/>}

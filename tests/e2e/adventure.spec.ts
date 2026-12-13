@@ -896,6 +896,15 @@ test("flying past the lookout clears the arrival prompt together with the landin
     await expect(panel).toHaveAttribute("data-phase","flying");
     await expect(panel).toHaveAttribute("data-phase","turning",{timeout:7_000});
     await expect(panel.locator("small")).toHaveText(/Turning back.*\d+ s/);
+    await expect(panel.getByRole("button",{name:/Back to Twin Falls/})).toBeVisible();
+    await page.keyboard.press("q");
+    // An OS repeat of the W held before Q must not cancel the new course.
+    await page.keyboard.down("w");
+    await expect(panel).toHaveAttribute("data-guided");
+    await expect(land).toBeVisible({timeout:15_000});
+    await page.keyboard.press("e");
+    await expect(page.locator("[data-lookout]")).toBeVisible({timeout:20_000});
+    await expect(page.locator(".adventure-canvas canvas")).toHaveAttribute("data-found","");
   } finally {
     await page.keyboard.up("Shift");
     await page.keyboard.up("w");

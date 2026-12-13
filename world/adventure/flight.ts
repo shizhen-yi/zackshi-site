@@ -10,7 +10,7 @@ export {FLIGHT} from './navigation';
 export type FlightReadout = {
   phase:'calling'|'perched'|'rising'|'flying'|'turning'|'returning'|'landing';
   seconds:number; altitude:number; rimAhead:boolean; station?:PlaceId; objective:ReturnType<typeof nextObjective>;
-  canLandOnBridge:boolean; fromLookout:boolean; guided:boolean; toStation:boolean;
+  canLandOnBridge:boolean; canRejoin:boolean; fromLookout:boolean; guided:boolean; toStation:boolean;
 };
 
 // Angles in radians along the open trail at each forecourt. Leave a clear
@@ -55,7 +55,7 @@ export class ValleyFlight {
   time=0;
   approach=1;
   waiting=false;
-  guide?:'lookout'|'station';
+  guide?:'lookout'|'rejoin'|'station';
   get guided() { return !!this.guide; }
   bank=0;
   pitch=0;
@@ -131,9 +131,25 @@ export class ValleyFlight {
     return place.id;
   }
 
+  private get bridgeDistance() {
+    return Math.hypot(this.position.x-LOOKOUT.x,this.position.z-LOOKOUT.z);
+  }
+
   get canLandOnBridge() {
-    const dx=this.position.x-LOOKOUT.x,dz=this.position.z-LOOKOUT.z;
-    return this.guide!=='station'&&this.bridgeLaunchClear&&!this.landingOnBridge&&!this.recall&&!this.returning&&Math.hypot(dx,dz)<LOOKOUT.range;
+    return this.guide!=='station'&&this.bridgeLaunchClear&&!this.recall&&this.bridgeDistance<LOOKOUT.range;
+  }
+
+  // Reserve time for the turn, the crossing and a second chance to press E.
+  get canRejoin() {
+    return this.time<FLIGHT.duration-10 && this.position.z<LOOKOUT.z && this.bridgeLaunchClear
+      && !this.waiting && !this.recall && !this.guided && !this.canLandOnBridge;
+  }
+
+  rejoinLookout() {
+    if(!this.canRejoin)return false;
+    this.guide='rejoin';
+    this.turning=false;
+    return true;
   }
 
   landOnBridge() {
@@ -161,7 +177,7 @@ export class ValleyFlight {
   readout():FlightReadout {
     return {
       guided:this.guided, toStation:this.guide==='station', objective:this.objective, station:this.landingAt??this.stationInReach()?.id,
-      canLandOnBridge:this.canLandOnBridge, fromLookout:this.fromLookout, rimAhead:this.approachingRim(),
+      canLandOnBridge:this.canLandOnBridge, canRejoin:this.canRejoin, fromLookout:this.fromLookout, rimAhead:this.approachingRim(),
       phase:this.waiting?(this.approach<1?'calling':'perched'):this.destination||this.landingOnBridge?'landing':this.recall?'returning':this.time<FLIGHT.lift?'rising':this.turning?'turning':'flying',
       seconds:Math.max(0, Math.ceil(FLIGHT.duration-this.time)), altitude:Math.round(this.position.y)
     };
@@ -260,9 +276,10 @@ export class ValleyFlight {
         turn=held('KeyA','ArrowLeft')-held('KeyD','ArrowRight');
         climb=held('KeyW','ArrowUp')-held('KeyS','ArrowDown');
         const r=Math.hypot(p.x,p.z), rim=flightRim(p.x,p.z,p.y);
-        // Keep the same climbing envelope and time budget as free flight.
-        // Slow down to turn onto course and gain height before the northern rim.
-        if(turn||climb||this.canLandOnBridge)this.guide=undefined;
+        // Stay on course across the outer edge on a second pass. A glancing
+        // approach would otherwise leave only a fraction of a second to land.
+        const reached=this.guide==='rejoin'?this.bridgeDistance<LOOKOUT.range/2:this.canLandOnBridge;
+        if(turn||climb||reached)this.guide=undefined;
         let pace=boost?13:7.8-2.1*climb;
         if(this.guided){
           const inbound=this.guide==='station';
@@ -273,7 +290,11 @@ export class ValleyFlight {
           const altitude=lerp(FLIGHT.cruise,ceiling,smootherstep(-p.z,40,110));
           climb=inbound?clamp((altitude-p.y)/6.4,-1,1):1;
           boost=true;
-          pace=(inbound?13:clamp(rim.radius-r-3,0,13))*Math.max(0,Math.cos(bearing));
+          // On the outbound leg wait for the rim to open. On the second
+          // pass bank in the space available, then accelerate toward the dial.
+          const room=Math.max(0,rim.radius-r-3);
+          pace=(this.guide==='lookout'?Math.min(13,room):13)*Math.max(0,Math.cos(bearing));
+          if(this.guide==='rejoin')pace=Math.max(pace,Math.min(6.8,room));
         }
         // Follow the inward tangent before reaching the rim, even when flying directly outward.
         const inward=angle(rim.inward-this.yaw);
@@ -284,17 +305,21 @@ export class ValleyFlight {
         if(this.turning&&!this.guided&&(!turn||Math.abs(inward)<2.7))turn=Math.sign(inward);
         this.yaw+=turn*(this.turning?1.34:1.02)*dt;
         this.speed=damp(this.speed,this.turning?6.8:pace,3,dt);
-        p.x-=Math.sin(this.yaw)*this.speed*dt;p.z-=Math.cos(this.yaw)*this.speed*dt;
+        const x=p.x-Math.sin(this.yaw)*this.speed*dt,z=p.z-Math.cos(this.yaw)*this.speed*dt;
         this.vertical=damp(this.vertical,climb*6.4,4,dt);
         const proposedY=clamp(p.y+dt*this.vertical,floor,ceiling);
         // Level off at the edge instead of dragging a diving rider back to the basin.
         if(proposedY<p.y && r>flightBoundaryAt(p.x,p.z,proposedY))this.vertical=0;
         else p.y=proposedY;
         if(p.y===floor||p.y===ceiling)this.vertical=0;
-        const safeRadius=flightBoundaryAt(p.x,p.z,p.y), distance=Math.hypot(p.x,p.z);
-        if(distance>safeRadius){
-          const scale=safeRadius/Math.max(.01,distance);
-          p.x*=scale;p.z*=scale;
+        const safeRadius=flightBoundaryAt(x,z,p.y), distance=Math.hypot(x,z);
+        if(distance<=safeRadius){p.x=x;p.z=z;}
+        else if(this.guide==='rejoin'){
+          // At the rim finish banking in place instead of sliding backwards along the ellipse.
+          this.speed=0;
+        }else{
+          const scale=safeRadius/distance;
+          p.x=x*scale;p.z=z*scale;
           this.turning=true;
         }
         climb=this.vertical/6.4;

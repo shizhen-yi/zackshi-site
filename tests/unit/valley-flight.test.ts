@@ -294,6 +294,55 @@ describe('ValleyFlight', () => {
     expect(flight.readout().rimAhead).toBe(false);
   });
 
+  it.each([[0,-161,0,92],[-30,-125,9,81],[-60,-122,2,88],[0,-185,0,92]])(
+    'brings the rider back over Twin Falls from (%i,%i) without spending the landing window on a tangent', (x,z,heading,y) => {
+      const ride=new ValleyFlight(new Vector3(0,0,20),heading*Math.PI/6);
+      expect(ride.rejoinLookout()).toBe(false);
+      ride.position.set(x,y,z);ride.speed=13;ride.time=18;
+      expect(ride.readout().canRejoin).toBe(true);
+      expect(ride.rejoinLookout()).toBe(true);
+      expect(ride.readout()).toMatchObject({guided:true,canRejoin:false,seconds:24});
+      while(!ride.canLandOnBridge&&ride.time<26){
+        const previous=ride.position.clone();
+        ride.step(.05,empty,false);
+        const p=ride.position,delta=p.clone().sub(previous);
+        expect(delta.x*Math.sin(ride.yaw)+delta.z*Math.cos(ride.yaw)).toBeLessThan(1e-6);
+        expect(Math.hypot(p.x,p.z)).toBeLessThanOrEqual(flightBoundaryAt(p.x,p.z,p.y)+1e-6);
+      }
+      expect(ride.canLandOnBridge).toBe(true);
+      advance(ride,4);
+      expect(ride.guided).toBe(false);
+      expect(ride.landOnBridge()).toBe(true);
+      expect(ride.rejoinLookout()).toBe(false);
+      expect(ride.touchdown.toArray()).toEqual([LOOKOUT.x,LOOKOUT.y,LOOKOUT.z]);
+    });
+
+  it('keeps the previous position inside the rim when a dive turns into a second pass', () => {
+    const ride=new ValleyFlight(new Vector3(0,.1,20),-.3);
+    const climb=hold('KeyW','ShiftLeft'), dive=hold('KeyS','ShiftLeft');
+    for(let i=0;i<1889;i++)ride.step(1/120,ride.position.z<-126?dive:climb,false);
+    expect(ride.rejoinLookout()).toBe(true);
+    for(let i=0;i<120;i++){
+      ride.step(1/120,empty,false);
+      const {x,y,z}=ride.position;
+      expect(Math.hypot(x,z)).toBeLessThanOrEqual(flightBoundaryAt(x,z,y)+1e-7);
+    }
+  });
+
+  it('allows a steering takeover on the second pass and respects the clock and a selected exhibit', () => {
+    const ride=new ValleyFlight(new Vector3(0,0,20),0);
+    advance(ride,17,hold('KeyW','ShiftLeft'));
+    expect(ride.rejoinLookout()).toBe(true);
+    advance(ride,.15,hold('KeyD'));
+    expect(ride.readout()).toMatchObject({guided:false,canRejoin:true});
+    expect(ride.flyTo(PLACES[0])).toBe(true);
+    expect(ride.rejoinLookout()).toBe(false);
+    advance(ride,.05,hold('KeyD'));
+    ride.time=FLIGHT.duration-10;
+    expect(ride.rejoinLookout()).toBe(false);
+    expect(ride.readout().seconds).toBe(10);
+  });
+
   it('commits a safe lookout landing without creating a station', () => {
     const ride=new ValleyFlight(new Vector3(0,FLIGHT.cruise,20),0);
     advance(ride,15,hold('ShiftLeft','KeyW'));

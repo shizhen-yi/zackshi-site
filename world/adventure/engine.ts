@@ -1085,10 +1085,12 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  }
  async function toggleFlight(guided=false){
   if(disposed||fatal||mode!=='explore'||paused||journey||mobile||!model)return;
-  if(guided&&(!flight?.waiting||flight.approach<1))return;
+  if(guided&&(!flight||flight.approach<1))return;
   if(flight){
-   if(!flight.waiting)flight.returnHome();
-   else if(!flight.mount(guided)){endFlight('depart');return;}
+   if(!flight.waiting){
+    if(!guided)flight.returnHome();
+    else if(flight.rejoinLookout())keys.clear();
+   }else if(!flight.mount(guided)){endFlight('depart');return;}
    else{clearInput();contact.visible=false;audio.play('enter');}
    options.onFlight?.(flight.readout());
    return;
@@ -1737,14 +1739,17 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    return;
   }
   if(mode!=='explore')return;
-  if((e.code==='KeyF'||(e.code==='KeyQ'&&flight?.waiting))&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.repeat){
+  if((e.code==='KeyF'||(e.code==='KeyQ'&&flight))&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.repeat){
    void toggleFlight(e.code==='KeyQ');return;
   }
   if(movementCodes.has(e.code)&&!e.code.startsWith('Shift')){
    e.preventDefault();
    if((flight?.waiting||summoning)&&!e.repeat)endFlight('depart');
    // A quick tap can be released before the next simulation step.
-   if(flight?.guided&&e.code!=='Space')flight.guide=undefined;
+   if(flight?.guided&&e.code!=='Space'){
+    if(e.repeat)return;
+    flight.guide=undefined;
+   }
   }
   keys.add(e.code);
   if(e.repeat)return;
