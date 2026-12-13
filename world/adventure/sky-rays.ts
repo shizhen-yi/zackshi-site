@@ -186,7 +186,7 @@ export function buildSkyRays(parent: THREE.Group, clock: {value:number}) {
   parent.add(flock);
   const pose=new THREE.Object3D(), look=new THREE.Vector3();
   let clearance=0,beaconLift=0;
-  const thermal=routes.map(()=>0),avoidance=routes.map(()=>0);
+  const thermal=routes.map(()=>0),avoidance=routes.map(()=>({intent:0,turn:0,x:0,z:0}));
   return (time: number, dt: number, exploring: boolean, visitor?:THREE.Vector3) => {
     const previous=clearance, previousLift=beaconLift;
     clearance=THREE.MathUtils.damp(clearance,exploring?0:1,1.55,dt);
@@ -206,10 +206,17 @@ export function buildSkyRays(parent: THREE.Group, clock: {value:number}) {
       // explorer crosses the centre line or drops back to the ground.
       const dx=visitor?visitor.x-x:0, dz=visitor?visitor.z-z:0;
       const encounter=visitor ? 1-THREE.MathUtils.smoothstep(Math.hypot(dx,dz),4,13) : 0;
-      const turn=THREE.MathUtils.damp(avoidance[index],encounter*Math.tanh((dx*vz-dz*vx)*.45),3,dt);
-      avoidance[index]=turn;
-      x-=turn*vz*.38;
-      z+=turn*vx*.38;
+      const dodge=avoidance[index];
+      dodge.intent=THREE.MathUtils.damp(dodge.intent,encounter*Math.tanh((dx*vz-dz*vx)*.45),3.6,dt);
+      const previousTurn=dodge.turn;
+      const turn=dodge.turn=THREE.MathUtils.damp(previousTurn,dodge.intent,3.6,dt);
+      // Include the sidestep in the heading, without multiplying it by the
+      // much faster camera clearance move during the finale.
+      const offsetX=turn*route.rz*sn*route.pace*.38,offsetZ=turn*route.rx*cs*route.pace*.38;
+      const forwardX=vx+(dt>0?(offsetX-dodge.x)/dt:0);
+      const forwardZ=vz+(dt>0?(offsetZ-dodge.z)/dt:0);
+      dodge.x=offsetX;dodge.z=offsetZ;
+      x+=offsetX;z+=offsetZ;
       // Rays in the upper flock ride the same updraft as the explorer.
       // Leave an open lane below the saddle and pitch into the actual climb.
       const before=thermal[index];
@@ -222,13 +229,13 @@ export function buildSkyRays(parent: THREE.Group, clock: {value:number}) {
       thermal[index]=visitor?Math.min(room,rise):rise;
       const climb=nearby?0:Math.max(5,24-route.y);
       const y=base+thermal[index]+climb*beaconLift;
-      const dy=thermal[index]-before+climb*(beaconLift-previousLift);
+      const dy=thermal[index]-before+climb*(beaconLift-previousLift)+.32*(turn*turn-previousTurn*previousTurn);
       const vy=route.lift*Math.cos(wave)*route.pace*1.73+(dt>0?dy/dt:0);
       const lateral=vx*(-route.rz*cs*route.pace**2)-vz*(-route.rx*sn*route.pace**2);
-      const bank=THREE.MathUtils.clamp(Math.atan2(lateral,(vx*vx+vz*vz)*1.15),-.62,.62);
+      const bank=THREE.MathUtils.clamp(Math.atan2(-lateral,(vx*vx+vz*vz)*1.15),-.62,.62);
       pose.position.set(x,y,z);
       // The nose is on local -Z, while Object3D.lookAt points local +Z.
-      look.set(x-vx,y-vy*.82,z-vz);
+      look.set(x-forwardX,y-vy,z-forwardZ);
       pose.lookAt(look);
       pose.rotateZ(bank+.055*Math.sin(wave*2.4+index));
       pose.scale.setScalar(route.scale);

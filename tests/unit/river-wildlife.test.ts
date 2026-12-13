@@ -159,3 +159,24 @@ test('river swifts lean into each bend and climb consistently across frame rates
     expect(new THREE.Vector3(0,1,0).transformDirection(matrix).dot(inward)).toBeGreaterThan(0);
   }
 });
+
+test('fish turn progressively as a foot and a ripple cross their school',()=>{
+  const ripple=new THREE.Vector4(0,0,0,0),fish=createSpringFish({value:0},[ripple],()=>-1);
+  const pool=fish.root.children[0] as THREE.InstancedMesh,matrix=new THREE.Matrix4();
+  const previous=Array.from({length:pool.count},()=>new THREE.Vector3());
+  const nose=new THREE.Vector3(),visitor=new THREE.Vector3();
+  let peak=0;
+  for(let i=0;i<240;i++){
+    const t=i/60;
+    visitor.copy(pool.position);visitor.x+=2*t-3;
+    if(i===85)ripple.set(visitor.x,visitor.z,t,1);
+    fish.update(t,visitor);
+    previous.forEach((last,j)=>{
+      pool.getMatrixAt(j,matrix);
+      nose.set(0,0,1).transformDirection(matrix);
+      if(i)peak=Math.max(peak,last.angleTo(nose));
+      last.copy(nose);
+    });
+  }
+  expect(peak).toBeLessThan(.1);
+});

@@ -186,11 +186,13 @@ export function createSpringFish(
         if(initial)heading.yaw=Math.atan2(-spring.rx*Math.sin(phase),spring.rz*Math.cos(phase));
         else if(dx*dx+dz*dz>1e-7){
           const error=Math.atan2(dx,dz)-heading.yaw;
-          heading.yaw+=Math.atan2(Math.sin(error),Math.cos(error))*turnBlend;
+          // A passing ripple can reverse the target velocity within one frame.
+          const steer=Math.atan2(Math.sin(error),Math.cos(error))*turnBlend;
+          heading.yaw+=THREE.MathUtils.clamp(steer,-5.2*dt,5.2*dt);
         }
         heading.x=x;heading.z=z;
         pose.position.set(x,-depth,z);
-        pose.rotation.set(.05*Math.sin(phase*2)-alarm*.12,heading.yaw,.10*Math.cos(phase+i));
+        pose.rotation.set(.05*Math.sin(phase*2)-alarm*.12,heading.yaw,.10*Math.cos(phase+i),'YXZ');
         pose.scale.setScalar(.61+i*.029);
         pose.updateMatrix();
         school.setMatrixAt(i,pose.matrix);

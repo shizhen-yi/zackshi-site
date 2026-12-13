@@ -74,3 +74,25 @@ describe('canopy ray flight',()=>{
     expect(peak).toBeGreaterThan(60);
   });
 });
+
+it('banks toward the canopy orbit and follows the actual sidestep near the explorer',()=>{
+  const parent=new THREE.Group(),update=buildSkyRays(parent,{value:0});
+  const rays=parent.getObjectByName('SkyRayBodies') as THREE.InstancedMesh;
+  const matrix=new THREE.Matrix4(),last=new THREE.Vector3(),visitor=new THREE.Vector3();
+  for(let i=0;i<360;i++){
+    const t=i/60;
+    visitor.set(-2+t*1.6,0,5-t*1.8);
+    update(t,1/60,true,i<210?undefined:visitor);
+    rays.getMatrixAt(0,matrix);
+    const p=new THREE.Vector3().setFromMatrixPosition(matrix);
+    if(i<210){
+      const inward=new THREE.Vector3(-1.4,p.y,-7.2).sub(p);
+      expect(new THREE.Vector3(0,1,0).transformDirection(matrix).dot(inward)).toBeGreaterThan(0);
+    }
+    if(i>0){
+      const nose=new THREE.Vector3(0,0,-1).transformDirection(matrix);
+      expect(nose.angleTo(p.clone().sub(last))).toBeLessThan(.03);
+    }
+    last.copy(p);
+  }
+});
