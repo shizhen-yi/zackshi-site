@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {PerspectiveCamera, Vector3} from 'three';
-import {PLACES, terrainHeight} from '../../world/adventure/terrain';
-import {cameraAvatarVisibility, cameraClearanceFraction, recoverCameraBoom, recoverShortCameraBoom, type CameraSolid} from '../../world/adventure/camera-clearance';
+import {beaconCollisionCylinders, PLACES, SOLIDS, terrainHeight} from '../../world/adventure/terrain';
+import {cameraAvatarVisibility, cameraClearanceFraction, perchAngle, recoverCameraBoom, recoverShortCameraBoom, type CameraSolid} from '../../world/adventure/camera-clearance';
 import {FINALE_ANCHOR, finaleComposition, setWalkAim, setWalkEye, WALK_CAMERA} from '../../world/adventure/camera-config';
 
 const flat = () => 0;
@@ -10,6 +10,18 @@ const ray = (desired: {x:number;y:number;z:number}, solids: readonly CameraSolid
   cameraClearanceFraction({x: 0, y: 1.5, z: 0}, desired, solids, ground);
 
 describe('adventure camera clearance', () => {
+  it('frames the perch outside station walls and leaves open ground alone', () => {
+    const walls = SOLIDS.flatMap(s => beaconCollisionCylinders(s).map(c => ({...c, height:s.height})));
+    expect(perchAngle({x:0,y:0,z:20}, 0, walls)).toBe(0);
+    for (const [x,z,yaw] of [[22,-16,Math.PI], [16,15,Math.PI/2], [-17,-17,-Math.PI/2]]) {
+      const pivot = {x,y:1.6,z};
+      const clearance = (a:number) => cameraClearanceFraction(pivot,
+        {x:x+11*Math.sin(a), y:3, z:z+11*Math.cos(a)}, walls, flat);
+      expect(clearance(yaw)).toBeLessThan(1);
+      expect(clearance(yaw+perchAngle(pivot,yaw,walls))).toBe(1);
+    }
+  });
+
   it.each([[801,600],[899,640],[1440,900]])('frames the entire name left of the finale at %dx%d', (width, height) => {
     const view = finaleComposition(width, height, 52);
     const camera = new PerspectiveCamera(view.fov, width / height);

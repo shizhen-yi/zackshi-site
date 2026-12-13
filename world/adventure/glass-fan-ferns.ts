@@ -230,5 +230,5 @@ export function buildGlassFanFerns(
     leafMesh.receiveShadow=stemMesh.receiveShadow=true;
     root.add(leafMesh,stemMesh);
   });
-  return {root,stages};
+  return {root,stages,surface};
 }

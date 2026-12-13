@@ -963,6 +963,7 @@ export function buildAlienBiome(
   let wildlife: ((time: number, player: THREE.Vector3 | undefined, dt: number, reveal: number) => void) | undefined;
   const biomeColliders = [...colliders];
   const ferns = buildGlassFanFerns(height,clock,fernVisitor,woodMaterial,returnWave,livingSignal,prepared?.ferns);
+  sightline.attach(ferns.surface);
   let updateRays: ReturnType<typeof buildSkyRays>;
   let updateSwifts: ReturnType<typeof buildRiverSwifts>;
   let updateSkippers: ReturnType<typeof buildBankSkippers>;

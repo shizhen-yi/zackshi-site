@@ -34,7 +34,7 @@ import {ValleyFlight,stationApproach,STATION_HEADING,TAKEOFF} from './flight';
 import {rigStarwing} from './starwing';
 import {createRidingPose} from './riding-pose';
 import {WALK_CAMERA,PROLOGUE_FOV,FINALE_ANCHOR,finaleComposition,setWalkEye,setWalkAim} from './camera-config';
-import {CAMERA_VISIBLE_DISTANCE,cameraClearanceFraction,cameraAvatarVisibility,recoverCameraBoom,recoverShortCameraBoom} from './camera-clearance';
+import {CAMERA_VISIBLE_DISTANCE,cameraClearanceFraction,cameraAvatarVisibility,perchAngle,recoverCameraBoom,recoverShortCameraBoom} from './camera-clearance';
 import {createPerformanceStats} from './performance';
 import {createFrameProfiler} from './frame-profiler';
 import {createTransitionProfile} from './transition-profile';
@@ -321,10 +321,11 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  // Keep locomotion, camera recovery and journey clearance on the same authored
  // footprint. VirtualPad is a capsule, represented as overlapping cylinders so
  // the existing circular obstacle solver never creates a broad air wall.
- const allSolids=SOLIDS.flatMap(solid=>{
+ const walls=SOLIDS.flatMap(solid=>{
    const height=terrainHeight(solid.x,solid.z)+solid.height;
    return beaconCollisionCylinders(solid).map(cylinder=>({...cylinder,height}));
  });
+ const allSolids=[...walls];
  const installWorld=async(buildEnvironment:WorldBuilder,prepared?:LandscapeBuffers)=>{
   if(disposed||fatal||world)return;
   const installed=buildEnvironment(scene,value=>{worldLoad=value;reportLoad();},manager=>{loadWatchdog.attach(manager,'world');loadDiagnostics?.attach(manager,'world');},{pulseData,wildlifeObstacles:allSolids,prepared:prepared?unpackLandscape(prepared):undefined,progressiveTextures:textureMode!=='full',preferBitmap:!(debug&&new URLSearchParams(location.search).get('images')==='html'),compressedTextures,skipUnusedMetalLighting,onTextureStreaming:debug?snapshot=>{host.dataset.textureStreaming=JSON.stringify(snapshot);}:undefined});
@@ -721,7 +722,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
  let summoning=false, summonId=0;
  let overlook:ReturnType<typeof import('./sky-lookout').createSkyLookout>|undefined;
  const reducedFlight=matchMedia('(prefers-reduced-motion: reduce)');
- let lookoutPan=0;
+ let lookoutPan=0,perchPan=0;
  let valley:{point:THREE.Vector3;eye:THREE.Vector3;aim:THREE.Vector3;yaw:number;pitch:number}|undefined;
  const stationPitch=-.16,overlookPitch=.42;
  const landingEye=new THREE.Vector3(),landingAim=new THREE.Vector3();
@@ -1150,6 +1151,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   landingEye.copy(camera.position);landingAim.copy(smoothLook);
   flight=new ValleyFlight(player.position,valley?.yaw??yaw,found,valley?.point,playerGround);flight.summon();
   overlook?.aim(nextObjective(LOOKOUT,found));
+  perchPan=perchAngle(flight.origin,flight.yaw,walls);
   mount.settle(flight,playerGround);
   options.onFlight?.(flight.readout());audio.play('scan');
  }
@@ -1170,7 +1172,9 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    const facing=mount!.greeting, turn=avatarYaw-ride.yaw-facing;
    model.rotation.y=ride.dismount?0:(Math.atan2(Math.sin(turn),Math.cos(turn))*(1-face)+facing)*(1-ride.seated);
   }
-  const boom=height+(1-height)*greeting*.68;
+  // Hold the chosen side until the rider clears the tallest station.
+  const shelter=perchPan!==0 ? 1-THREE.MathUtils.smootherstep(ride.time,1.64,3.42) : 0;
+  const boom=height+(1-height)*Math.max(greeting,shelter*face)*.68;
   const high=THREE.MathUtils.smootherstep(p.y,41,86);
   // The boom rises with the rider. Interpolate the offset, never the altitude twice.
   const reveal=THREE.MathUtils.smootherstep(ride.time,2.9,6.7);
@@ -1183,7 +1187,8 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   const {smootherstep,lerp}=THREE.MathUtils;
   const offAxis=Math.max(Math.abs(Math.sin(orbit*.5))/.55,Math.abs(tilt)/6);
   const close=ride.chase*(1-smootherstep(offAxis,0,1));
-  const azimuth=lerp(1.09*(1-reveal)*(1-greeting)+lookoutPan*.78,.43,close);
+  const profile=lerp((perchPan<0?-1.09:1.09)*(1-reveal)*(1-greeting)+lookoutPan*.78,perchPan,shelter);
+  const azimuth=lerp(profile,.43,close);
   const rising=ride.time<FLIGHT.lift;
   const view=ride.viewYaw+azimuth+(rising?0:orbit);
   // Uncover the ringed planet past the dial. On the way back keep the terrace in sight.
@@ -2112,7 +2117,9 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    if(flight)audio.followAir(1-flight.height*(.43+.016*flight.speed),listener.x,listener.z,right[0],right[2]);
    else audio.followValley(listener.x,listener.z,right[0],right[2]);
   }
-  if(mode==='explore'&&player.visible&&!travelling)world?.setExplorerSightline(camera,player.position,avatarVisibility);
+  // Cover both shoulders as the lens passes through the canopy.
+  if(flight)world?.setCameraSightline(camera.position.distanceTo(smoothLook)*1.15,'travel');
+  else if(mode==='explore'&&player.visible&&!travelling)world?.setExplorerSightline(camera,player.position,avatarVisibility);
   else if(!journey)world?.setExplorerSightline();
   (contact.material as THREE.MeshBasicMaterial).opacity = .65 * (1 - jumpHeight * .18) * (mode === 'prologue' ? worldReveal : 1);
   updateSurvey(dt);if(debugFrame)surveyDebug();

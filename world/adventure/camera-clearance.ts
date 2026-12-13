@@ -240,3 +240,17 @@ export function cameraAvatarVisibility(distance: number): number {
   const t = Math.max(0, Math.min(1, (distance - .85) / (CAMERA_VISIBLE_DISTANCE - .85)));
   return t * t * (3 - 2 * t);
 }
+
+/** Pick one clear side before the dragon arrives. Re-evaluating left/right
+ * each frame at a pillar edge can flip the camera during the vault. */
+export function perchAngle(origin: CameraPoint, yaw: number, walls: readonly CameraSolid[]) {
+  for (const angle of [0, .5, -.5, 1, -1, 1.4, -1.4, 1.8, -1.8]) {
+    const sin = Math.sin(yaw + angle), cos = Math.cos(yaw + angle);
+    if (walls.every(wall => {
+      const x = wall.x - origin.x, z = wall.z - origin.z;
+      const along = Math.min(11, x * sin + z * cos);
+      return along <= 0 || Math.hypot(x - along * sin, z - along * cos) > wall.r + .48;
+    })) return angle;
+  }
+  return 0;
+}
