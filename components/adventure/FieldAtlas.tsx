@@ -1,10 +1,9 @@
 "use client";
 
-import {useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent} from "react";
+import {useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent} from "react";
 import {useTranslations} from "next-intl";
 import {PLACES, type PlaceId} from "@/world/adventure/places";
 import {advanceAtlasCircleProgress, TAU, type AtlasCircleProgress} from "@/world/adventure/atlas-progress";
-import {AdventureIcon} from "./AdventureIcons";
 import {travelCourse, type createTrailNavigation} from "@/world/adventure/trail-navigation";
 import {BasinChart} from "./BasinChart";
 import {createAtlasInertia,wrapAtlasAngle as wrap} from "@/world/adventure/atlas-inertia";
@@ -27,6 +26,7 @@ export type FieldAtlasProps = {
   locale:string;
   disabled?:boolean;
   diagnostics?:boolean;
+  children:(selected:PlaceId)=>ReactNode;
 };
 
 const placeAngle=(x:number,z:number)=>Math.atan2(z,x);
@@ -48,7 +48,7 @@ export function atlasMarkerIcon(id: PlaceId) {
   return <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 1.4 1.8 6.8 6.8 1.8-6.8 1.8-1.8 6.8-1.8-6.8-6.8-1.8L8.2 8.2z"/><circle cx="10" cy="10" r="1.35"/></svg>;
 }
 
-export function FieldAtlas({navigate,initialDestination,x,z,heading,airborne,found,travelLabel,onTravel,onSecret,onTick,onArchive,archiveOpen=false,locale,disabled=false,diagnostics=false}:FieldAtlasProps){
+export function FieldAtlas({navigate,initialDestination,x,z,heading,airborne,found,travelLabel,onTravel,onSecret,onTick,onArchive,archiveOpen=false,locale,disabled=false,diagnostics=false,children}:FieldAtlasProps){
   const zh=locale!=="en";
   const worldName=useTranslations("world")("title");
   const initialAngle=placeAngle(initialDestination.x,initialDestination.z);
@@ -64,6 +64,8 @@ export function FieldAtlas({navigate,initialDestination,x,z,heading,airborne,fou
   const [diagnosticEvents,setDiagnosticEvents]=useState<string[]>([]);
   const active=useMemo(()=>nearestAngle(angle),[angle]);
   const selected=active.id;
+  // Dragging updates the needle every frame. Rebuild the list only on selection.
+  const panel=useMemo(()=>children(selected),[children,selected]);
   const {distance,trail}=useMemo(()=>{
     const course=travelCourse({x,z},active,airborne?[]:navigate({x,z},active));
     const trail=course.via?.map(([px,pz])=>{
@@ -88,7 +90,7 @@ export function FieldAtlas({navigate,initialDestination,x,z,heading,airborne,fou
 
   const position=angularPlaces.findIndex(p=>p.id===selected);
   const beaconReady=PLACES.every(p=>p.id==="beacon"||found.includes(p.id));
-  const markLabel=airborne ? outside ? (zh?"图外航线":"OFF CHART") : (zh?"空中航线":"FLIGHT") : (zh?"当前标记":"SELECTED MARK");
+  const markLabel=airborne ? outside ? (zh?"图外航线":"OFF CHART") : (zh?"空中航线":"FLIGHT") : (zh?"当前标记":"SELECTED");
   const keyboardCircle=useRef<AtlasCircleProgress>({last:initialAngle,total:0});
   useEffect(()=>{const query=window.matchMedia("(prefers-reduced-motion: reduce)");const activeInertia=inertia.current;const sync=()=>{const value=query.matches;setReducedMotion(value);activeInertia.setReducedMotion(value);if(value){const target=nearestAngle(activeInertia.state.angle);activeInertia.state.angle+=wrap(placeAngle(target.x,target.z)-activeInertia.state.angle);setAngle(activeInertia.state.angle);activeInertia.cancel();setInertiaRunning(false);}};sync();query.addEventListener("change",sync);return()=>{query.removeEventListener("change",sync);activeInertia.cancel();};},[]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -139,7 +141,8 @@ export function FieldAtlas({navigate,initialDestination,x,z,heading,airborne,fou
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(()=>{if(!inertiaRunning)return;let frame=0,last=performance.now();const tick=(now:number)=>{const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;const snap=nearestAngle(inertia.current.state.angle);const snapAngle=placeAngle(snap.x,snap.z);const result=inertia.current.step(dt,snapAngle);setAngle(result.angle);notifyTickCrossing(lastTickAngle.current,result.angle);if(result.settled){keyboardCircle.current.last=snapAngle;setInertiaRunning(false);return;}frame=requestAnimationFrame(tick);};frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame);},[inertiaRunning]);
   useEffect(()=>()=>{if(keyboardTimer.current)window.clearTimeout(keyboardTimer.current);inertia.current.cancel();},[]);
-  return <section className="field-atlas" aria-label={zh?`${worldName}子午仪地图`:`${worldName} field atlas`}>
+  return <div className="adv-atlas-layout">
+    <section className="field-atlas" aria-label={zh?`${worldName}子午仪地图`:`${worldName} field atlas`}>
       {diagnostics&&<output hidden className="field-atlas__diagnostics" data-atlas-diagnostics={diagnosticEvents.join("|")} aria-label="Atlas pointer diagnostics">{diagnosticEvents.join("\n")}</output>}
       <div className="field-atlas__plot">
       <svg className={`field-atlas__svg${keyboardMoving?" is-keyboard":""}`} viewBox="0 0 100 100" tabIndex={0}
@@ -148,7 +151,7 @@ export function FieldAtlas({navigate,initialDestination,x,z,heading,airborne,fou
         aria-label={zh?"选择目的地，方向键切换，回车前往":"Choose destination, arrow keys to select, Enter to travel"}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
         onKeyDown={event=>{
-          if(disabled||event.target!==event.currentTarget||!["Enter","ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key))return;
+          if(disabled||event.altKey||event.metaKey||event.ctrlKey||event.target!==event.currentTarget||!["Enter","ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key))return;
           event.preventDefault();inertia.current.cancel();setInertiaRunning(false);
           if(event.key==="Enter"){onTravel(active.id);return;}
           const step=event.key==="ArrowLeft"||event.key==="ArrowUp"?-1:1;
@@ -175,15 +178,16 @@ export function FieldAtlas({navigate,initialDestination,x,z,heading,airborne,fou
         </g>
         <path d={route} clipPath="url(#meridian-survey-clip)" fill="none" stroke="#92ffe2" strokeWidth=".65" strokeDasharray="1.3 .8"/>
         <text x="50" y="14.8" className="atlas-direction">N</text><text x="86.5" y="51.4" className="atlas-direction">E</text><text x="50" y="88" className="atlas-direction">S</text><text x="13.5" y="51.4" className="atlas-direction">W</text>
-        <g className="atlas-player" transform={`translate(${player.x} ${player.y}) rotate(${svgNumber(-heading*180/Math.PI)})`}>
-          <circle r="2.85" fill="#0b3438" stroke="#8cfde0" strokeWidth=".33"/>
-          <path d="M0-2.3 1.8 1.8 0 .9-1.8 1.8Z" fill="#adffeb"/>
-        </g>
         </g>
       </svg>
       {onArchive&&<button type="button" className="field-atlas__archive" onClick={onArchive} aria-expanded={archiveOpen} aria-label={zh?"打开 Zack Shi 个人档案":"Open Zack Shi archive"}><strong>ZS</strong><small>{zh?"档案":"NOTES"}</small></button>}
       <div className="field-atlas__markers">{PLACES.map(place => {
         const point = placePoint(place.x, place.z);
+        // The north caption sits beside its mark. Keep it clear of
+        // raised labels when the walker is south of either upper station.
+        const dy=player.y-point.y;
+        const flip=place.id==="beacon" ? player.x<49 :
+          Math.abs(player.x-point.x)<16 && dy>=0 && dy<18;
         const isFound = place.id === "beacon" ? beaconReady : found.includes(place.id);
         return <button key={place.id} disabled={disabled} data-place={place.id}
           className={`atlas-marker ${isFound ? "is-found" : ""} ${selected === place.id ? "is-selected" : ""}`}
@@ -195,9 +199,15 @@ export function FieldAtlas({navigate,initialDestination,x,z,heading,airborne,fou
             if (place.id !== selected) notifyTick();
             onTravel(place.id);
           }}>
-          <i>{atlasMarkerIcon(place.id)}</i><span className="atlas-marker__caption"><small>{place.number}</small><b>{zh ? place.label : place.en.replace(/^THE /, "")}</b></span>
+          <i>{atlasMarkerIcon(place.id)}</i><span className="atlas-marker__caption" data-flip={flip||undefined}><small>{place.number}</small><b>{zh ? place.label : place.en.replace(/^THE /, "")}</b></span>
         </button>;
       })}</div>
+      <svg className="atlas-position" viewBox="0 0 100 100" aria-hidden="true">
+        <g className="atlas-player" transform={`translate(${player.x} ${player.y}) rotate(${svgNumber(-heading*180/Math.PI)})`}>
+          <path d="M0-2.95 2.2 2.1 0 1.15-2.2 2.1Z" strokeLinejoin="round" stroke="#051d22" strokeWidth=".8" fill="#5cf5d2"/>
+          <path d="M0-2.95V1.15L-2.2 2.1Z" fill="#c8ffed"/>
+        </g>
+      </svg>
     </div>
     <div className="field-atlas__footer">
       <div>
@@ -208,8 +218,10 @@ export function FieldAtlas({navigate,initialDestination,x,z,heading,airborne,fou
           :selected==="beacon"?(zh?"等待三枚信标":"REQUIRES THREE BEACONS"):(zh?"尚未发现 · 仍可前往":"UNDISCOVERED · TRAVEL AVAILABLE")}</small>
       </div>
       <button className="field-atlas__travel" disabled={disabled} onClick={()=>onTravel(selected)}>
-        {travelLabel}<AdventureIcon name="external"/>
+        {travelLabel}{atlasMarkerIcon(selected)}
       </button>
     </div>
-  </section>;
+    </section>
+    {panel}
+  </div>;
 }

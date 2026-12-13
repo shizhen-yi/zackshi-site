@@ -135,6 +135,8 @@
 .adv-dialog--map:has(~ .adv-dialog--project[open]) {opacity:0}
 .adv-map-list {display:grid; gap:6px}
 .adv-map-list article {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:center;border-bottom:1px solid #92e6ce30;padding-bottom:6px}
+.adv-map-list article[aria-current] {background:linear-gradient(90deg,transparent,#edc77c17 52%,#edc77c08);border-color:#edc77c88}
+.adv-map-list article[aria-current] .adv-map-list__travel svg {color:#ffe3a5;filter:drop-shadow(0 0 4px #f6c167a8)}
 .adv-map-list article>:first-child {
   display:grid;grid-template-columns:29% 1fr;align-items:center;gap:12px;text-align:left;
   font:14px/1.4 var(--font-ui);color:var(--shrine-copy);padding:0;min-height:clamp(76px,10.2vh,98px);

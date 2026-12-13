@@ -627,7 +627,9 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     // focus to the underlying menu before recording the next return target.
     const sync=(dialog:HTMLDialogElement|null,open:boolean)=>{
       if(!dialog||dialog.open===open)return;
-      if(open)dialog.showModal();else dialog.close();
+      if(!open){dialog.close();return;}
+      dialog.showModal();
+      if(dialog===mapDialog.current)dialog.querySelector<SVGSVGElement>(".field-atlas__svg")?.focus({preventScroll:true});
     };
     sync(aboutDialog.current,aboutOpen);
     sync(projectDialog.current,!!projectOpen);
@@ -973,16 +975,15 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
         <div className="adv-dialog__head">
           <span className="adv-kicker">{worldHeading}</span>
           <h2 id="adv-map-heading">{t("地图与作品","Atlas & projects")}</h2>
-          <p>{atlasArchive?t("展开项目阅读细节，点击插画试用开源作品。","Expand a project to read more or try the illustrated demos."):descending?t("正在降落，可以先试用作品。","Landing. You can still try a project."):flying?t(`还能飞 ${ride.seconds} 秒。选个站点，星翎会带你降落。`,`${ride.seconds} s left. Pick a station to fly there and land.`):ready?t("点击作品试用。拖动指针选站，点击信标前往。","Try a project, turn the dial or click a station to travel."):t("地形正在载入，你可以先查看作品。","You can browse projects while the valley loads.")}</p>
+          <p>{atlasArchive?t("展开项目阅读细节，点击插画试用开源作品。","Expand a project to read more or try the illustrated demos."):descending?t("正在降落，可以先试用作品。","Landing. You can still try a project."):flying?t(`还能飞 ${ride.seconds} 秒。选个站点，星翎会带你降落。`,`${ride.seconds} s left. Pick a station to fly there and land.`):ready?t("点作品试用。拖动金针或按 ← → 选站，回车前往。","Try a project or pick a stop with ← →. Enter to travel."):t("地形正在载入，你可以先查看作品。","You can browse projects while the valley loads.")}</p>
         </div>
       }>
-        {mapOpen&&<div className="adv-atlas-layout">
-          <FieldAtlas navigate={navigate} initialDestination={storyTarget} archiveOpen={atlasArchive} diagnostics={debug}
+        {mapOpen&&<FieldAtlas navigate={navigate} initialDestination={storyTarget} archiveOpen={atlasArchive} diagnostics={debug}
             x={frame.x} z={frame.z} heading={frame.heading} airborne={atLookout||!!ride&&(!waiting||ride.fromLookout)} found={found} locale={locale} travelLabel={travelLabel} disabled={!ready||descending}
             onTravel={travelFromMap} onTick={()=>controls.current?.atlasTick()}
             onArchive={()=>{recordVisit("archive-open");setAtlasArchive(true);}}
-            onSecret={()=>setSecret(t("你绕了世界一圈，它仍然指向你。","A full turn around the world. The needle still finds you."))}/>
-          {atlasArchive?<section className="adv-atlas-archive" aria-label={t("个人档案","Personal archive")}>
+            onSecret={()=>setSecret(t("你绕了世界一圈，它仍然指向你。","A full turn around the world. The needle still finds you."))}>
+          {selected=>atlasArchive?<section className="adv-atlas-archive" aria-label={t("个人档案","Personal archive")}>
             <div className="adv-atlas-archive__head">
               <div className="adv-atlas-archive__title">
                 <Image className="adv-traveler-seal" src="/images/adventure/traveler-seal.webp" alt="" width={48} height={48}/>
@@ -1010,7 +1011,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
                     {purpose}
                   </span>
                 </>;
-                return <article key={p.id} className={foundPlace?"is-found":"is-locked"}
+                return <article key={p.id} aria-current={selected===p.id||undefined} className={foundPlace?"is-found":"is-locked"}
                   aria-label={`${isZh?p.label:p.en} · ${foundPlace?t("已解锁","Unlocked"):t("尚未发现","Undiscovered")}`}>
                   {item ? <button className="adv-map-list__view" aria-label={`${t("查看作品","VIEW WORK")} · ${item.name} · ${purpose}`}
                     onClick={event=>openDialog("project",event.currentTarget,p.id)}>
@@ -1018,14 +1019,14 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
                   </button> : finaleSeen ? <button className="adv-map-list__view" aria-label={callStatus}
                     onClick={event=>openCallLog(event.currentTarget)}>{record}</button> : <div>{record}</div>}
                   <button className="adv-map-list__travel" disabled={!ready||descending} onClick={()=>travelFromMap(p.id)}
-                    aria-label={isZh?`${travelLabel}${p.label}`:`${flying?"FLY":"TRAVEL"} TO ${p.en}`}>{travelLabel} <AdventureIcon name="external"/></button>
+                    aria-label={isZh?`${travelLabel}${p.label}`:`${flying?"FLY":"TRAVEL"} TO ${p.en}`}>{travelLabel} {atlasMarkerIcon(p.id)}</button>
                 </article>;
               })}
             </div>
             <BeaconCallLog found={found} callReceived={openingSignal||firstSignalHeard||found.length>0}
               replyReceived={firstSignalHeard} finaleSeen={finaleSeen} locale={locale} logRef={callLog}/>
           </div>}
-        </div>}
+        </FieldAtlas>}
         {secret&&mapOpen&&<p className="adv-atlas-secret" role="status">{secret}</p>}
       </TabletContents>
     </dialog>

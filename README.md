@@ -14,7 +14,7 @@
 
 「关于与联系」可直接查看经历和联系方式。进入山谷后按 **M** 打开作品地图。点击插画或作品名就能试用，按 **Esc** 回到原来的地图，再按一次继续探索。远程查阅不会改变探索进度。
 
-转动金色指针或用方向键选择站点。青色箭头标出朝向，虚线在地面沿石路延伸，飞行时指向目的地。飞出地图后，航线从真实航向与表圈的交点画起。点击信标或「前往」即可抵达站点。转场时左下角显示目的地，按 **M** 可以中途改道。到站后点击右下角提示或按 **E** 查看作品。
+按 **M** 打开地图，直接用方向键切换站点，按 **Enter** 前往。拖动金针时，右侧对应的作品会亮起。青色箭头标出你的位置和朝向。地面的虚线从脚下出发，沿石路前进。走进草地时，虚线和指南针会一起指向近路。飞出地图后，航线从真实航向与表圈的交点画起。点击信标或「前往」即可抵达站点。转场时左下角显示目的地，按 **M** 可以中途改道。到站后点击右下角提示或按 **E** 查看作品。
 
 徒步时用 **W / A / S / D** 移动，拖动鼠标环顾。入口处按 **Q** 扫描，跟着蝶群走到岔路口。左上角的指针指向下一座信标，石板上的金色翼纹标出沿路的走法。背包星盘的青色光环会随扫描亮起，光退后就能再次扫描。每发现一件作品，盘沿就多亮一枚金色菱形。
 
@@ -92,7 +92,7 @@
 
 ## English
 
-This development branch of Zack Shi’s bilingual 3D portfolio lets you browse projects from the title screen or explore the rainforest. On foot, press **Q** to scan. The ring on your pack fades as the scan recharges. Each discovery lights one of its three gold inlays. Press **F** to ride Starwing or return home, **M** for the map and **H** to toggle the interface. After calling Starwing with **F**, press **Q** to fly to Twin Falls and **E** to land. If you fly past it to the north with more than ten seconds left, press **Q** or click **Back to Twin Falls** for another pass. Press **E** to land. The flight clock keeps running. From the lookout, call Starwing again and press **Q** to follow the gold needle to the next undiscovered project or the beacon. You can change course on the map or take over with **WASD**. You can land at any station with **E**, then press **E** again to interact. A discovery counts on touchdown. Flights last up to 42 seconds before automatic recall. Starwing banks toward home and glides back to the launch point. The turn tightens near the edge of the valley. Press **Esc** to pause the clock. You can still open the map with **M** and try the projects. Press **Esc** to step back through the menus, or choose a destination to resume flight.
+This development branch of Zack Shi’s bilingual 3D portfolio lets you browse projects from the title screen or explore the rainforest. On foot, press **Q** to scan. The ring on your pack fades as the scan recharges. Each discovery lights one of its three gold inlays. Press **F** to ride Starwing or return home, **M** for the map and **H** to toggle the interface. After calling Starwing with **F**, press **Q** to fly to Twin Falls and **E** to land. If you fly past it to the north with more than ten seconds left, press **Q** or click **Back to Twin Falls** for another pass. Press **E** to land. The flight clock keeps running. From the lookout, call Starwing again and press **Q** to follow the gold needle to the next undiscovered project or the beacon. On the map, use the arrow keys to select a stop and **Enter** to travel. The highlighted entry follows the needle. Use **WASD** to take over in flight. You can land at any station with **E**, then press **E** again to interact. A discovery counts on touchdown. Flights last up to 42 seconds before automatic recall. Starwing banks toward home and glides back to the launch point. The turn tightens near the edge of the valley. Press **Esc** to pause the clock. You can still open the map with **M** and try the projects. Press **Esc** to step back through the menus, or choose a destination to resume flight.
 
 After visiting all three exhibits, press **E** at the north-shore beacon to receive the letter. Back on foot, click **Read the beacon letter** or the beacon illustration on the map to read it again. Press **E** at the beacon to replay the finale.
 

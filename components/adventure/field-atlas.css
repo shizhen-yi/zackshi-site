@@ -1,23 +1,29 @@
 .field-atlas{width:min(100%,560px);color:#f6f2df;font-family:var(--font-ui,"IBM Plex Sans",sans-serif)}
-.field-atlas__kicker{font:600 10px/1.2 var(--font-ui);color:#e9c788;letter-spacing:.18em}
+.field-atlas__kicker{font:600 10px/1.2 var(--font-ui);color:#e9c788;letter-spacing:.12em;white-space:nowrap}
 .field-atlas__plot{position:relative;width:100%;container-type:inline-size;aspect-ratio:1;border-radius:50%;background:#081b21;box-shadow:0 15px 40px #0000004f;overflow:visible;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .field-atlas__plot:after{content:"";position:absolute;inset:-3.2%;background:url("/images/adventure/hud-bezel.webp") center/100% 100% no-repeat;pointer-events:none}
 .field-atlas__svg{display:block;width:100%;height:100%;outline:none;cursor:grab;touch-action:none}
 .field-atlas__svg:active{cursor:grabbing}
-.field-atlas__svg:focus-visible{outline:1px solid #92e6ce;outline-offset:11px;border-radius:50%}
+.field-atlas__svg:focus-visible{outline:1px solid #92e6cead;outline-offset:8px;border-radius:50%}
 .basin-chart__relief{opacity:.82;mix-blend-mode:screen}
 .atlas-direction{font:600 3.5px var(--font-ui);fill:#f6f2df;text-anchor:middle;letter-spacing:.16em;paint-order:stroke;stroke:#081b21;stroke-width:1.1px}
 .atlas-pointer{transform-origin:50% 50%;transition:none}
 .field-atlas__svg.is-keyboard .atlas-pointer{transition:transform .16s ease}
+.atlas-position{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .field-atlas__markers{position:absolute;inset:0;pointer-events:none}
 .atlas-marker{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;background:none;color:#b5d7ce;cursor:pointer;pointer-events:auto}
-.atlas-marker i{display:grid;place-items:center;width:20px;height:20px;border:1px solid #92e6ceC2;border-radius:50%;background:#0b2a2f;box-shadow:0 0 0 3px #081b21b3;transition:transform .18s ease,border-color .18s ease,background .18s ease,filter .18s ease}
-.atlas-marker i svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.15;stroke-linecap:round;stroke-linejoin:round}
+.atlas-marker i{display:grid;place-items:center;width:min(5cqw,20px);aspect-ratio:1;border:1px solid #92e6ceC2;border-radius:50%;background:#0b2a2f;box-shadow:0 0 0 3px #081b21b3;transition:transform .18s ease,border-color .18s ease,background .18s ease,filter .18s ease}
+.atlas-marker i svg,.adv-map-list__travel svg,.field-atlas__travel svg{width:1.2em;height:1.2em;fill:none;stroke:currentColor;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round}
+.atlas-marker i svg{width:80%;height:80%}
+.adv-map-list__travel,.field-atlas__travel{display:inline-flex;align-items:center;justify-content:center;gap:.45em}
 .atlas-marker:hover i,.atlas-marker:focus-visible i,.atlas-marker.is-selected i{transform:scale(1.22);border-color:#e9c788;background:#16454a;color:#f6f2df;filter:drop-shadow(0 0 5px #92e6ce94)}
 .atlas-marker.is-found i{color:#8bf4da;border-color:#8bf4da}
 .atlas-marker.is-selected i{background:#ffdc9c;color:#092125;border-color:#fff1c5;box-shadow:0 0 0 3px #0b2427,0 0 0 4px #ffda8d88}
-.atlas-marker__caption{position:absolute;top:calc(50% + 16px);left:50%;transform:translateX(-50%);display:flex;align-items:baseline;gap:5px;width:max-content;text-align:center;color:#d7e8df;text-shadow:0 1px 3px #061217,0 -1px 3px #061217,0 1px 5px #061217;pointer-events:auto}
-.atlas-marker[data-place="beacon"] .atlas-marker__caption{top:50%;left:auto;right:calc(50% + 17px);transform:translateY(-50%);display:grid;gap:1px;text-align:right}
+.atlas-marker__caption{position:absolute;top:calc(50% + 4.5cqw);left:50%;transform:translateX(-50%);display:flex;align-items:baseline;gap:5px;width:max-content;text-align:center;color:#d7e8df;text-shadow:0 1px 3px #061217,0 -1px 3px #061217,0 1px 5px #061217;pointer-events:auto}
+.atlas-marker__caption[data-flip]{top:calc(50% - 4.5cqw);transform:translate(-50%,-100%)}
+.atlas-marker[data-place="beacon"] .atlas-marker__caption{top:50%;left:auto;right:calc(50% + 4.5cqw);transform:translateY(-50%);display:grid;gap:1px;text-align:right}
+.atlas-marker[data-place="beacon"] .atlas-marker__caption[data-flip]{left:calc(50% + 4.5cqw);right:auto;text-align:left}
+.atlas-marker[data-place="zhiji"] .atlas-marker__caption[data-flip]{margin-left:-4cqw}
 .atlas-marker__caption small{font:500 10px/1 var(--font-ui);letter-spacing:.1em;color:#e9c788}
 .atlas-marker__caption b{font:500 clamp(11px,3.15cqw,13px)/1.2 var(--font-ui);letter-spacing:.02em}
 [data-locale="en"] .atlas-marker__caption {max-width:22cqw;text-wrap:balance}
@@ -28,11 +34,12 @@
 .field-atlas__archive strong{font:600 13px/1 var(--font-ui);letter-spacing:.08em}
 .field-atlas__archive small{font:9px/1 var(--font-ui);letter-spacing:.06em;color:#92bfb4}
 .field-atlas__archive:hover,.field-atlas__archive:focus-visible{border-color:#f6f2df;background:#16454a;color:#f6f2df;outline:none}
-.field-atlas__footer{display:flex;justify-content:space-between;align-items:end;gap:20px;border-top:1px solid #92e6ce3d;padding-top:13px;margin-top:20px}
+.field-atlas__footer{display:flex;justify-content:space-between;align-items:end;gap:12px;border-top:1px solid #92e6ce3d;padding-top:13px;margin-top:20px}
 .field-atlas__footer>div{display:grid;gap:5px}
 .field-atlas__footer strong{font:500 18px var(--font-display),serif}
 .field-atlas__footer small{font:9px var(--font-ui);color:#92bfb4;letter-spacing:.06em}
 .field-atlas__travel{flex:none}
+@container (max-width:350px){.atlas-marker__caption small{display:none}}
 .field-atlas__travel:hover,.field-atlas__travel:focus-visible{background:#e9c788;color:#081b21;border-color:#f6f2df}
 @media(max-width:720px){.field-atlas__footer{gap:10px}
 .field-atlas__footer strong{font-size:16px}

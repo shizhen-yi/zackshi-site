@@ -136,10 +136,11 @@ test("looking up a project in the atlas and inspecting it at its station have di
   };
   await expect(atlasSlider).toHaveAttribute("aria-valuetext","双界控制台");
   await assertPointerAlignment();
-  await atlasSlider.focus();
+  await expect(atlasSlider).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await expect(atlasSlider).toHaveAttribute("aria-valuetext","记忆档案馆");
   await assertPointerAlignment();
+  await expect(atlas.locator('article[aria-current=true]')).toContainText("Zhiji");
   const entry=atlas.locator(".adv-map-list article").filter({hasText:"VirtualPad"});
   const viewButton=entry.getByRole("button",{name:"查看作品"});
   await viewButton.click();
@@ -1155,4 +1156,30 @@ test("the atlas names the actual crossing, lets the reader change course and res
   await inspect.focus();
   await page.keyboard.press("m");
   await expect(map).toBeVisible();
+});
+
+test("the atlas opens ready for keyboard travel and keeps the walker clear of station names", async ({page}) => {
+  await page.setViewportSize({width:801,height:600});
+  await beginAdventure(page,"en");
+  const map=page.locator(".adv-dialog--map");
+  await page.keyboard.press("m");
+  const dial=map.getByRole("slider");
+  await expect(dial).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(dial).toHaveAttribute("aria-valuetext","THE MEMORY ARCHIVE");
+  await expect(map.locator("article[aria-current=true]")).toContainText("Zhiji");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".adv-nearby")).toContainText("THE MEMORY ARCHIVE",{timeout:15_000});
+  await page.keyboard.press("m");
+  await expect(dial).toBeFocused();
+  expect(await map.locator(".atlas-player").evaluate(player=>{
+    const p=player.getBoundingClientRect();
+    return [...player.closest(".field-atlas")!.querySelectorAll(".atlas-marker__caption")].every(label=>{
+      const r=label.getBoundingClientRect();
+      return p.right<r.left || p.left>r.right || p.top>r.bottom || p.bottom<r.top;
+    });
+  })).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(map).toBeHidden();
+  await expect(page.locator(".adventure-canvas canvas")).toHaveAttribute("data-found","zhiji");
 });
