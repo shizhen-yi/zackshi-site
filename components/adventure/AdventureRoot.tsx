@@ -206,6 +206,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
   const [found,setFound] = useState<string[]>([]); const [transmission,setTransmission]=useState<Exclude<PlaceId,"beacon">|null>(null); const [returning,setReturning]=useState(false); const [hydrated,setHydrated]=useState(false); const [landing,setLanding]=useState(false);
   const [mode,setMode] = useState<"title"|"prologue"|"explore"|"transition"|"finale"|"text">(initialTextEdition ? "text" : "title"); const [ready,setReady]=useState(false); const [loading,setLoading]=useState(0);
   const textEdition=mode==="text";
+  const browsing=mode==="title"||textEdition;
   const [openingStatus, setOpeningStatus] = useState<"loading" | "ready" | "failed">("loading");
   const openingReady = openingStatus === "ready";
   const [cleanView,setCleanView]=useState(false);
@@ -302,13 +303,13 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
   },[worldRequested,muted]);
   const closeDialog=useCallback((name:DialogName)=>{
     // Only an in-page preview owns a history entry. A shared link must stay on the site.
-    if(name==="project"&&initialTextEdition&&history.state?.textPreview){history.back();return;}
+    if(name==="project"&&browsing&&history.state?.projectPreview){history.back();return;}
     if(name==="project"&&!textEdition)setWorldRequested(true);
     if(name==="map"){setMapOpen(false);setAtlasArchive(false);}
     if(name==="about")setAboutOpen(false);
     if(name==="project"){setLiveInspection(false);setProjectOpen(null);}
     if(name==="pause"){setPauseOpen(false);setRestartConfirm(false);}
-  },[initialTextEdition,textEdition]);
+  },[browsing,textEdition]);
   const pauseMap=useRef<HTMLButtonElement>(null);
   const leavePause=useCallback(()=>{
     if(!restartConfirm){closeDialog("pause");return;}
@@ -529,27 +530,31 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     document.addEventListener("visibilitychange", cancel);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", cancel); document.removeEventListener("visibilitychange", cancel); };
   }, []);
-  // The initial server render cannot read browser storage or media queries.
-  // Restore client preferences once after hydration before mounting the world.
+  const restoreProject=useCallback((query:URLSearchParams)=>{
+    const id=productIds.find(id=>id===query.get("project"));
+    if(!id)return false;
+    const opener=initialTextEdition ? `[data-work-preview="${id}"]` : ".adv-ritual [data-work]";
+    openDialog("project",document.querySelector<HTMLButtonElement>(opener)??undefined,id);
+    return true;
+  },[initialTextEdition,openDialog]);
   useEffect(()=>{
-    const restoreProject=(query:URLSearchParams)=>{
-      const id=productIds.find(id=>id===query.get("project"));
-      if(!id)return false;
-      const opener=initialTextEdition ? `[data-work-preview="${id}"]` : ".adv-ritual [data-work]";
-      openDialog("project",document.querySelector<HTMLButtonElement>(opener)??undefined,id);
-      return true;
-    };
     // A native #projects jump creates a history entry with no router state.
     // Keep it on this route so Back can cancel a pending preview navigation.
     const journalState=history.state;
     const navigate=()=>{
       if(!history.state&&journalState)history.replaceState(journalState,"");
       if(!restoreProject(new URLSearchParams(location.search))){
+        if(!textEdition)setWorldRequested(true);
         setAboutOpen(false);
         setProjectOpen(null);
       }
     };
-    if(initialTextEdition)window.addEventListener("popstate",navigate);
+    if(!browsing)return;
+    window.addEventListener("popstate",navigate);
+    return()=>window.removeEventListener("popstate",navigate);
+  },[browsing,textEdition,restoreProject]);
+  // Restore client preferences once after hydration before mounting the world.
+  useEffect(()=>{
     const restore=requestAnimationFrame(()=>{
       const query=new URLSearchParams(location.search);
       replayOpening.current=query.get("replay")==="1"||
@@ -568,22 +573,29 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
       if(query.get("explore")==="1"&&!replayOpening.current)selectEntry("land",true);
       else setWorldRequested(true);
     });
-    return()=>{cancelAnimationFrame(restore);window.removeEventListener("popstate",navigate);};
-  },[initialTextEdition,progress,selectEntry,openDialog]);
+    return()=>cancelAnimationFrame(restore);
+  },[initialTextEdition,progress,selectEntry,restoreProject]);
   const project=projects.find(p=>p.id===projectOpen);
   useEffect(()=>{
     // Every open record has a shareable address. In the world, keep the
     // atlas, player and camera local to this tab without adding history.
     if(!hydrated)return;
-    const url=new URL(location.href);
     document.title=project?projectTitle(project.name):homeTitle;
-    const previous=url.searchParams.get("project");
-    if(previous===projectOpen)return;
-    if(projectOpen)url.searchParams.set("project",projectOpen);
-    else url.searchParams.delete("project");
-    if(initialTextEdition&&projectOpen&&!previous)history.pushState({...history.state,textPreview:true},"",url);
-    else history.replaceState(history.state,"",url);
-  },[hydrated,initialTextEdition,projectOpen,project,homeTitle]);
+    const syncAddress=()=>{
+      const url=new URL(location.href);
+      const previous=url.searchParams.get("project");
+      if(previous===projectOpen)return;
+      if(projectOpen)url.searchParams.set("project",projectOpen);
+      else url.searchParams.delete("project");
+      if(browsing&&projectOpen&&!previous)history.pushState({...history.state,projectPreview:true},"",url);
+      else history.replaceState(history.state,"",url);
+    };
+    syncAddress();
+    // Forward to an old homepage preview must not interrupt a live expedition.
+    if(browsing)return;
+    window.addEventListener("popstate",syncAddress);
+    return()=>window.removeEventListener("popstate",syncAddress);
+  },[hydrated,browsing,projectOpen,project,homeTitle]);
   useEffect(() => progress.observe(newExpedition => {
     const ids = [...progress.found()].filter(id => productIds.includes(id as PlaceId));
     setFound(ids);

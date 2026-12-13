@@ -249,6 +249,32 @@ for (const locale of ["zh", "en"]) {
   });
 }
 
+test("home projects share one history entry and return to the original opening",async({page})=>{
+  await page.goto("/en?text=1");
+  const home="/zh?ref=home";
+  await page.goto(home,{waitUntil:"domcontentloaded"});
+  const projects=page.locator(".adv-ritual[data-hydrated] [data-work]");
+  const work=page.locator(".adv-dialog--project");
+  const length=await page.evaluate(()=>history.length);
+  await projects.click();
+  await work.getByRole("button",{name:/Zhiji/}).click();
+  await expect(page).toHaveURL(home+"&project=zhiji");
+  expect(await page.evaluate(()=>history.length)).toBe(length+1);
+  await work.getByRole("button",{name:"联系 Zack"}).click();
+  await expect(page.locator(".adv-dialog--about")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(home);
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(projects).toBeFocused();
+  await page.goForward();
+  await expect(work.getByRole("heading",{name:/Zhiji/})).toBeVisible();
+  await page.reload();
+  await work.locator(".adv-close").click();
+  await expect(page).toHaveURL(home);
+  await expect(projects).toBeFocused();
+  await expect(page.locator(".adv-begin")).toBeVisible({timeout:30_000});
+});
+
 test("shared works keep the demo and contacts usable before the world loads",async({page})=>{
   await page.addInitScript(()=>{
     Object.defineProperty(navigator,"clipboard",{configurable:true,value:{

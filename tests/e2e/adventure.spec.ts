@@ -1063,6 +1063,10 @@ test("the title offers work and contact before play, and H clears the scene with
   await expect(gate.getByRole("button",{name:"查看作品"})).toBeFocused();
   await gate.getByRole("button",{name:"跳过序章"}).click();
   await expect(page.locator(".adv-summon")).toBeVisible({timeout:45_000});
+  // The former title preview cannot interrupt exploration via Forward.
+  await page.goForward();
+  await expect(page).toHaveURL("/zh?debug=1");
+  await expect(work).toBeHidden();
   await page.keyboard.press("h");
   await expect(page.locator(".adv-hud")).toBeHidden();
   await expect(page.locator(".adv-summon")).toBeHidden();
