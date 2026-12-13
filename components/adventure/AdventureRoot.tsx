@@ -16,7 +16,7 @@ import {createProgress} from "@/world/state/progress";
 import {visitProjectAction} from "@/world/state/visit-events";
 import {PLACES, stationInRange, type PlaceId} from "@/world/adventure/places";
 import {createTrailNavigation, travelCourse, type TrailPoint} from "@/world/adventure/trail-navigation";
-import {FLIGHT,LOOKOUT,nextObjective,objectiveBearing} from "@/world/adventure/navigation";
+import {FLIGHT,LOOKOUT,facesSkyGardens,nextObjective,objectiveBearing} from "@/world/adventure/navigation";
 import {isQualityMode,type QualityMode} from "@/world/adventure/quality";
 import type {AdventureControls, AdventureFrame, FlightStatus, InstrumentReading} from "@/world/adventure/types";
 import {AdventureIcon, StarwingMark} from "./AdventureIcons";
@@ -88,7 +88,7 @@ function TravelControls({flight, station, atLookout, launchHint, returnLabel, gu
     : landing && station ? t(`正在飞向${station}，落地后按 E 交互。`,`Landing at ${station}. Press E after touchdown to interact.`)
     : descending ? t("星翎正带你返回谷底的出发点。","Starwing is returning to your starting point in the valley.")
     : waiting ? t("上鞍后才开始计时。","The clock starts when you mount. ") + launchHint
-    : !ride && atLookout ? t("按 F 呼唤星翎。按 Q 前往金针所指的站点，或按 F 自由飞行。空中按 F 返回谷底。","Press F to call Starwing. Press Q to follow the gold needle or F to fly freely. Press F in flight to return to the valley.")
+    : !ride && atLookout ? t("面向北方的浮岛或南方的山谷，按 F 呼唤星翎。再按 F 起飞，或按 Q 跟随金针。空中按 F 返回谷底。","Face the islands to the north or the valley to the south. Press F to call Starwing, then F to take off or Q to follow the gold needle. Press F in flight to return to the valley.")
     : !ride ? t(`单击扫描，拖动环顾，滚轮缩放。星翎每次可飞 ${FLIGHT.duration} 秒。`,`Click to scan, drag to look and scroll to zoom. Flights last ${FLIGHT.duration} seconds.`)
     : ride.canLandOnBridge ? t("按 E 落在观景台。离开时呼唤星翎，起飞后按 F 返回谷底。","Press E to land on the overlook. Call Starwing to take off and press F in flight to go home.")
     : ride.canRejoin ? t("按 Q 让星翎绕回双瀑，靠近观景台时按 E 降落。","Press Q to circle back to Twin Falls, then E to land near the lookout.")
@@ -769,7 +769,10 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
   const atLookout=!ride&&bridgeDistance<=LOOKOUT.rx+1;
   const destination=targetWork?.name??t("归途灯塔","Beacon");
   const guidedLabel=ride?.canRejoin?t("飞回双瀑","Back to Twin Falls"):ride?.fromLookout?t(`飞往${destination}`,`Fly to ${destination}`):t("飞往双瀑","Fly to Twin Falls");
-  const launchHint=ride?.fromLookout ? t("向南飞入山谷 · 空中按 F 返航","Fly south · Press F in flight to return")
+  const north=facesSkyGardens(frame.heading);
+  const leavingNorth=ride?.fromLookout&&north&&!ride.guided&&!ride.canLandOnBridge&&!descending&&bridgeDistance<=LOOKOUT.range;
+  const launchHint=ride?.fromLookout ? north ? t("向北飞往浮岛 · 空中按 F 返回谷底","Fly north to the islands · F to return to the valley")
+    : t("向南飞入山谷 · 空中按 F 返航","Fly south · Press F in flight to return")
     : t("自由飞行，或让星翎带路","Fly freely or let Starwing lead");
   const returnLabel=ride?.fromLookout ? t("返回谷底","Return to valley") : t("返回起点","Return home");
   const lookoutName=t("双瀑观景台","Twin Falls Lookout");
@@ -862,7 +865,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
           {waiting?<strong>{t("星翎","STARWING")}</strong>:ride.canRejoin?
             <strong><button type="button" aria-keyshortcuts="Q" onClick={()=>controls.current?.toggleFlight(true)}>
               {guidedLabel} · {bridgeDistance} m <kbd>Q</kbd>
-            </button></strong>:bridge&&!descending?
+            </button></strong>:leavingNorth?<strong>{t("北境浮岛","Northern Isles")}</strong>:bridge&&!descending?
             <strong>{lookoutName} {ride.canLandOnBridge?t("· 已抵达","· Arrived"):`· ${bridgeDistance} m`}</strong>:descending||below?<strong>{localWork?.name??region}</strong>:
             <Wayfinder frame={frame} target={storyTarget} locale={locale} onOpen={openMap}
               mission={isZh?storyTarget.label:storyTarget.en}/>}
@@ -870,7 +873,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
           {!waiting&&!descending&&<span><i style={{transform:`scaleX(${ride.seconds / FLIGHT.duration})`}}/></span>}
         </div> : atLookout?<div className="adv-hud__mission" data-lookout>
           <span className="adv-kicker">{lookoutName}　·　{LOOKOUT.y} m</span>
-          <p className="adv-storyline">{t(`金针指向${destination}。呼唤星翎后按 Q 出发。`,`The gold needle points to ${destination}. Call Starwing, then press Q.`)}</p>
+          <p className="adv-storyline">{north?t("按 F 呼唤星翎，再按 F 飞向浮岛。","Press F to call Starwing, then F to fly to the islands."):t(`金针指向${destination}。转身向北可飞往浮岛。`,`Gold points to ${destination}. Face north to fly to the islands.`)}</p>
         </div>:<div className="adv-hud__mission">
           <div className="adv-progress" data-complete={finaleSeen||undefined} role="status" aria-live="polite" aria-atomic="true">
             <button className="adv-call-trigger" type="button" onClick={event=>openCallLog(event.currentTarget)}

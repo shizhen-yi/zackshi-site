@@ -1136,7 +1136,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   }
   clearSonar();clearInput();
   landingEye.copy(camera.position);landingAim.copy(smoothLook);
-  flight=new ValleyFlight(player.position,valley?.yaw??yaw,found,valley?.point,playerGround);flight.summon();
+  flight=new ValleyFlight(player.position,valley?.yaw??yaw,found,valley?.point,playerGround);flight.summon(yaw);
   overlook?.aim(nextObjective(LOOKOUT,found));
   perchPan=perchAngle(flight.origin,flight.yaw,walls);
   mount.settle(flight,playerGround);
@@ -1181,7 +1181,10 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
   const view=ride.viewYaw+azimuth+(rising?0:orbit);
   // Uncover the ringed planet past the dial. On the way back keep the terrace in sight.
   const north=THREE.MathUtils.smootherstep(LOOKOUT.z-p.z,-2,38);
-  const horizon=north*(.68+.32*Math.cos(view));
+  // On the northbound launch, raise the view with the first wingbeats
+  // so the islands stay in frame as the camera swings behind the saddle.
+  const opening=ride.fromLookout?height*smootherstep(Math.cos(view),0,.85)*smootherstep(LOOKOUT.z-p.z,-22,14):0;
+  const horizon=Math.max(north,opening)*(.68+.32*Math.cos(view));
   const wide=Math.max(11.28,15.2/camera.aspect)-1.35*(1-reveal)+Math.max(0,ride.pitch)*3.2+1.6*(high+reveal);
   const back=lerp(wide,Math.max(3.35,4/camera.aspect),close);
   const shoulderLift=Math.sin(azimuth+orbit)**2*2.25+Math.sin(orbit)**2*5.8*greeting;

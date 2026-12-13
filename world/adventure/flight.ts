@@ -1,5 +1,5 @@
 import {MathUtils, Vector3} from 'three';
-import {FLIGHT, LOOKOUT, nextObjective} from './navigation';
+import {FLIGHT, LOOKOUT, facesSkyGardens, nextObjective} from './navigation';
 import {PLACES, terrainHeight, type PlaceId, type Point} from './terrain';
 
 const {clamp, damp, lerp, smootherstep} = MathUtils;
@@ -93,7 +93,10 @@ export class ValleyFlight {
     this.bridgeLaunchClear=Math.hypot(start.x-LOOKOUT.x,start.z-LOOKOUT.z)>LOOKOUT.range;
   }
 
-  summon() { this.waiting=true;this.approach=0; }
+  summon(heading=this.yaw) {
+    if(this.fromLookout)this.yaw=facesSkyGardens(heading)?0:Math.PI;
+    this.waiting=true;this.approach=0;
+  }
 
   mount(guided=false) {
     if(!this.waiting||this.approach<1)return false;

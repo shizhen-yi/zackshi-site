@@ -9,6 +9,9 @@ export const FLIGHT = {radius:46, outerRadius:88, northRadius:185, floor:26, cru
 // out of PlaceId/discovery state; flight may opt into it as a safe lookout.
 export const LOOKOUT = {x:1.5,y:72,z:-121,rx:9.5,rz:4.3,range:22};
 
+// Snap to the long axis of the clear channel between the two waterfalls.
+export const facesSkyGardens=(heading:number)=>Math.cos(heading)>.5;
+
 // Authored once so the rendered corner pillars and the walking solver cannot
 // drift apart when the overlook proportions change.
 export const LOOKOUT_PILLARS = [-1,1].flatMap(side=>[-1,1].map(facing=>({

@@ -1013,9 +1013,16 @@ test("Starwing guides the rider from a different heading to Twin Falls and on to
   await expect(lookout).toContainText("双瀑观景台");
   await page.keyboard.press("e");
   await expect(page.locator("[data-lookout]")).toBeVisible({timeout:20_000});
+  // Looking north changes free flight, but Q must still follow the gold needle.
+  await page.mouse.move(150,340);
+  await page.mouse.down();
+  await page.mouse.move(935,340,{steps:12});
+  await page.mouse.up();
+  await expect(page.locator("[data-lookout]")).toContainText("飞向浮岛");
   await page.keyboard.press("f");
   await expect(panel).toHaveAttribute("data-phase","perched",{timeout:30_000});
   await expect(page.locator(".adv-guided")).toContainText("智记");
+  await expect(panel).toContainText("向北");
   await page.keyboard.press("q");
   await expect(panel).toHaveAttribute("data-guided");
   await expect(panel).toContainText("记忆档案馆");

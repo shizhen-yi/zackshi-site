@@ -64,7 +64,7 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
    eyes:lids,
    // Sample once per summon. Each ankle follows its own patch of ground.
    settle({origin,yaw,fromLookout}:ValleyFlight,ground:(x:number,z:number)=>number){
-    // On the lookout the rider launches south. Settle on the inward
+    // For either launch heading, settle on the inward
     // side of the oval, keeping the same reach to the saddle at every edge.
     leaving=undefined;
     blink=-1.1;
@@ -73,8 +73,9 @@ export function rigStarwing(root:THREE.Group,contact:THREE.Mesh<THREE.PlaneGeome
     perch.set(offset,0,forward);
     turnToRider=facing;
     if(fromLookout){
-      perch.z=THREE.MathUtils.clamp(.78*(origin.z-LOOKOUT.z)+forward,-3.2,3.2);
-      perch.x=Math.sqrt(offset*offset+forward*forward-perch.z*perch.z)*(origin.x<LOOKOUT.x?-1:1);
+      const axis=Math.cos(yaw);
+      perch.z=THREE.MathUtils.clamp(.78*axis*(LOOKOUT.z-origin.z)+forward,-3.2,3.2);
+      perch.x=Math.sqrt(offset*offset+forward*forward-perch.z*perch.z)*(axis*(origin.x-LOOKOUT.x)>0?-1:1);
       const turn=facing+Math.atan2(forward,offset)-Math.atan2(perch.z,perch.x);
       turnToRider=Math.atan2(Math.sin(turn),Math.cos(turn));
     }

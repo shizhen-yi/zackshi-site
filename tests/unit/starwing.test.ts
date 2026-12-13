@@ -187,10 +187,12 @@ it('keeps every planted claw on stone when called from the rim of Twin Falls',as
   const dragon=await loadDragon(), rig=rigStarwing(dragon,new Mesh(new PlaneGeometry(),new MeshBasicMaterial()));
   const point=new Vector3(), home=new Vector3();
   let radius=0;
-  for(let i=0;i<24;i++){
+  for(const heading of [0,Math.PI])for(let i=0;i<24;i++){
     const a=i*Math.PI/12;
     const origin=new Vector3(LOOKOUT.x+(LOOKOUT.rx-.65)*Math.cos(a),LOOKOUT.y,LOOKOUT.z+(LOOKOUT.rz-.65)*Math.sin(a));
     const ride=new ValleyFlight(origin,Math.PI,new Set(),home);
+    ride.summon(heading);
+    ride.approach=1;
     rig.settle(ride,()=>LOOKOUT.y);
     rig.pose(ride,0);
     rig.frame.updateMatrixWorld(true);

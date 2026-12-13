@@ -401,6 +401,31 @@ describe('ValleyFlight', () => {
     expect(ride.landingAt).toBeUndefined();
   });
 
+  it('launches toward the islands without changing the saved valley bearing or the guided destination',()=>{
+    const start=new Vector3(LOOKOUT.x,LOOKOUT.y,LOOKOUT.z),home=new Vector3(2,0,17);
+    for(const guided of [false,true]){
+      const ride=new ValleyFlight(start,1.7,empty,home);
+      ride.summon(2*Math.PI-.4);
+      advance(ride,1.6);
+      expect(ride.yaw).toBe(0);
+      expect(ride.mount(guided)).toBe(true);
+      advance(ride,FLIGHT.lift+5);
+      if(!guided){
+        expect(ride.position.z).toBeLessThan(LOOKOUT.z-30);
+        expect(ride.canRejoin).toBe(true);
+        ride.returnHome();
+      }
+      let landed=false;
+      for(let i=0;i<1200&&!landed;i++)landed=ride.step(1/30,empty,false);
+      expect(landed).toBe(true);
+      if(guided)expect(ride.landingAt).toBe(ride.readout().objective.id);
+      else{
+        expect(ride.position).toEqual(home);
+        expect(Math.cos(ride.yaw-1.7)).toBeCloseTo(1);
+      }
+    }
+  });
+
   it('launches from the lookout to the ceiling and returns to the supplied valley home', () => {
     const home=new Vector3(0,FLIGHT.cruise,20);
     const ride=new ValleyFlight(new Vector3(LOOKOUT.x,LOOKOUT.y,LOOKOUT.z),Math.PI,empty,home);
