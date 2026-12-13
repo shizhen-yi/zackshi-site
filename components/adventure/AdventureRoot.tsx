@@ -10,7 +10,7 @@ import {atlasMarkerIcon,FieldAtlas} from "./FieldAtlas";
 import {prepareWordmark} from "@/world/adventure/prepare-wordmark";
 import {prepareOpeningTypeface} from "@/world/adventure/intro-typeface";
 import {prepareLandscape} from "@/world/adventure/prepare-landscape";
-import {projectLink,projectTitle} from "@/world/adventure/project-link";
+import {profileLink,profileTitle,projectLink,projectTitle} from "@/world/adventure/project-link";
 import {ContactLinks} from "@/components/world/ContactLinks";
 import {createProgress} from "@/world/state/progress";
 import {visitProjectAction} from "@/world/state/visit-events";
@@ -20,7 +20,7 @@ import {FLIGHT,LOOKOUT,facesSkyGardens,nextObjective,objectiveBearing} from "@/w
 import {isQualityMode,type QualityMode} from "@/world/adventure/quality";
 import type {AdventureControls, AdventureFrame, FlightStatus, InstrumentReading} from "@/world/adventure/types";
 import {AdventureIcon, StarwingMark} from "./AdventureIcons";
-import {ArchiveInspection, ProjectRecord} from "./ArchiveInspection";
+import {ArchiveInspection, ProjectRecord, ShareLink} from "./ArchiveInspection";
 import {BeaconCallLog, BeaconFieldTransmission, BeaconLetter, BeaconRelay} from "./BeaconStoryFragment";
 import {TextParallaxHero} from "./TextParallaxHero";
 import {ShrineDivider, ShrineFrame} from "./ShrineFrame";
@@ -314,12 +314,12 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
   const closeDialog=useCallback((name:DialogName)=>{
     // Only an in-page preview owns a history entry. A shared link must stay on the site.
     if(name==="project"&&browsing&&history.state?.projectPreview){history.back();return;}
-    if(name==="project"&&!textEdition)setWorldRequested(true);
+    if(!textEdition&&(name==="project"||(name==="about"&&!projectOpen)))setWorldRequested(true);
     if(name==="map"){setMapOpen(false);setAtlasArchive(false);}
     if(name==="about")setAboutOpen(false);
     if(name==="project"){setLiveInspection(false);setProjectOpen(null);}
     if(name==="pause"){setPauseOpen(false);setRestartConfirm(false);}
-  },[browsing,textEdition]);
+  },[browsing,textEdition,projectOpen]);
   const pauseMap=useRef<HTMLButtonElement>(null);
   const leavePause=useCallback(()=>{
     if(!restartConfirm){closeDialog("pause");return;}
@@ -540,8 +540,12 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     document.addEventListener("visibilitychange", cancel);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", cancel); document.removeEventListener("visibilitychange", cancel); };
   }, []);
-  const restoreProject=useCallback((query:URLSearchParams)=>{
+  const restorePreview=useCallback((query:URLSearchParams)=>{
     const id=productIds.find(id=>id===query.get("project"));
+    if(!id&&!initialTextEdition&&query.get("about")==="1"){
+      openDialog("about",document.querySelector<HTMLButtonElement>(".adv-ritual [data-about]")??undefined);
+      return true;
+    }
     if(!id)return false;
     const opener=initialTextEdition ? `[data-work-preview="${id}"]` : ".adv-ritual [data-work]";
     openDialog("project",document.querySelector<HTMLButtonElement>(opener)??undefined,id);
@@ -553,7 +557,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     const journalState=history.state;
     const navigate=()=>{
       if(!history.state&&journalState)history.replaceState(journalState,"");
-      if(!restoreProject(new URLSearchParams(location.search))){
+      if(!restorePreview(new URLSearchParams(location.search))){
         if(!textEdition)setWorldRequested(true);
         setAboutOpen(false);
         setProjectOpen(null);
@@ -562,7 +566,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     if(!browsing)return;
     window.addEventListener("popstate",navigate);
     return()=>window.removeEventListener("popstate",navigate);
-  },[browsing,textEdition,restoreProject]);
+  },[browsing,textEdition,restorePreview]);
   // Restore client preferences once after hydration before mounting the world.
   useEffect(()=>{
     const restore=requestAnimationFrame(()=>{
@@ -579,22 +583,25 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
       }catch{}
       setDebug(query.has("debug"));
       setHydrated(true);
-      if(restoreProject(query)||initialTextEdition)return;
+      if(restorePreview(query)||initialTextEdition)return;
       if(query.get("explore")==="1"&&!replayOpening.current)selectEntry("land",true);
       else setWorldRequested(true);
     });
     return()=>cancelAnimationFrame(restore);
-  },[initialTextEdition,progress,selectEntry,restoreProject]);
+  },[initialTextEdition,progress,selectEntry,restorePreview]);
   const project=projects.find(p=>p.id===projectOpen);
   useEffect(()=>{
     // Every open record has a shareable address. In the world, keep the
     // atlas, player and camera local to this tab without adding history.
     if(!hydrated)return;
-    document.title=project?projectTitle(project.name):homeTitle;
+    const profile=mode==="title"&&aboutOpen&&!projectOpen;
+    document.title=project?projectTitle(project.name):profile?profileTitle(locale):homeTitle;
     const syncAddress=()=>{
       const url=new URL(location.href);
       const previous=url.searchParams.get("project");
-      if(previous===projectOpen)return;
+      if(previous===projectOpen&&url.searchParams.get("about")===(profile?"1":null))return;
+      if(profile)url.searchParams.set("about","1");
+      else url.searchParams.delete("about");
       if(projectOpen)url.searchParams.set("project",projectOpen);
       else url.searchParams.delete("project");
       if(browsing&&projectOpen&&!previous)history.pushState({...history.state,projectPreview:true},"",url);
@@ -605,7 +612,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     if(browsing)return;
     window.addEventListener("popstate",syncAddress);
     return()=>window.removeEventListener("popstate",syncAddress);
-  },[hydrated,browsing,projectOpen,project,homeTitle]);
+  },[hydrated,browsing,projectOpen,project,homeTitle,mode,aboutOpen,locale]);
   useEffect(() => progress.observe(newExpedition => {
     const ids = [...progress.found()].filter(id => productIds.includes(id as PlaceId));
     setFound(ids);
@@ -835,7 +842,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     {(mode==="title" || (mode==="prologue" && prologuePhase!=="transit"))&&<LoadingRitual departing={mode!=="title"} locale={isZh?"zh":"en"} loading={loading} ready={ready} requested={worldRequested} hydrated={hydrated} pendingEntry={pendingEntry} returning={returning} openingReady={openingReady} onRetryOpening={openingStatus==="failed"?()=>showPrologue():undefined} onSkip={keyboard=>{recordVisit(returning?"continue-exploring":"skip-opening");start(keyboard);}} onGateEntry={openThroughGate}
       directory={<>
         <button type="button" data-work onClick={event=>openDialog("project",event.currentTarget,projects[0].id)}>{t("查看作品","Projects")}</button>
-        <button type="button" onClick={event=>openDialog("about",event.currentTarget)}>{t("关于与联系","About & contact")}</button>
+        <button type="button" data-about onClick={event=>openDialog("about",event.currentTarget)}>{t("关于与联系","About & contact")}</button>
       </>}/> }
     {mode==="text"&&<section className="adv-text-fallback">
       <TextParallaxHero
@@ -1100,7 +1107,9 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
               {children}
               {project ? <button className="adv-button adv-about-journey" onClick={()=>closeDialog("about")}>
                 ← {t("回到","Back to")} {project.name}
-              </button> : <button className="adv-button adv-about-journey" onClick={event=>{
+              </button> : !worldRequested ? <a className="adv-button adv-about-journey" href={`/${locale}?text=1#journey`} target="_blank" rel="noreferrer">
+                {t("查看个人经历与项目","View experience & projects")} <AdventureIcon name="external"/>
+              </a> : <button className="adv-button adv-about-journey" onClick={event=>{
                 recordVisit("archive-open");setAtlasArchive(true);openMap(event.currentTarget);
               }}>{t("查看个人经历与项目","View experience & projects")} <AdventureIcon name="external"/></button>}
             </div>
@@ -1109,11 +1118,17 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
               <Image src="/images/generated-ui/wechat-qr.png" width={135} height={135} unoptimized alt={t("微信二维码","WeChat QR code")}/>
             </div>
           </div>
-          <details className="adv-credits">
-            <summary>{t("美术与音频来源","Art & audio credits")}</summary>
-            Vanguard by T. Choonyung · Adobe Mixamo<br/>Landscape lighting & stone · Poly Haven (CC0)<br/>
-            <a href="/audio/adventure/SOURCES.md" target="_blank" rel="noreferrer">{t("音频来源","Audio credits")}</a>
-          </details>
+          <footer className="adv-profile-footer">
+            <details className="adv-credits">
+              <summary>{t("美术与音频来源","Art & audio credits")}</summary>
+              Vanguard by T. Choonyung · Adobe Mixamo<br/>Landscape lighting & stone · Poly Haven (CC0)<br/>
+              <a href="/audio/adventure/SOURCES.md" target="_blank" rel="noreferrer">{t("音频来源","Audio credits")}</a>
+            </details>
+            <a href={profileLink(alternate)} hrefLang={alternate} lang={alternate} target="_blank" rel="noreferrer">
+              {t("English","中文")} <AdventureIcon name="external"/>
+            </a>
+            <ShareLink locale={locale}/>
+          </footer>
         </>}
       </TabletContents>
     </dialog>

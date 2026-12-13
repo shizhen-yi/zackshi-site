@@ -398,3 +398,34 @@ test("About opens the matching case without losing the demo or loading a second 
   await profile.getByRole("button",{name:"关闭关于"}).click();
   await expect(demo.getByRole("textbox")).toHaveValue("周五交稿");
 });
+
+test("a shared profile opens its work history without the valley and returns focus to the entrance", async ({page}) => {
+  const assets:string[]=[];
+  page.context().on("request", r=>{
+    if (/\.(glb|ktx2?|hdr|mp3|ogg|wav)(\?|$)|adventure-landscape\.bin/i.test(r.url())) assets.push(r.url());
+  });
+  await page.addInitScript(()=>Object.defineProperty(navigator,"clipboard",{value:undefined}));
+  await page.goto("/zh?about=1&ref=resume");
+  const profile=page.locator(".adv-dialog--about");
+  await expect(profile).toBeVisible();
+  await expect(page).toHaveTitle(/师贞祎.*AI 产品经理/);
+  await expect(profile.getByRole("link",{name:"English"})).toHaveAttribute("href","/en?about=1");
+  const share=profile.getByRole("button",{name:"复制名片链接"});
+  await share.click();
+  const address=profile.getByRole("textbox",{name:"名片链接"});
+  await expect(address).toHaveValue(new URL("/zh?about=1",page.url()).href);
+  await address.press("Escape");
+  await expect(share).toBeFocused();
+  const opened=page.waitForEvent("popup");
+  await profile.getByRole("link",{name:"查看个人经历与项目"}).click();
+  const notes=await opened;
+  await expect(notes).toHaveURL("/zh?text=1#journey");
+  await expect(notes.locator("#journey")).toBeInViewport();
+  await assertJourney(notes.locator(".field-index"),"zh");
+  await notes.close();
+  expect(assets).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL("/zh?ref=resume");
+  await expect(page.locator(".adv-ritual [data-about]")).toBeFocused();
+  await expect(page.locator(".adv-begin")).toBeVisible({timeout:30_000});
+});

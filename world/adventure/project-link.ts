@@ -10,3 +10,11 @@ export function projectLink(locale: string, id: string, text: boolean) {
 export function projectTitle(name: string) {
   return `${name} · Zack Shi`;
 }
+
+export function profileLink(locale:string) {
+  return `/${locale}?about=1`;
+}
+
+export function profileTitle(locale:string) {
+  return locale==="zh" ? "师贞祎 · AI 产品经理 · Zack Shi" : "Zack Shi · AI Product Manager";
+}

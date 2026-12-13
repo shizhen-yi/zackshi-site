@@ -1,7 +1,7 @@
 import type {Metadata} from "next";
 import {hasLocale} from "next-intl";
 import {routing} from "@/i18n/routing";
-import {projectPath, projectTitle} from "@/world/adventure/project-link";
+import {profileLink, profileTitle, projectPath, projectTitle} from "@/world/adventure/project-link";
 import Image from "next/image";
 import {getTranslations, setRequestLocale} from "next-intl/server";
 import {AdventureRoot} from "@/components/adventure/AdventureRoot";
@@ -33,9 +33,10 @@ export async function generateMetadata({params, searchParams}: Props): Promise<M
   const project = id && !legacyView(query)
     ? catalogue((await getTranslations({locale, namespace:"projects"})).raw("openSource.items")).find(p=>p.id===id)
     : undefined;
-  const url = (lang:string) => project ? projectPath(lang, project.id, query.text!==undefined) : `/${lang}`;
-  const title = project ? projectTitle(project.name) : t("title");
-  const description = project?.summary ?? t("description");
+  const profile = !project && !legacyView(query) && query.text===undefined && query.about==="1";
+  const url = (lang:string) => project ? projectPath(lang, project.id, query.text!==undefined) : profile ? profileLink(lang) : `/${lang}`;
+  const title = project ? projectTitle(project.name) : profile ? profileTitle(locale) : t("title");
+  const description = profile ? (await getTranslations({locale,namespace:"about"}))("intro") : project?.summary ?? t("description");
   const image = project ? `/images/projects/social/${project.id}-${locale}.jpg` : `/images/og-image-${locale}.jpg?v=emerald-star-valley`;
   const alt = project ? `${title} · ${project.type}` : t("socialImageAlt");
   return {
