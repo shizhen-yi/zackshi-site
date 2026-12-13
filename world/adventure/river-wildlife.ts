@@ -93,7 +93,9 @@ export function buildRiverSwifts(parent: THREE.Group, clock: {value:number}) {
         phase+=.85*sin(uSwiftTime*1.8+float(gl_InstanceID))+.19*cos(phase);
         float glide=mix(.24,1.,smoothstep(-.26,.59,cos(uSwiftTime*.77+float(gl_InstanceID)*.31)));
         glide=mix(glide,1.,aSwiftEffort);
-        transformed.y+=sin(phase)*span*span*.29*glide;
+        float flap=sin(phase)*span*.42*glide;
+        transformed.y+=sin(flap)*span*.96;
+        transformed.x-=sign(position.x)*(1.-cos(flap))*span*.96;
         transformed.z+=cos(phase)*span*span*.076*glide;
       `);
   };
@@ -116,7 +118,9 @@ export function buildRiverSwifts(parent: THREE.Group, clock: {value:number}) {
       const distance = bank && player && reveal >= 1 ? Math.hypot(player.x-bank.x,player.z-bank.z) : Infinity;
       const pressure = 1-THREE.MathUtils.smoothstep(distance,3,8.5);
       const previousLift = lifts[routeIndex];
-      const lift = THREE.MathUtils.damp(previousLift,pressure,pressure>previousLift?3.4:1.25,dt);
+      const rate=pressure>previousLift?3.4:1.25;
+      const lift = THREE.MathUtils.damp(previousLift,pressure,rate,dt);
+      const climbRate=(pressure-lift)*rate;
       lifts[routeIndex] = lift;
       for (let member=0;member<route.count;member+=1) {
         const age=route.phase+time*route.pace-member*.128+.044*Math.sin(time*.91+member*4.6);
@@ -125,7 +129,7 @@ export function buildRiverSwifts(parent: THREE.Group, clock: {value:number}) {
         let z=route.z+(route.rz+side*.44)*Math.cos(age);
         let y=route.y+route.lift*Math.sin(age*1.7)+side*.32;
         let vx=(route.rx+side)*Math.cos(age);
-        let vy=route.lift*1.28*Math.cos(age*1.7);
+        let vy=route.lift*1.7*Math.cos(age*1.7);
         let vz=-(route.rz+side*.44)*Math.sin(age);
         // The nearest flock crosses above the reveal, then flows back into
         // its normal route before the camera reaches the explorer.
@@ -146,9 +150,12 @@ export function buildRiverSwifts(parent: THREE.Group, clock: {value:number}) {
         y+=response*(3.4+.13*member);
         z-=2.1*response;
         pose.position.set(x,y,z);
-        look.set(x-vx,y-vy-(lift-previousLift)*27,z-vz);
+        look.set(x-vx,y-vy-climbRate*2.4,z-vz);
         pose.lookAt(look);
-        pose.rotateZ(-.26+.15*Math.sin(age*1.7)+.08*Math.cos(time*.79+member*.74)-.21*response);
+        // The short ends of the ellipse demand a tighter bank.
+        const curvature=(route.rx+side)*(route.rz+side*.44)/Math.max(1,vx*vx+vz*vz);
+        const bankAngle=Math.atan(curvature*route.pace*1.16);
+        pose.rotateZ(THREE.MathUtils.lerp(bankAngle,-.26,crossing)+.07*Math.cos(time*.79+member*.74)+.16*response);
         pose.scale.setScalar(route.scale*(.91+.15*Math.sin(member*4.3)));
         pose.updateMatrix();
         wingEffort.setX(index,response);
@@ -250,23 +257,28 @@ export function buildBankSkippers(parent: THREE.Group, ground: (x:number,z:numbe
   parent.add(skippers);
   const pose = new THREE.Object3D();
   const reactions = Array.from({length:count},()=>({
-    armed:true, offset:0, heading:undefined as number | undefined,
-    jump:undefined as {start:number; turn:number} | undefined,
+    armed:true, offset:0, phase:0, heading:undefined as number | undefined,
+    jump:undefined as {start:number; turn:number; step:number} | undefined,
   }));
   return (time:number,dt:number,player?:THREE.Vector3) => {
     let instance=0;
     for (const [index, habitat] of habitats.entries()) {
       for (let member=0;member<habitat.count;member+=1) {
         const reaction=reactions[instance];
-        const cycle=time*(.38+.073*member)+index*.29+member*.43+.054*Math.sin(time*2.4+instance);
+        // Hold the last footprint through the escape and restart the normal
+        // cycle at rest, so the next small hop cannot cut into the landing.
+        const clock=time*(.38+.073*member)+index*.29+member*.43+.054*Math.sin(time*2.4+instance);
+        const elapsed=reaction.jump?time-reaction.jump.start:0;
+        if (elapsed>=.86 && reaction.jump) {
+          reaction.offset+=reaction.jump.turn;
+          reaction.phase=reaction.jump.step-clock;
+          reaction.jump=undefined;
+        }
+        const cycle=reaction.jump?.step??(clock+reaction.phase);
         const part=cycle-Math.floor(cycle);
         const hop=THREE.MathUtils.clamp((part-.61)/.28,0,1);
         const step=Math.floor(cycle)+THREE.MathUtils.smoothstep(hop,0,1);
-        const jumpProgress=reaction.jump?THREE.MathUtils.clamp((time-reaction.jump.start)/.68,0,1):0;
-        if (jumpProgress===1 && reaction.jump) {
-          reaction.offset+=reaction.jump.turn;
-          reaction.jump=undefined;
-        }
+        const jumpProgress=THREE.MathUtils.clamp(elapsed/.68,0,1);
         const retreat=(reaction.jump?.turn??0)*THREE.MathUtils.smoothstep(jumpProgress,0,1);
         const angle=3.4+index*1.8+member*.82+step*.145+reaction.offset+retreat;
         const bank=1.11+.045*Math.sin(member*4.6);
@@ -277,25 +289,26 @@ export function buildBankSkippers(parent: THREE.Group, ground: (x:number,z:numbe
           const awayX=x-player.x, awayZ=z-player.z;
           const distance=Math.hypot(awayX,awayZ);
           if (distance>3.55) reaction.armed=true;
-          if (distance<2.45 && reaction.armed && !reaction.jump) {
+          if (distance<2.45 && reaction.armed && !reaction.jump && (hop===0||hop===1)) {
             const direction=awayX*tangentX+awayZ*tangentZ<0?-1:1;
-            reaction.jump={start:time+.12+.095*member,turn:direction*(index<CANOPY_SPRINGS.length?.48:1.08)};
+            reaction.jump={step,start:time+(direction<0?.32:.12)+.095*member,turn:direction*(index<CANOPY_SPRINGS.length?.48:1.08)};
             reaction.armed=false;
           }
         }
-        const naturalLift=.29*Math.sin(Math.PI*hop);
-        const startledLift = reaction.jump ? .61 * Math.sin(Math.PI * jumpProgress) : 0;
-        const landingPhase=startledLift>naturalLift?jumpProgress:hop;
-        const height=Math.max(naturalLift,startledLift);
+        const landingPhase=reaction.jump?jumpProgress:hop;
+        const arc=4*landingPhase*(1-landingPhase);
+        const height=(reaction.jump?.61:.29)*arc;
         const facing=Math.atan2(tangentX,tangentZ)+Math.PI+(reaction.jump && reaction.jump.turn<0?Math.PI:0);
         const previous=reaction.heading??facing;
         const angleError=Math.atan2(Math.sin(facing-previous),Math.cos(facing-previous));
-        reaction.heading=previous+angleError*(1-Math.exp(-14*dt));
+        reaction.heading=previous+THREE.MathUtils.clamp(angleError*(1-Math.exp(-14*dt)),-10*dt,10*dt);
         pose.position.set(x,ground(x,z)+height,z);
         pose.rotation.set(.17*Math.sin(landingPhase*Math.PI*2),reaction.heading,0,'YXZ');
-        extension.setX(instance,Math.sin(landingPhase*Math.PI));
+        extension.setX(instance,arc);
         const size=.72+.20*member;
-        const flex=1+.086*Math.sin(landingPhase*Math.PI)-.14*Math.exp(-((part-.57)**2)/.002)-.11*Math.exp(-((part-.915)**2)/.0013);
+        const prep=reaction.jump?(time-reaction.jump.start+.055)/.046:(part-.57)/.045;
+        const land=reaction.jump?(elapsed-.73)/.055:(part-.915)/.036;
+        const flex=1+.086*arc-.14*Math.exp(-prep*prep)-.11*Math.exp(-land*land);
         pose.scale.set(size/Math.sqrt(flex),size*flex,size/Math.sqrt(flex));
         pose.updateMatrix();
         skippers.setMatrixAt(instance++,pose.matrix);

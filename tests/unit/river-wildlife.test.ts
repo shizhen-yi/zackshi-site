@@ -118,3 +118,44 @@ test('local bank skippers make a bounded hop and settle when the walker stays ne
   expect(latePeak).toBeLessThan(.31);
   expect(pose(animals, index).distanceTo(first)).toBeGreaterThan(.25);
 });
+
+test('a startled skipper lands its current hop before launching again',()=>{
+  const group=new THREE.Group(),update=buildBankSkippers(group,()=>0);
+  const frogs=group.children[0] as THREE.InstancedMesh;
+  const matrix=new THREE.Matrix4(),rotation=new THREE.Euler();
+  update(1.96,1/60);
+  const visitor=pose(frogs,0);
+  expect(visitor.y).toBeGreaterThan(.1);
+  let landed=false,escaped=false,previous=0;
+  for(let i=1;i<=130;i++){
+    update(1.96+i/60,1/60,visitor);
+    frogs.getMatrixAt(0,matrix);
+    const pitch=rotation.setFromRotationMatrix(matrix.extractRotation(matrix),'YXZ').x;
+    if(i>1)expect(Math.abs(pitch-previous)).toBeLessThan(.05);
+    previous=pitch;
+    const y=pose(frogs,0).y;
+    if(y<.001)landed=true;
+    if(y>.5){expect(landed).toBe(true);escaped=true;}
+  }
+  expect(escaped).toBe(true);
+});
+
+test('river swifts lean into each bend and climb consistently across frame rates',()=>{
+  const bank=RIVER_FORKS[1](.901),visitor=new THREE.Vector3(bank.x+bank.width,0,bank.z);
+  const sample=(fps:number)=>{
+    const group=new THREE.Group(),update=buildRiverSwifts(group,{value:0});
+    const flock=group.children[0] as THREE.InstancedMesh, matrix=new THREE.Matrix4();
+    for(let i=1;i<=fps/5;i++)update(i/fps,1,1/fps,visitor);
+    flock.getMatrixAt(0,matrix);
+    return new THREE.Quaternion().setFromRotationMatrix(matrix.extractRotation(matrix));
+  };
+  expect(sample(30).angleTo(sample(120))).toBeLessThan(.001);
+  const group=new THREE.Group(),update=buildRiverSwifts(group,{value:0});
+  const flock=group.children[0] as THREE.InstancedMesh,matrix=new THREE.Matrix4();
+  for(let i=0;i<24;i++){
+    update(i,1,1/60);
+    flock.getMatrixAt(0,matrix);
+    const inward=new THREE.Vector3(-18,0,-26).sub(pose(flock,0)).setY(0);
+    expect(new THREE.Vector3(0,1,0).transformDirection(matrix).dot(inward)).toBeGreaterThan(0);
+  }
+});
