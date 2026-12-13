@@ -41,6 +41,23 @@ async function assertWorksAndContact(scope: Locator, locale: "zh" | "en") {
   await expect(scope.getByText("Jay_sz1", {exact: true})).toBeVisible();
 }
 
+async function checkArchiveNavigation(page: Page, archive: Locator) {
+  const url = page.url();
+  const nav = page.locator(".adv-archive-links button");
+  await nav.nth(2).press("Enter");
+  await expect(archive.locator("#contact")).toBeFocused();
+  await expect(archive.locator(".field-contact__qr")).toBeInViewport({ratio: 1});
+  await expect(archive.locator('a[href^="mailto:"]')).toBeInViewport({ratio: 1});
+  // Moving the inner reading column must not scroll the dial off screen.
+  await expect(page.locator(".field-atlas__svg")).toBeInViewport({ratio: .95});
+  await nav.first().click();
+  await expect(archive.locator("h3[tabindex]")).toBeFocused();
+  await nav.nth(1).click();
+  await expect(archive.locator("#projects")).toBeFocused();
+  await expect(archive.locator("[data-work-preview]").first()).toBeInViewport();
+  await expect(page).toHaveURL(url);
+}
+
 test("the zh personal archive opens its journey from About and the Meridian archive", async ({page}) => {
   await beginAdventure(page, "zh");
 
@@ -53,6 +70,7 @@ test("the zh personal archive opens its journey from About and the Meridian arch
   const map = page.locator("dialog.adv-dialog--map");
   const archive = map.locator(".adv-atlas-archive");
   await expect(map).toBeVisible();
+  await checkArchiveNavigation(page, archive);
   await assertJourney(archive, "zh");
   await assertWorksAndContact(archive, "zh");
   const demo = archive.locator('[data-work-preview="virtualpad"]');
@@ -89,6 +107,7 @@ test("About focus returns to its opener and the text edition keeps the bilingual
   await about.getByRole("button", {name: "View experience"}).click();
   const enArchive = page.locator("dialog.adv-dialog--map .adv-atlas-archive");
   await expect(enArchive).toBeVisible();
+  await checkArchiveNavigation(page, enArchive);
   await assertJourney(enArchive, "en");
   await assertWorksAndContact(enArchive, "en");
   await page.keyboard.press("Escape");

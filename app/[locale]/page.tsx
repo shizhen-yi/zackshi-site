@@ -90,9 +90,9 @@ export default async function HomePage({params, searchParams}: Props) {
             </figure>
           </div>
         </article>)}</div>
-        {journal ? <footer className="field-contact">
-          <Image className="field-contact__scene" src="/images/adventure/finale-beacon-awakened.webp"
-            alt="" width={1280} height={720} sizes="(min-width: 1200px) 680px, 56vw" />
+        {showJourney ? <footer className="field-contact">
+          {journal && <Image className="field-contact__scene" src="/images/adventure/finale-beacon-awakened.webp"
+            alt="" width={1280} height={720} sizes="(min-width: 1200px) 680px, 56vw" />}
           <div>{contact}</div>
           <Image className="field-contact__qr" src="/images/generated-ui/wechat-qr.png" alt={locale==="en"?"WeChat QR code":"微信二维码"} width={112} height={112} unoptimized />
         </footer> : contact}

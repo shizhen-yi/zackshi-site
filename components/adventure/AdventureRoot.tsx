@@ -250,6 +250,15 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     mapDialog.current?.scrollTo({top: 0});
     mapDialog.current?.querySelector(".adv-dialog__scroll")?.scrollTo({top: 0});
   }, []);
+  const jumpToArchiveSection = (section: "journey" | "projects" | "contact") => {
+    // Keep the game URL and history intact when navigating within the dialog.
+    const heading = section === "journey" ? archiveHeading.current
+      : mapDialog.current?.querySelector<HTMLElement>(`#${section}`);
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({preventScroll: true});
+    heading.scrollIntoView({block: "start"});
+  };
   const returnFromAtlasArchive=useCallback(()=>{
     setAtlasArchive(false);
     scrollMapToTop();
@@ -1012,7 +1021,11 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
         <div className="adv-dialog__head">
           <span className="adv-kicker">{worldHeading}</span>
           <h2 id="adv-map-heading">{t("地图与作品","Atlas & projects")}</h2>
-          <p>{atlasArchive?t("展开项目阅读细节，点击插画试用开源作品。","Expand a project to read more or try the illustrated demos."):descending?t("正在降落，可以先试用作品。","Landing. You can still try a project."):flying?t(`还能飞 ${ride.seconds} 秒。选个站点，星翎会带你降落。`,`${ride.seconds} s left. Pick a station to fly there and land.`):ready?t("点作品试用。拖动金针或按 ← → 选站，回车前往。","Try a project or pick a stop with ← →. Enter to travel."):t("地形正在载入，你可以先查看作品。","You can browse projects while the valley loads.")}</p>
+          {atlasArchive ? <nav className="adv-archive-links" aria-label={t("档案目录","Archive sections")}>
+            <button onClick={()=>jumpToArchiveSection("journey")}>{t("个人经历","Experience")}</button>
+            <button onClick={()=>jumpToArchiveSection("projects")}>{t("开源作品","Projects")}</button>
+            <button onClick={()=>jumpToArchiveSection("contact")}>{t("联系方式","Contact")}</button>
+          </nav> : <p>{descending?t("正在降落，可以先试用作品。","Landing. You can still try a project."):flying?t(`还能飞 ${ride.seconds} 秒。选个站点，星翎会带你降落。`,`${ride.seconds} s left. Pick a station to fly there and land.`):ready?t("点作品试用。拖动金针或按 ← → 选站，回车前往。","Try a project or pick a stop with ← →. Enter to travel."):t("地形正在载入，你可以先查看作品。","You can browse projects while the valley loads.")}</p>}
         </div>
       }>
         {mapOpen&&<FieldAtlas navigate={navigate} initialDestination={storyTarget} archiveOpen={atlasArchive} diagnostics={debug}

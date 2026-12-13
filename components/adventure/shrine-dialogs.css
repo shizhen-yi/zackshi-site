@@ -169,7 +169,17 @@
 .adv-call-log dl > div { display: grid; grid-template-columns: minmax(90px, 29%) 1fr; gap: 10px; padding: 8px 2px; border-top: 1px solid #92e6ce1d; font: 14px/1.5 var(--font-ui); }
 .adv-call-log dt { color: var(--shrine-gold); }
 .adv-call-log dd { margin: 0; }
-.adv-atlas-archive { max-height: min(60svh,550px); overflow:auto; overscroll-behavior:contain; padding-right:10px; scrollbar-color: #a18558 transparent; }
+.adv-archive-links {display:flex;justify-self:end;gap:clamp(8px,1.6vw,22px)}
+.adv-archive-links button {padding:9px 3px;color:var(--shrine-gold);background:none;border:0;border-bottom:1px solid #e9c78873;font:500 14px/1.35 var(--font-ui);letter-spacing:.05em;cursor:pointer}
+.adv-atlas-archive :is(h2,h3)[tabindex] {scroll-margin-top:16px}
+.adv-atlas-archive h2[tabindex]:focus-visible {outline:none;color:var(--shrine-light);text-decoration:underline;text-underline-offset:4px}
+.adv-atlas-archive .field-contact {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:16px 8px 10px 0;border-top:1px solid #92e6ce32}
+.adv-atlas-archive .field-contact h2 {margin-top:0}
+.adv-atlas-archive .field-contact .contact-links {display:grid;gap:5px;font-size:14px}
+.adv-atlas-archive .field-contact .contact-copy {margin-left:auto}
+.adv-atlas-archive .field-contact :is(.wechat-contact,.email-contact) {width:100%}
+.adv-atlas-archive .field-contact__qr {outline:1px solid #e9c78888;outline-offset:5px}
+.adv-atlas-archive { position:relative; max-height: min(60svh,550px); overflow:auto; overscroll-behavior:contain; padding-right:10px; scrollbar-color: #a18558 transparent; }
 .adv-atlas-archive .adv-atlas-archive__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; padding-bottom: 9px; border-bottom: 1px solid #92e6ce32; }
 .adv-atlas-archive .index-heading small { display:none }
 .adv-atlas-archive__title { display: flex; align-items: center; gap: 10px; }
@@ -249,6 +259,10 @@
   .adv-dialog--map .adv-dialog__head .adv-kicker {grid-column:1/-1}
   .adv-dialog--map .adv-dialog__head p {text-align:right}
   .adv-dialog--map .adv-dialog__scroll {padding-top:26px}
+}
+@media (max-width:1000px) {
+  .adv-atlas-archive__title h3 {font-size:18px;overflow-wrap:normal}
+  .adv-atlas-archive .adv-atlas-archive__head button {font-size:12px;padding:7px 9px}
 }
 @media (max-width:920px) {
   .adv-help li {grid-template-columns:66px 1fr;gap:8px;font-size:14px}
