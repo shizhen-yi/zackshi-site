@@ -37,11 +37,12 @@ export async function waitForMetalOpening(page: Page) {
 export async function chooseOpeningAudio(page: Page, muted?: boolean) {
   const gate = page.locator(".adv-ritual[data-enter-gate]");
   if (!(await gate.isVisible())) return;
-  const silent = muted ?? await page.evaluate(() => {
-    try { return localStorage.getItem("zackshi.muted") === "1"; } catch { return false; }
-  });
-  await gate.getByRole("button",{name:silent ? /^(静音进入|Enter muted)$/ : /^(点击进入 · 开启声音|Enter with sound)$/})
-    .click({timeout:30_000});
+  const sound = gate.locator(".adv-ritual__sound");
+  await expect(sound).toBeVisible({timeout:45_000});
+  if (muted !== undefined && muted !== /^(开启声音|Enable sound)$/.test(await sound.getAttribute("aria-label") ?? "")) {
+    await sound.click();
+  }
+  await gate.getByRole("button",{name:/^(开始|Start)$/}).click();
 }
 
 /** Use the title and prologue's public shortcut after the entry handlers are ready. */

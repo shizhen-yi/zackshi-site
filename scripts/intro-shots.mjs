@@ -121,12 +121,15 @@ try {
     const record={label:item.label,errors,viewport:item.viewport,shots:{}};
     samples.push(record);
     const gate=page.locator('.adv-ritual[data-enter-gate]');
-    const enter=gate.getByRole('button',{name:'静音进入',exact:true});
+    const enter=gate.getByRole('button',{name:'开始',exact:true});
     if (!measureOnly && !releaseOnly && !item.posterOnly && !shorter) {
       await enter.waitFor({timeout:30000});
       await page.screenshot({path:resolve(output,item.label+'-entry-gate.png'),scale:'css'});
       record.gateCaptured=true;
     }
+    const sound=gate.locator('.adv-ritual__sound');
+    await sound.waitFor({timeout:30000});
+    if(await sound.getAttribute('aria-label')==='静音')await sound.click();
     await enter.click({timeout:30000});
     if (item.posterOnly || shorter) {
       await at(item.reducedMotion ? .75 : 4.2);

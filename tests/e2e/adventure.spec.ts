@@ -241,7 +241,7 @@ test("replay opening returns to the title ritual without losing an existing disc
 
   await page.goto("/zh", {waitUntil: "domcontentloaded"});
   const entry = page.locator(".adv-ritual");
-  await expect(entry.getByRole("button", {name: "点击进入 · 开启声音", exact: true})).toBeVisible();
+  await expect(entry.getByRole("button", {name: "开始", exact: true})).toBeVisible();
   await expect(entry.getByRole("button", {name: "重播序章", exact: true})).toHaveCount(0);
   await expect(page.locator(".adv-hud__mission")).toHaveCount(0);
   await page.getByRole("button", {name: "继续探索翡翠星谷", exact: true}).click();
@@ -1089,10 +1089,10 @@ test("the title offers work and contact before play, and H clears the scene with
   await page.goto("/zh?debug=1",{waitUntil:"domcontentloaded"});
   await expect(page.locator("#adv-ritual-heading")).toContainText("ZACK SHI");
   const gate = page.locator(".adv-ritual[data-enter-gate][data-hydrated]");
-  await gate.getByRole("button",{name:"关于与联系"}).click();
+  await gate.getByRole("button",{name:"关于与联系"}).press("Enter");
   await expect(page.locator(".adv-dialog--about a[href^='mailto:']")).toBeVisible();
   await page.keyboard.press("Escape");
-  await gate.getByRole("button",{name:"查看作品"}).click();
+  await gate.getByRole("button",{name:"查看作品"}).press("Enter");
   await expect(page.locator(".adv-dialog--map")).toBeHidden();
   const work = page.locator(".adv-dialog--project");
   await expect(work.getByRole("heading", {name:"PainBomber"})).toBeVisible();
@@ -1102,7 +1102,7 @@ test("the title offers work and contact before play, and H clears the scene with
   await expect(page.locator(".adv-dialog--project").getByRole("link",{name:"查看源码"})).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(gate.getByRole("button",{name:"查看作品"})).toBeFocused();
-  await gate.getByRole("button",{name:"跳过序章"}).click();
+  await skipMetalOpening(page);
   await expect(page.locator(".adv-summon")).toBeVisible({timeout:45_000});
   // The former title preview cannot interrupt exploration via Forward.
   await page.goForward();

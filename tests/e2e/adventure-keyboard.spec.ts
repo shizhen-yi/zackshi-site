@@ -21,7 +21,7 @@ test("the entry gate gives the canvas keyboard focus and continues into explorat
   await page.goto("/zh?debug=1", {waitUntil: "domcontentloaded"});
   const canvas = page.locator(".adventure-canvas canvas");
   // The name first appears on the original, interactive WebGL canvas.
-  await expect(page.locator(".adv-ritual__gate-light")).toBeVisible();
+  await expect(page.locator(".adv-begin")).toBeVisible({timeout:45_000});
   await expect(page.locator("#adv-ritual-heading")).toHaveCSS("clip-path", "inset(50%)");
   const host = await waitForMetalOpening(page);
   await expect(page.locator(".adv-gravity__caption strong")).toHaveText("按住名字，打开图册。");
@@ -73,19 +73,21 @@ test("keyboard entry and returning continue both hand focus to the explored worl
   await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout: 30_000});
   await expect(canvas).toBeFocused();
 
-  // Continue remains available by keyboard before the explorer finishes loading.
+  // Continue waits for the explorer, even with a saved journal.
   const model = "**/models/adventure/explorer.glb";
   let releaseHero!: () => void;
   const heroReady = new Promise<void>(resolve => { releaseHero = resolve; });
   await page.route(model, async route => { await heroReady; await route.continue(); });
   try {
     await page.reload({waitUntil: "domcontentloaded"});
-    await expect(page.getByRole("button", {name: "Continue the expedition"})).toBeEnabled();
-    await tabTo(page, ".adv-ritual__orb", desktopTab(browserName));
-    await page.keyboard.press("Enter");
+    await expect(page.getByRole("progressbar")).toBeVisible();
+    await expect(page.locator(".adv-ritual__orb")).toHaveCount(0);
   } finally {
     releaseHero();
   }
+  await expect(page.getByRole("button", {name: "Continue the expedition"})).toBeVisible({timeout:45_000});
+  await tabTo(page, ".adv-ritual__orb", desktopTab(browserName));
+  await page.keyboard.press("Enter");
   await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout: 30_000});
   await expect(canvas).toBeFocused();
   await page.unroute(model);
@@ -96,8 +98,8 @@ test("keyboard entry and returning continue both hand focus to the explored worl
   await expect(page.locator(".adv-hud__mission")).toHaveCount(0);
   const entry = page.locator(".adv-ritual");
   await expect(entry.getByRole("button", {name: "Replay prologue", exact: true})).toHaveCount(0);
-  await expect(entry.getByRole("button", {name: "Enter with sound", exact: true})).toBeVisible();
-  await tabTo(page, ".adv-ritual__gate-choices > button", desktopTab(browserName));
+  await expect(entry.getByRole("button", {name: "Start", exact: true})).toBeVisible();
+  await tabTo(page, ".adv-begin", desktopTab(browserName));
   await page.keyboard.press("Enter");
   await expect(page.locator(".adventure-canvas")).toHaveAttribute("data-opening-presented", "true", {timeout: 20_000});
   await expect(canvas).toBeFocused();

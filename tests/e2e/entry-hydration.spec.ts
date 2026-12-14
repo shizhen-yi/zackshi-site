@@ -7,13 +7,13 @@ const isFullResolutionTexture = (path: string) =>
   path.endsWith(".ktx") || /(?:^|[_./-])(?:hd|2k|4k)(?:[_./-]|$)/.test(path);
 
 test("the entry gate prepares the world before requesting its full-resolution textures", async ({page}) => {
+  await page.addInitScript(()=>localStorage.setItem("zackshi.quality", "high"));
   const worldRequests: string[] = [];
   page.on("request", request => worldRequests.push(new URL(request.url()).pathname.toLowerCase()));
 
   await page.goto("/zh?replay=1", {waitUntil: "domcontentloaded"});
-  await page.locator(".adv-title-quality select").selectOption("high");
   const host = await waitForMetalOpening(page);
-  await expect(page.locator(".adv-ritual__loading")).toHaveText(/^100%/, {timeout: 45_000});
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
   expect(worldRequests).toContain("/textures/landscape-pmrem-v1.bin.gz");
   expect(worldRequests).not.toContain("/textures/landscape.hdr");
   expect(worldRequests).toContain("/models/adventure/explorer.glb");
@@ -65,19 +65,21 @@ test("a slow world engine leaves the gate in its loading state until the opening
     await expect.poll(gate.intercepted, {timeout: 15_000}).toBe(true);
     await typeface;
     await expect(loading).toHaveAttribute("data-enter-gate", "true");
-    await expect(loading.locator(".adv-ritual__gate-light")).toBeVisible();
+    await expect(loading.locator(".adv-ritual__gate-choices")).toHaveCount(0);
     await expect(loading.getByRole("progressbar", {name: "场景加载"})).toBeVisible();
     await expect(loading.locator("[data-loading-percent]")).toContainText(/\d+%/);
     await expect(page.locator(".adventure-canvas canvas")).toHaveCount(0);
     await expect(page.locator(".adv-title-tools").getByRole("link", {name: "文字版"})).toBeVisible();
     await expect(loading.getByRole("button", {name: "查看作品"})).toBeEnabled();
-    await expect(loading.getByRole("button",{name:"点击进入 · 开启声音",exact:true})).toHaveCount(0);
+    await expect(loading.getByRole("button",{name:"开始",exact:true})).toHaveCount(0);
     await page.keyboard.press("Space");
     await expect(loading).toHaveAttribute("data-enter-gate", "true");
   } finally {
     gate.release();
   }
-  await expect(loading.getByRole("button",{name:"静音进入",exact:true})).toBeVisible({timeout:30_000});
+  await expect(loading.getByRole("button",{name:"开始",exact:true})).toBeVisible({timeout:30_000});
+  await expect(loading.locator(".adv-ritual__loading-readout")).toBeHidden();
+  await expect(loading.locator(".adv-ritual__orb")).toHaveCount(0);
   await expect(page.locator(".adventure-canvas")).not.toHaveAttribute("data-intro-time", /\d/);
   await waitForMetalOpening(page);
   await expect(loading).toBeHidden();
@@ -193,4 +195,19 @@ test("a private reminder and two rounds of co-op work from a project link withou
   await expect(page.locator(".adventure-canvas canvas")).toHaveCount(0);
   expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain(task);
   expect(leaks).toEqual([]);
+});
+
+test("the pause menu keeps projects accessible after leaving the minimal title", async ({page}) => {
+  await page.goto("/zh?replay=1", {waitUntil:"domcontentloaded"});
+  await expect(page.locator(".adv-begin")).toBeVisible({timeout:45_000});
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".adventure-canvas")).toHaveAttribute("data-opening-presented", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout:30_000});
+  await page.keyboard.press("Escape");
+  const pause = page.getByRole("dialog", {name:/暂停探索/});
+  await pause.getByRole("button", {name:"查看作品"}).click();
+  await expect(page.locator(".adv-dialog--project")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(pause).toBeVisible();
 });

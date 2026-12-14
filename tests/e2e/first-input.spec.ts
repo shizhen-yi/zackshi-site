@@ -188,7 +188,7 @@ test("early direct exploration waits for the hero and enters once", async ({page
   expect(errors).toEqual([]);
 });
 
-test("a returning visitor can enter through the normal opening before the hero is ready", async ({page}) => {
+test("a returning visitor waits for the hero before entering the muted opening", async ({page}) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.addInitScript(() => {
@@ -199,21 +199,21 @@ test("a returning visitor can enter through the normal opening before the hero i
   const canvas = page.locator(".adventure-canvas canvas");
   const host = page.locator(".adventure-canvas");
   const entry = page.locator(".adv-ritual");
-  const start = entry.getByRole("button", {name: "静音进入", exact: true});
-  await expect(start).toBeEnabled({timeout: 30_000});
-  await expect(entry.getByRole("button", {name: "重播序章", exact: true})).toHaveCount(0);
-  await start.focus();
+  const start = entry.getByRole("button", {name: "开始", exact: true});
+  try {
+    await expect.poll(gate.heroRequested, {timeout: 30_000}).toBe(true);
+    await page.keyboard.press("Space");
+    await expect(start).toHaveCount(0);
+    await expect(entry.getByRole("progressbar")).toBeVisible();
+    await expect(entry.locator(".adv-ritual__orb")).toHaveCount(0);
+  } finally { gate.release(); }
+  await expect(start).toBeVisible({timeout: 45_000});
+  await entry.getByRole("button", {name: "静音", exact: true}).click();
+  await expect(entry.getByRole("button", {name: "开启声音"})).toBeVisible();
   await start.press("Enter");
   await expect(canvas).toBeVisible({timeout: 30_000});
-  await expect.poll(gate.heroRequested, {timeout: 30_000}).toBe(true);
-  await expect(host).toHaveAttribute("data-prologue-phase", "idle");
+  await expect(host).toHaveAttribute("data-opening-presented", "true");
   await skipMetalOpening(page);
-  await expect(page.locator(".adv-ritual")).toHaveAttribute("data-entry", "land");
-  await expect(page.locator(".adv-hud__mission")).toBeHidden();
-
-  // The opening accepts the name before the hero is available. A subsequent skip
-  // must survive the outstanding download and preserve the existing ledger.
-  gate.release();
   await expect(page.locator(".adv-hud__mission")).toBeVisible({timeout: 90_000});
   await expect(page.locator(".adv-progress small")).toHaveText(/1 \/ 3/);
 
@@ -350,7 +350,7 @@ test("the sound gate unlocks one mixer reused through holding, landing and pause
   await page.goto("/zh?debug=1&replay=1", {waitUntil: "domcontentloaded"});
   const canvas = page.locator(".adventure-canvas canvas");
   const host = page.locator(".adventure-canvas");
-  await expect(page.getByRole("button",{name:"点击进入 · 开启声音",exact:true})).toBeVisible({timeout:30_000});
+  await expect(page.getByRole("button",{name:"开始",exact:true})).toBeVisible({timeout:30_000});
   expect(await page.evaluate(() => (window as unknown as {__entryAudioProbe: {count: () => number}}).__entryAudioProbe.count())).toBe(0);
   await chooseOpeningAudio(page,false);
   await waitForMetalOpening(page);

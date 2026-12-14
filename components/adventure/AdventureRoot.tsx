@@ -264,7 +264,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     setAtlasArchive(false);
     scrollMapToTop();
     mapDialog.current?.querySelector<HTMLButtonElement>(".field-atlas__archive")?.focus({preventScroll:true});
-  },[scrollMapToTop]);
+  },[scrollMapToTop,setAtlasArchive]);
   const discovered=(id:string)=>id==="beacon"?productIds.every(id=>found.includes(id)):found.includes(id);
   type DialogName = "map"|"about"|"project"|"pause";
   const restoreModalFocus = useCallback(() => {
@@ -320,7 +320,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     if(name==="about")setAboutOpen(false);
     if(name==="project"){setLiveInspection(false);setProjectOpen(null);}
     if(name==="pause"){setPauseOpen(false);setRestartConfirm(false);}
-  },[browsing,textEdition,projectOpen]);
+  },[browsing,textEdition,projectOpen,setAtlasArchive]);
   const pauseMap=useRef<HTMLButtonElement>(null);
   const leavePause=useCallback(()=>{
     if(!restartConfirm){closeDialog("pause");return;}
@@ -330,7 +330,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
   const closeAllDialogs=useCallback(()=>{
     setMapOpen(false);setAboutOpen(false);setProjectOpen(null);setLiveInspection(false);
     setPauseOpen(false);setRestartConfirm(false);setAtlasArchive(false);modalOpener.current=null;
-  },[]);
+  },[setAtlasArchive]);
   const openMap=useCallback((opener?:HTMLElement)=>{
     setWorldRequested(true);
     openDialog("map",opener);
@@ -399,14 +399,14 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     controls.current?.setMuted(value);
   },[]);
   const openThroughGate = useCallback((silent: boolean) => {
-    if (!nameAvailable.current || enteredGate.current) return;
+    if (!ready || !nameAvailable.current || enteredGate.current) return;
     enteredGate.current=true;
     recordVisit(silent ? "enter-muted" : "enter-sound");
     setSoundPreference(silent);
     // The gate choices disappear after activation. Move focus out of the
     // departing ritual so the first Space or Tab reaches the live prologue.
     showPrologue(true);
-  },[recordVisit,setSoundPreference,showPrologue]);
+  },[ready,recordVisit,setSoundPreference,showPrologue]);
   const closePrologue = useCallback(() => {
     recordVisit("skip-opening");
     directPrologueExit.current = true;
@@ -741,7 +741,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
     closeAllDialogs();
     controls.current?.restart();
     setMode("explore");
-  }, [clearShortBurst, closeAllDialogs, progress]);
+  }, [clearShortBurst, closeAllDialogs, progress, setSecret]);
 
   const projectPlace=PLACES.find(p=>p.id===projectOpen);
   const returnToLand = () => {
@@ -831,16 +831,8 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
       <p className="adv-gravity__burst adv-sr-only" role="status" aria-live="polite">{shortBurstMessage}</p>
     </section>}
     {debug&&(mode==="prologue"||debugRecording||debugRecordingHref)&&<div className="adv-debug-recording" role="status"><span>{debugRecordingMessage||t("录制主转场：仅画布与世界声音，不含界面字幕。","Transition recording: canvas and world audio only; UI captions excluded.")}</span>{mode==="prologue"&&ready&&!debugRecordingHref&&(debugRecording?<button className="adv-button" onClick={()=>{void finishDebugRecording();}}>{t("停止录制","STOP RECORDING")}</button>:<button className="adv-button" disabled={debugRecordingPending} onClick={()=>{void startDebugRecording();}}>{debugRecordingPending?t("准备中…","PREPARING…"):t("录制主转场","RECORD TRANSITION")}</button>)}{debugRecordingHref&&<a className="adv-button adv-button--primary" href={debugRecordingHref} download={`emerald-star-valley-prologue.${debugRecordingType.includes("mp4")?"mp4":"webm"}`}>{t("下载转场录制","DOWNLOAD TRANSITION")}</a>}</div>}
-    {mode==="title"&&<div className="adv-title-tools"><label className="adv-title-quality">
-      <span>{t("画质","QUALITY")}</span>
-      <select disabled={!hydrated} value={quality} aria-label={t("画质","Graphics quality")} onChange={event=>chooseQuality(event.target.value as QualityMode)}>
-        <option value="auto">{t("自动","Auto")}</option>
-        <option value="high">{t("高","High")}</option>
-        {(desktopLive||quality==="smooth")&&<option value="smooth">{t("高（流畅）","High (Smooth)")}</option>}
-        <option value="low">{t("低","Low")}</option>
-      </select>
-    </label><a href={`/${locale}?text=1`} data-visit-text>{t("文字版","TEXT")}</a><a href={locale==="en"?"/zh":"/en"}>{locale==="en"?"中":"EN"}</a></div>}
-    {(mode==="title" || (mode==="prologue" && prologuePhase!=="transit"))&&<LoadingRitual departing={mode!=="title"} locale={isZh?"zh":"en"} loading={loading} ready={ready} requested={worldRequested} hydrated={hydrated} pendingEntry={pendingEntry} returning={returning} openingReady={openingReady} onRetryOpening={openingStatus==="failed"?()=>showPrologue():undefined} onSkip={keyboard=>{recordVisit(returning?"continue-exploring":"skip-opening");start(keyboard);}} onGateEntry={openThroughGate}
+    {mode==="title"&&<div className="adv-title-tools"><a href={`/${locale}?text=1`} data-visit-text>{t("文字版","TEXT")}</a><a href={locale==="en"?"/zh":"/en"}>{locale==="en"?"中":"EN"}</a></div>}
+    {(mode==="title" || (mode==="prologue" && prologuePhase!=="transit"))&&<LoadingRitual departing={mode!=="title"} locale={isZh?"zh":"en"} loading={loading} ready={ready} muted={muted} onToggleMute={toggleMute} hydrated={hydrated} pendingEntry={pendingEntry} returning={returning} openingReady={openingReady} onRetryOpening={openingStatus==="failed"?()=>showPrologue():undefined} onSkip={keyboard=>{recordVisit(returning?"continue-exploring":"skip-opening");start(keyboard);}} onGateEntry={openThroughGate}
       directory={<>
         <button type="button" data-work onClick={event=>openDialog("project",event.currentTarget,projects[0].id)}>{t("查看作品","Projects")}</button>
         <button type="button" data-about onClick={event=>openDialog("about",event.currentTarget)}>{t("关于与联系","About & contact")}</button>
@@ -991,6 +983,7 @@ export function AdventureRoot({locale, projects, trails, desktopParticles, initi
           </div> : <div className="adv-pause-actions">
             <button className="adv-button adv-button--primary" onClick={leavePause}>{t("继续探索","RESUME EXPEDITION")} <kbd aria-hidden="true">Esc</kbd></button>
             <button ref={pauseMap} className="adv-button" aria-keyshortcuts="M" onClick={event=>openMap(event.currentTarget)}>{mapLabel} <kbd aria-hidden="true">M</kbd></button>
+            <button className="adv-button" onClick={event=>openDialog("project",event.currentTarget,projects[0].id)}>{t("查看作品","Projects")}</button>
             <button className="adv-button" onClick={event=>openDialog("about",event.currentTarget)}>{t("关于与联系","ABOUT & CONTACT")}</button>
             <button className="adv-button" onClick={()=>{recordVisit("replay-opening");closeDialog("pause");showPrologue();}}>{t("重播序章","Replay prologue")}</button>
             <a className="adv-button" href={`/${locale}?text=1`} data-visit-text>{t("文字版","TEXT EDITION")}</a>

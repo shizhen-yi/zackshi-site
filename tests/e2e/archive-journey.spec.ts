@@ -275,7 +275,7 @@ test("home projects share one history entry and return to the original opening",
   const projects=page.locator(".adv-ritual[data-hydrated] [data-work]");
   const work=page.locator(".adv-dialog--project");
   const length=await page.evaluate(()=>history.length);
-  await projects.click();
+  await projects.press("Enter");
   await work.getByRole("button",{name:/Zhiji/}).click();
   await expect(page).toHaveURL(home+"&project=zhiji");
   expect(await page.evaluate(()=>history.length)).toBe(length+1);
