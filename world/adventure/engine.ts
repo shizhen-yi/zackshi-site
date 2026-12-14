@@ -2190,6 +2190,7 @@ export function mountAdventure(host:HTMLElement,options:AdventureOptions,buffers
    camera.updateWorldMatrix(true,false);
    const right=camera.matrixWorld.elements;
    const listener=mode==='finale'||travelling?camera.position:player.position;
+   if(!mobile)audio.followSummit(mode==='explore'?player.position.y:0,player.position.z);
    if(flight)audio.followAir(1-flight.height*(.43+.016*flight.speed),listener.x,listener.z,right[0],right[2]);
    else audio.followValley(listener.x,listener.z,right[0],right[2]);
   }

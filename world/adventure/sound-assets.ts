@@ -1,3 +1,4 @@
+import summit from './recordings/twin-falls.mp3';
 import cues from './recordings/recorded-cues.mp3';
 import wind from './recordings/recorded-wind.mp3';
 import forest from './recordings/recorded-rainforest.mp3';
@@ -7,7 +8,7 @@ import pool from './recordings/recorded-spring-pool.wav';
 import fallsOpus from './recordings/recorded-cascades.ogg';
 import poolOpus from './recordings/recorded-spring-pool.ogg';
 
-const recordings = {cues, wind, forest, falls, spring, pool, fallsOpus, poolOpus} as const;
+const recordings = {summit, cues, wind, forest, falls, spring, pool, fallsOpus, poolOpus} as const;
 
 type Recording = keyof typeof recordings;
 const requests = new Map<Recording, Promise<ArrayBuffer>>();

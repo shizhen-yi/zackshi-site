@@ -942,7 +942,23 @@ test("flying past the lookout clears the arrival prompt together with the landin
 });
 
 test("Starwing W plus Shift crosses the falls, lands on the lookout and returns home", async ({page}) => {
+  const requests: string[] = [];
+  page.on("request", r => { if (r.url().includes("/twin-falls.")) requests.push(r.url()); });
+  await page.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    const probe = {starts:0, ended:0};
+    Object.assign(window, {summitProbe:probe});
+    AudioBufferSourceNode.prototype.start = function(...args) {
+      if (this.loop && Math.abs((this.buffer?.duration ?? 0) - 64) < .1) {
+        probe.starts++;
+        this.addEventListener("ended", () => probe.ended++);
+      }
+      return start.apply(this,args);
+    };
+  });
+  const music = () => page.evaluate(() => (window as unknown as {summitProbe:{starts:number;ended:number}}).summitProbe);
   await beginAdventure(page);
+  expect(requests).toHaveLength(0);
   await callAndMountStarwing(page);
   const canvas=page.locator(".adventure-canvas canvas");
   const origin=(await canvas.getAttribute("data-position"))!.split(",").map(Number);
@@ -954,6 +970,7 @@ test("Starwing W plus Shift crosses the falls, lands on the lookout and returns 
   await expect(page.locator(".adv-air")).toContainText("已抵达");
   await page.getByRole("button",{name:/双瀑观景台.*降落/}).click();
   await expect(page.locator("[data-lookout]")).toBeVisible({timeout:20_000});
+  await expect.poll(music).toEqual({starts:1,ended:0});
   const help=page.locator(".adv-dialog--pause .adv-help");
   await page.keyboard.press("Escape");
   await expect(help).toContainText("返回谷底");
@@ -995,6 +1012,8 @@ test("Starwing W plus Shift crosses the falls, lands on the lookout and returns 
   await expect(page.locator(".adv-air")).toHaveAttribute("data-phase","returning",{timeout:8_000});
   await expect.poll(async()=>{const [x,,z]=await readPosition();return Math.hypot(x-origin[0],z-origin[2]);},{timeout:30_000}).toBeLessThan(.75);
   await expect(page.locator(".adv-air")).toHaveCount(0,{timeout:15_000});
+  await expect.poll(music,{timeout:10_000}).toEqual({starts:1,ended:1});
+  expect(requests).toHaveLength(1);
   await expect(page.locator(".adv-progress small")).toHaveText(/0 \/ 3/);
 });
 

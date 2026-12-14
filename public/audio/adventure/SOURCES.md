@@ -20,3 +20,7 @@ The waterfall and spring loops use 80 kb/s Ogg Opus on the web. The mono WAV mas
 | Footsteps in the springs and river channels | Four short edits from **Splashing Footsteps Shallow Water**, ChristopherJngs. Mono with level adjustment and fades. | [Freesound · CC0 1.0](https://freesound.org/people/ChristopherJngs/sounds/861369/) |
 
 [Creative Commons CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+
+## Original music
+
+**Above the Twin Falls** (云开双瀑) — 64-second stereo loop, 6/8, dotted quarter = 60. Original melody and synthesized horn, bowed strings, harp, chimes and timpani. No third-party music or instrument samples. The score is fetched only on the northern ascent or when resuming at the lookout.

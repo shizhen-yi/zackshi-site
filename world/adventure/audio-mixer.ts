@@ -78,6 +78,9 @@ export function createAdventureAudio(canvas: HTMLCanvasElement, takeEntryAudio?:
   let intro: ReturnType<typeof createIntroAudio> | undefined;
   let introActive = false, introStartPending = false;
   let introReleased=false, introFull=false, introSettled=false, introFlight=false, introArriving=false;
+  let score: Voice | undefined;
+  let summitBuffer: AudioBuffer | undefined;
+  let preparingScore = false, aboveFalls = false, retryAfter = 0;
   let ambienceBus: GainNode | undefined;
   let muted = false, disposed = false, paused = false, startOnResume = false;
   let airProgress = 0, inValley = false, generation = 0, lastTick = -Infinity, ticks = 0;
@@ -96,6 +99,53 @@ export function createAdventureAudio(canvas: HTMLCanvasElement, takeEntryAudio?:
       .catch(() => undefined)
       .finally(() => { delete loading[recording]; });
     return loading[recording];
+  }
+
+  function stopScore() {
+    if (score) {
+      score.source.stop();
+      score.gain.disconnect();
+      score = undefined;
+    }
+    aboveFalls = false;
+    summitBuffer = undefined;
+  }
+
+  // The spray clears around z=-88. Give the horn four seconds to open
+  // up on the guided ascent, with a wider exit boundary for banking turns.
+  function followSummit(y: number, z: number) {
+    const output = context;
+    if (!output || !master || !ambienceBus || paused || disposed || output.state !== 'running') return;
+    const now = output.currentTime;
+    const approaching = y > 29 && z < -28;
+    if (approaching && !muted && !summitBuffer && !preparingScore && now >= retryAfter) {
+      preparingScore = true;
+      void recordedSound('summit').then(bytes => output.decodeAudioData(bytes.slice(0)))
+        .then(buffer => { if (!disposed && !introActive) summitBuffer = buffer; })
+        .catch(() => { retryAfter = output.currentTime + 30; })
+        .finally(() => { preparingScore = false; });
+    }
+    const audible = aboveFalls ? y > 39 && z < -42 : y > 48 && z < -61;
+    if (audible && !aboveFalls && summitBuffer && !muted) {
+      if (!score) {
+        const source = output.createBufferSource(), gain = output.createGain();
+        source.buffer = summitBuffer;
+        source.loop = true;
+        gain.gain.value = 0;
+        source.connect(gain).connect(master);
+        source.start();
+        score = {source, gain, opening:false};
+      }
+      aboveFalls = true;
+      score.gain.gain.setTargetAtTime(.72, now, .48);
+      ambienceBus.gain.setTargetAtTime(.54, now, .65);
+    } else if (!audible && aboveFalls && score) {
+      aboveFalls = false;
+      score.gain.gain.setTargetAtTime(0, now, .68);
+      ambienceBus.gain.setTargetAtTime(1, now, .82);
+    }
+    if (!aboveFalls && score && score.gain.gain.value < .001) stopScore();
+    if (!approaching && !score) summitBuffer = undefined;
   }
 
   function updateAir() {
@@ -252,6 +302,7 @@ export function createAdventureAudio(canvas: HTMLCanvasElement, takeEntryAudio?:
 
   function introCue(event: IntroCue) {
     if (event.kind==='enter') {
+      stopScore();
       introActive=true;
       introStartPending=!muted;
       introReleased=introFull=introSettled=introFlight=introArriving=false;
@@ -346,7 +397,7 @@ export function createAdventureAudio(canvas: HTMLCanvasElement, takeEntryAudio?:
     canCueOpening: () => muted || (context?.state === 'running' && Boolean(samples.cues)),
     openingAudioPending: () => introStartPending && !muted && !paused,
     uiState: () => ({state: lastTickOutput?.state ?? 'locked', ticks}),
-    unlock, play, introCue, introFlyby:(pan:number)=>intro?.followFlyby(pan), endIntro, followGrains, playLandmark, uiTick, cancelRecording,
+    followSummit, unlock, play, introCue, introFlyby:(pan:number)=>intro?.followFlyby(pan), endIntro, followGrains, playLandmark, uiTick, cancelRecording,
     introShimmer:(pan:number)=>intro?.followShimmer(pan),
     introFlight(progress:number,speed:number){
       if(introActive&&!introArriving&&!muted&&!paused)intro?.followFlight(progress,speed);
@@ -440,6 +491,7 @@ export function createAdventureAudio(canvas: HTMLCanvasElement, takeEntryAudio?:
     dispose() {
       cancelRecording();
       disposed = true;
+      stopScore();
       intro?.dispose();
       grain?.dispose();
       air?.dispose();
