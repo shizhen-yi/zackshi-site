@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "npm run bake:landscape",
     "dev": "next dev",
+    "bake:landscape": "jiti world/adventure/bake-landscape.ts",
+    "prebuild": "npm run bake:landscape",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -27,6 +30,7 @@
     "@types/three": "^0.184.1",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "jiti": "^2.7.0",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^4.1.12"
